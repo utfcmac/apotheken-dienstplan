@@ -61,7 +61,7 @@ export function MobileNav() {
             {active && (
               <span
                 aria-hidden="true"
-                className="absolute inset-x-5 top-0 h-[2px] rounded-full bg-primary"
+                className="absolute inset-x-5 top-0 h-[2px] rounded-full bg-[var(--brand)]"
               />
             )}
             <Icon className="size-5" />

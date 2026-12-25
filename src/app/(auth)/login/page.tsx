@@ -48,7 +48,7 @@ export default function LoginPage() {
 
       <main className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-[22rem]">
-          <Wortmarke className="mb-8 text-[color:var(--brand)] lg:hidden" />
+          <Wortmarke className="mb-8 lg:hidden" />
 
           <p className="app-label">{APP_NAME}</p>
           <h1 className="mt-1 mb-6 text-[28px] leading-none font-[560] tracking-[-0.03em]">

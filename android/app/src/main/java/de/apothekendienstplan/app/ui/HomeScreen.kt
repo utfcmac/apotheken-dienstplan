@@ -95,7 +95,7 @@ fun HomeScreen(state: UiState.SignedIn, actions: Actions, now: LocalDateTime = L
     }
 }
 
-/** Helle Uhr und Symbole auf der roten Kopfzeile. Beim Verlassen (Anmeldung) gilt wieder die vorige Farbe. */
+/** Helle Uhr und Symbole auf der dunklen Kopfzeile. Beim Verlassen (Anmeldung) gilt wieder die vorige Farbe. */
 @Composable
 private fun LightStatusBarIcons() {
     val view = LocalView.current
@@ -138,7 +138,7 @@ private fun TopBar(state: UiState.SignedIn, actions: Actions) {
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = brandSurface(), scrolledContainerColor = brandSurface(),
+            containerColor = barColor(), scrolledContainerColor = barColor(),
             titleContentColor = Color.White, actionIconContentColor = Color.White,
         ),
     )

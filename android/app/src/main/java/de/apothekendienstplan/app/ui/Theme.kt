@@ -10,12 +10,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** Markenrot: nur Kopfzeile und Zeichen. Im Inhalt steht Rot allein fuer Fehler. */
+/** Markenrot: nur im Zeichen. Im Inhalt steht Rot allein fuer Fehler. */
 val Brand = Color(0xFFC4122F)
-private val BrandDark = Color(0xFF8C0F24)
+private val Bar = Color(0xFF25272D)
+private val BarDark = Color(0xFF0E0F11)
 
+/** Kopfzeile in Anthrazit wie die Navigation im Browser. */
 @Composable
-fun brandSurface() = if (MaterialTheme.colorScheme.background == Dark.background) BrandDark else Brand
+fun barColor() = if (MaterialTheme.colorScheme.background == Dark.background) BarDark else Bar
 
 private val Light = lightColorScheme(
     primary = Color(0xFF2B2D33), onPrimary = Color.White,

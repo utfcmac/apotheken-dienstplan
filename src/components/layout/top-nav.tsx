@@ -55,7 +55,7 @@ function Dienstzeit() {
 }
 
 /**
- * Kopfschiene der Arbeitsoberflaeche. Auf dem Handy traegt sie Markenrot
+ * Kopfschiene der Arbeitsoberflaeche. Auf dem Handy traegt sie Anthrazit
  * und Wortmarke, ab Tablet den Namen des aktuellen Bereichs - die
  * Navigation selbst steht dann links in der Seitenleiste.
  */

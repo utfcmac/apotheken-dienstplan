@@ -49,8 +49,8 @@ function eintragKlassen(active: boolean, collapsed: boolean) {
 }
 
 /**
- * Linke Navigationsschiene ab Tablet-Breite. Sie ist die rote
- * Markenflaeche der Oberflaeche: Navigation und Konto liegen hier,
+ * Linke Navigationsschiene ab Tablet-Breite. Sie ist die dunkle
+ * Strukturflaeche der Oberflaeche: Navigation und Konto liegen hier,
  * die Arbeitsflaeche rechts daneben bleibt neutral, damit Rot dort nur Fehler meint.
  */
 export function AppSidebar() {
@@ -134,11 +134,11 @@ export function AppSidebar() {
                       title={collapsed ? item.label : undefined}
                       className={eintragKlassen(active, collapsed)}
                     >
-                      {/* Aktiv: dunklere Flaeche mit weisser Kante. */}
+                      {/* Aktiv: hellere Flaeche mit roter Kante. */}
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-white"
+                          className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-[var(--schiene-akzent)]"
                         />
                       )}
                       <Icon className="size-[18px] shrink-0" />
@@ -183,7 +183,7 @@ export function AppSidebar() {
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-white"
+                  className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-[var(--schiene-akzent)]"
                 />
               )}
               <Icon className="size-[18px] shrink-0" />

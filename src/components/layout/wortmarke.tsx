@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 /** Name der Anwendung - an einer Stelle, damit er sich leicht ändern laesst. */
 export const APP_NAME = "Apotheken-Dienstplan";
 
-/** Eigenes Zeichen: Kalenderblatt mit Schichtbalken. Dieselbe Form wie das App-Symbol. */
+/** Eigenes Zeichen: Kalenderblatt mit Schichtbalken. Dieselbe Form und Farbe wie das App-Symbol. */
 function Zeichen({ className }: { className?: string }) {
   return (
     <svg viewBox="4 3.5 24 24" className={className} aria-hidden="true" fill="none">
@@ -16,7 +16,7 @@ function Zeichen({ className }: { className?: string }) {
 export function Wortmarke({ className, nurZeichen = false }: { className?: string; nurZeichen?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] whitespace-nowrap", className)}>
-      <Zeichen className="size-6 shrink-0" />
+      <Zeichen className="size-6 shrink-0 rounded-[6px] bg-[var(--brand)] p-[3px] text-white" />
       {!nurZeichen && <span>{APP_NAME}</span>}
     </span>
   );

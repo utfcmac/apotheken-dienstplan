@@ -12,8 +12,8 @@
   --color-foreground: var(--foreground);
   --font-sans: "Archivo Variable", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  /* Status. Das Markenrot steht nur in der Navigationsschiene, der Kopfleiste
-     auf dem Handy und im Zeichen. Im Inhalt ist Rot allein der Fehler:
+  /* Status. Das Markenrot steht nur im Zeichen und an der Kante des aktiven
+     Menuepunkts. Im Inhalt ist Rot allein der Fehler:
      ok = Gruen, Fehler = Rot, Hinweis = Ocker, info = Blau. */
   --color-ok: var(--service);
   --color-warn: var(--hint);
@@ -141,13 +141,14 @@
   --linie: var(--line);
   --linie-fein: color-mix(in oklab, var(--line) 50%, transparent);
 
-  /* Navigationsschiene: einfarbig im Markenrot, ohne Verlauf. */
-  --schiene: var(--brand);
-  --schiene-flaeche: #ab0f28;
-  --schiene-linie: rgba(255, 255, 255, 0.22);
+  /* Navigationsschiene: Anthrazit. Rot nur im Zeichen und an der Kante des aktiven Punkts. */
+  --schiene: #25272d;
+  --schiene-flaeche: #30333a;
+  --schiene-linie: #3d4048;
   --schiene-text: #ffffff;
-  --schiene-gedimmt: #ffe9eb;
-  --schiene-aktiv: #920b20;
+  --schiene-gedimmt: #c3c6cd;
+  --schiene-aktiv: #3a3d46;
+  --schiene-akzent: #f0405a;
 
   /* Radienstufen: 8px Bedienelement, 12px Panel, 24px Grossflaeche. */
   --radius-panel: calc(var(--radius) * 1.5);
@@ -187,9 +188,10 @@
   --sidebar: #1e2024;
   --sidebar-primary-foreground: #1c1d20;
 
-  --schiene: #8c0f24;
-  --schiene-flaeche: #7a0c1f;
-  --schiene-aktiv: #620817;
+  --schiene: #0e0f11;
+  --schiene-flaeche: #1e2024;
+  --schiene-linie: #33363d;
+  --schiene-aktiv: #2a2d33;
 }
 
 @layer base {
@@ -318,7 +320,7 @@
     background: var(--flaeche-vertieft);
   }
 
-  /* Markenflaeche: Navigationsschiene, Kopfleiste auf dem Handy, Anmeldung. */
+  /* Dunkle Flaeche: Navigationsschiene, Kopfleiste auf dem Handy, Anmeldung. */
   .app-schiene {
     background: var(--schiene);
     color: var(--schiene-text);
@@ -331,6 +333,11 @@
     letter-spacing: -0.03em;
     line-height: 1;
   }
+}
+
+/* Kurzmeldungen: Fehler am roten Zeichen erkennbar. */
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--destructive);
 }
 
 /* Schlanke Rollbalken - der Inhalt bleibt die Hauptsache. */
