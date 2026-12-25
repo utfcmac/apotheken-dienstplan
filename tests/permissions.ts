@@ -185,6 +185,13 @@ export async function permissionTests(t: TestContext) {
   const aReport = await mA.request("/api/reporting?" + period);
   check(aReport.employees.find((e: any) => e.userId === users.staffA.id)?.targetMinutes === null && !aReport.employees.some((e: any) => e.userId === users.staffB.id), "report scoped; target hours of others stay with the administration");
   await mA.request("/api/reporting?" + period + "&standort=" + b2.id, "GET", undefined, 404);
+  const planOf = async (viewer: any) => { const row = (await viewer.request("/api/reporting?" + period)).employees.find((e: any) => e.userId === users.staffA.id); return [row.plannedMinutes, row.deviationMinutes, row.shiftCount]; };
+  const viewers = [admin, mA, sA], planBefore = await Promise.all(viewers.map(planOf));
+  const sickDay = (await admin.request("/api/absences", "POST", { userId: users.staffA.id, categoryId: t.categoryId, dateFrom: worked, dateTo: worked, status: "APPROVED" }, 201)).absence;
+  const planSick = await Promise.all(viewers.map(planOf));
+  check(planSick.every((now, i) => now.join() === [planBefore[i][0] - 480, planBefore[i][1] + 480, planBefore[i][2] - 1].join()), "report leaves out planned shifts someone is absent for");
+  await admin.request("/api/absences/" + sickDay.id, "DELETE");
+  check((await planOf(admin)).join() === planBefore[0].join(), "report counts the shift again without the absence");
   check((await mB.request("/api/reporting/export?" + period)).split("\r\n").length === 2, "manager without time rights exports only the own row");
   const corrA = (await sA.request("/api/time/" + tA.id, "PATCH", { timeTo: "16:30", reason: "Übergabe dauerte länger" })).correction;
   const corrB = (await sB.request("/api/time/" + tB.id, "PATCH", { timeTo: "16:30", reason: "Übergabe dauerte länger" })).correction;
