@@ -12,20 +12,20 @@
   --color-foreground: var(--foreground);
   --font-sans: "Archivo Variable", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  /* Status: ausschliesslich aus den festgelegten Spartenfarben.
-     ok = Service-Gruen, warn/fehler = Fire-Rotbraun, info = Sicherheit-Blau. */
+  /* Status. Rot ist die Marke und steht nie fuer einen Fehler:
+     ok = Gruen, Fehler = Orange, Hinweis = Ocker, info = Blau. */
   --color-ok: var(--service);
-  --color-warn: var(--fire);
+  --color-warn: var(--hint);
   --color-info: var(--security);
   --color-brand: var(--brand);
   --color-ink: var(--ink);
   /* Ohne Schatten: Tiefe entsteht aus Flaeche und Linie. */
-  --shadow-2xs: 0 1px 0 rgba(12, 32, 26, 0.04);
-  --shadow-xs: 0 1px 0 rgba(12, 32, 26, 0.05);
-  --shadow-sm: 0 1px 0 rgba(12, 32, 26, 0.06);
-  --shadow-md: 0 1px 0 rgba(12, 32, 26, 0.08);
-  --shadow-lg: 0 2px 0 rgba(12, 32, 26, 0.1);
-  --shadow-xl: 0 2px 0 rgba(12, 32, 26, 0.12);
+  --shadow-2xs: 0 1px 0 rgba(36, 18, 20, 0.04);
+  --shadow-xs: 0 1px 0 rgba(36, 18, 20, 0.05);
+  --shadow-sm: 0 1px 0 rgba(36, 18, 20, 0.06);
+  --shadow-md: 0 1px 0 rgba(36, 18, 20, 0.08);
+  --shadow-lg: 0 2px 0 rgba(36, 18, 20, 0.1);
+  --shadow-xl: 0 2px 0 rgba(36, 18, 20, 0.12);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -68,25 +68,26 @@
 
 :root {
   /* --- Grundfarben --- */
-  --paper: #f0f5f3;
-  --ink: #10241f;
-  --ink-muted: #3f564f;
-  --line: #c4d5ce;
-  --soft: #dcebe5;
+  --paper: #f8f4f3;
+  --ink: #241719;
+  --ink-muted: #5c494b;
+  --line: #e0d2d0;
+  --soft: #f4e6e5;
 
   /* --- Marke und Status --- */
-  --brand: #0b6e54;
-  --deep: #07443a;
+  --brand: #c4122f;
+  --deep: #7a0c1f;
   --security: #245fb5;
-  --fire: #af431f;
+  --fire: #a84a00;
+  --hint: #7d5f00;
   --service: #237249;
 
   /* Dunkle Strukturflaechen (Zertifikatsbereich, Fusszeile). */
-  --cert-bg: #17352e;
-  --cert-card: #1f423a;
-  --cert-line: #486a61;
-  --cert-text: #dcebe6;
-  --cert-accent: #b4d3c8;
+  --cert-bg: #2b1a1c;
+  --cert-card: #3a2427;
+  --cert-line: #6b4d50;
+  --cert-text: #f3e6e5;
+  --cert-accent: #dcc3c2;
 
   /* Radien wie im Designsystem: 24px fuer grosse Flaechen,
      8px fuer Bedienelemente. */
@@ -108,9 +109,9 @@
   --primary-foreground: #ffffff;
   --secondary: var(--soft);
   --secondary-foreground: var(--deep);
-  --muted: #e6efeb;
+  --muted: #f1e9e8;
   --muted-foreground: var(--ink-muted);
-  --accent: #d0eade;
+  --accent: #fbdfe1;
   --accent-foreground: var(--deep);
   --destructive: var(--fire);
   --border: var(--line);
@@ -169,45 +170,49 @@
 
 /* Dunkelmodus */
 .dark {
-  --paper: #0c1f1a;
-  --ink: #d8eae3;
-  --ink-muted: #9fd6c1;
-  --line: #315449;
-  --soft: #15312a;
+  --paper: #1b1213;
+  --ink: #f0e3e2;
+  --ink-muted: #f0b9bd;
+  --line: #553d40;
+  --soft: #281b1d;
+
+  --service: #4fbf9b;
+  --security: #7fb0ea;
+  --hint: #e3c04a;
 
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: #15312a;
+  --card: #281b1d;
   --card-foreground: var(--ink);
-  --popover: #15312a;
+  --popover: #281b1d;
   --popover-foreground: var(--ink);
-  --primary: #3fb68f;
-  --primary-foreground: #04201a;
-  --secondary: #1d4037;
-  --secondary-foreground: #d8eae3;
-  --muted: #193931;
-  --muted-foreground: #a0bfb4;
-  --accent: #1d4037;
-  --accent-foreground: #9fd6c1;
-  --destructive: #d97a55;
+  --primary: #ff7381;
+  --primary-foreground: #33040c;
+  --secondary: #3d282b;
+  --secondary-foreground: #f0e3e2;
+  --muted: #322225;
+  --muted-foreground: #cdb4b4;
+  --accent: #3d282b;
+  --accent-foreground: #ffc4c9;
+  --destructive: #f0954a;
   --border: var(--line);
-  --input: #315449;
-  --ring: #3fb68f;
+  --input: #553d40;
+  --ring: #ff7381;
 
   --chart-1: #6f9fd8;
   --chart-2: #4fbf9b;
-  --chart-3: #d97a55;
-  --chart-4: #9fd6c1;
-  --chart-5: #a0bfb4;
+  --chart-3: #f0954a;
+  --chart-4: #f0b9bd;
+  --chart-5: #cdb4b4;
 
-  --sidebar: #15312a;
+  --sidebar: #281b1d;
   --sidebar-foreground: var(--ink);
-  --sidebar-primary: #3fb68f;
-  --sidebar-primary-foreground: #04201a;
-  --sidebar-accent: #1d4037;
-  --sidebar-accent-foreground: #9fd6c1;
+  --sidebar-primary: #ff7381;
+  --sidebar-primary-foreground: #33040c;
+  --sidebar-accent: #3d282b;
+  --sidebar-accent-foreground: #f0b9bd;
   --sidebar-border: var(--line);
-  --sidebar-ring: #3fb68f;
+  --sidebar-ring: #ff7381;
 }
 
 @layer base {
@@ -277,8 +282,8 @@
   }
 
   ::selection {
-    background: #b9e3d3;
-    color: #07352b;
+    background: #fbc9ce;
+    color: #5c0817;
   }
 
   /* Rueckmeldung beginnt beim Druck, nicht beim Loslassen. */
@@ -322,7 +327,7 @@
     background: linear-gradient(
       114deg,
       var(--brand) 5%,
-      #09604c 53%,
+      #a30f28 53%,
       var(--deep) 100%
     );
     color: #ffffff;
@@ -365,7 +370,7 @@
     background-image: linear-gradient(
       114deg,
       var(--brand) 5%,
-      #09604c 53%,
+      #a30f28 53%,
       var(--deep) 100%
     );
   }
@@ -417,13 +422,13 @@
 /* Mehr Kontrast: kraeftigere Linien und Sekundaertexte. */
 @media (prefers-contrast: more) {
   :root {
-    --line: #7fa598;
-    --ink-muted: #1d332c;
+    --line: #a98a8a;
+    --ink-muted: #33201f;
   }
 
   .dark {
-    --line: #7fbfa8;
-    --ink-muted: #d3ebe2;
+    --line: #cf9da0;
+    --ink-muted: #f7e4e3;
   }
 }
 

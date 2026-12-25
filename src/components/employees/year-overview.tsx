@@ -32,7 +32,7 @@ export function YearOverview() {
   const background = d && (
     <>
       {MONTHS.map((m, i) => <span key={m} className="absolute inset-y-0 border-l border-[var(--linie-fein)]" style={{ left: ((Date.UTC(year, i, 1) - start) / DAY / total) * 100 + "%" }} />)}
-      {d.periods.map((p) => <span key={p.id} title={`${p.name} (${label(p.from)}–${label(p.to)})`} className={"absolute inset-y-0 " + (p.kind === "BLOCKED" ? "bg-destructive/15" : "bg-primary/10")} style={box(p.from, p.to)} />)}
+      {d.periods.map((p) => <span key={p.id} title={`${p.name} (${label(p.from)}–${label(p.to)})`} className={"absolute inset-y-0 " + (p.kind === "BLOCKED" ? "bg-destructive/15" : "bg-info/10")} style={box(p.from, p.to)} />)}
       {d.holidays.map((h) => <span key={h} className="absolute inset-y-0 bg-foreground/15" style={box(h, h)} />)}
       {today.startsWith(year + "-") && <span className="absolute inset-y-0 w-px bg-destructive" style={{ left: (at(today) / total) * 100 + "%" }} />}
     </>
@@ -76,7 +76,7 @@ export function YearOverview() {
         </div>
       )}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-muted-foreground">
-        <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-primary/20 align-[-1px]" />Schulferien</span>
+        <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-info/25 align-[-1px]" />Schulferien</span>
         <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-destructive/20 align-[-1px]" />Urlaubssperre</span>
         <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-foreground/20 align-[-1px]" />Feiertag</span>
         <span><span className="mr-1.5 inline-block size-3 rounded-sm border border-dashed border-foreground align-[-1px]" />beantragt</span>

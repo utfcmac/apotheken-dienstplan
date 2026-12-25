@@ -650,7 +650,7 @@ model AppSession {
   label          String   @default("")
   /// Stand von User.sessionVersion bei der Anmeldung: ein neues Passwort beendet auch die App.
   sessionVersion Int
-  /// Adresse des Handys bei Firebase; leer, solange Benachrichtigungen aus sind.
+  /// Kennung des Handys bei Firebase (Installations-ID); leer, solange Benachrichtigungen aus sind.
   pushToken      String?  @unique
   /// AES-Schluessel (base64) fuer den Inhalt. Kennen nur dieser Server und das Handy.
   pushKey        String?

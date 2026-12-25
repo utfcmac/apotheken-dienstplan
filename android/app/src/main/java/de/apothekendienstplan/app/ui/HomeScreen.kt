@@ -1,0 +1,143 @@
+package de.apothekendienstplan.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import de.apothekendienstplan.app.PushStatus
+import de.apothekendienstplan.app.R
+import de.apothekendienstplan.app.Tab
+import de.apothekendienstplan.app.UiState
+import de.apothekendienstplan.app.data.BERLIN
+import de.apothekendienstplan.app.data.Stamp
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** Alles, was die Ansichten ausloesen koennen. */
+class Actions(
+    val refresh: () -> Unit = {},
+    val show: (Tab) -> Unit = {},
+    val confirm: (String) -> Unit = {},
+    val answer: (String, Boolean) -> Unit = { _, _ -> },
+    val stamp: (Stamp) -> Unit = {},
+    val openForm: () -> Unit = {},
+    val closeForm: () -> Unit = {},
+    val checkForm: (LocalDate?, LocalDate?, String) -> Unit = { _, _, _ -> },
+    val sendForm: (LocalDate, LocalDate, String, String) -> Unit = { _, _, _, _ -> },
+    val withdraw: (String) -> Unit = {},
+    val enablePush: () -> Unit = {},
+    val disablePush: () -> Unit = {},
+    val postponePush: () -> Unit = {},
+    val openPushSettings: () -> Unit = {},
+    val logout: () -> Unit = {},
+    val noticeShown: () -> Unit = {},
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(state: UiState.SignedIn, actions: Actions, now: LocalDateTime = LocalDateTime.now(BERLIN), wallClock: () -> Long = System::currentTimeMillis) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.notice) {
+        state.notice?.let {
+            snackbar.showSnackbar(it)
+            actions.noticeShown()
+        }
+    }
+    // Zurueck fuehrt erst aus dem Formular, dann zu den Schichten, dann aus der App.
+    BackHandler(state.form != null || state.tab != Tab.SHIFTS) { if (state.form != null) actions.closeForm() else actions.show(Tab.SHIFTS) }
+    Scaffold(
+        topBar = { TopBar(state, actions) },
+        bottomBar = { BottomBar(state, now, actions.show) },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { inner ->
+        PullToRefreshBox(state.loading, actions.refresh, Modifier.fillMaxSize().padding(top = inner.calculateTopPadding())) {
+            when (state.tab) {
+                Tab.SHIFTS -> ShiftsTab(state, actions, now, inner)
+                Tab.CLOCK -> ClockTab(state, actions, now.toLocalDate(), wallClock, inner)
+                Tab.ABSENCES -> if (state.form == null) AbsencesTab(state, actions, now.toLocalDate(), inner) else AbsenceFormTab(state, state.form, actions, inner)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TopBar(state: UiState.SignedIn, actions: Actions) {
+    var menu by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    if (leaving) Ask("Abmelden?", "Dein Plan wird von diesem Handy gelöscht.", "Abmelden", { leaving = false }, actions.logout)
+    TopAppBar(
+        title = {
+            Column {
+                Text(state.start?.let { "Hallo, ${it.firstName}" } ?: "Dienstplan", fontWeight = FontWeight.SemiBold)
+                state.start?.let { Text(it.organization, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        },
+        actions = {
+            Box {
+                IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more), "Menü") }
+                DropdownMenu(menu, { menu = false }) {
+                    val item: @Composable (String, () -> Unit) -> Unit = { text, action -> DropdownMenuItem({ Text(text) }, { menu = false; action() }, enabled = UiState.PUSH !in state.busy) }
+                    when (state.push) {
+                        PushStatus.UNAVAILABLE -> Unit
+                        PushStatus.OFF -> item("Benachrichtigungen einschalten", actions.enablePush)
+                        PushStatus.ON -> item("Benachrichtigungen ausschalten", actions.disablePush)
+                        PushStatus.BLOCKED -> item("Benachrichtigungen erlauben", actions.openPushSettings)
+                    }
+                    item("Abmelden") { leaving = true }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
+    )
+}
+
+@Composable
+private fun BottomBar(state: UiState.SignedIn, now: LocalDateTime, show: (Tab) -> Unit) {
+    val offers = state.start?.openOffers(now)?.size ?: 0
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        NavigationBarItem(
+            state.tab == Tab.SHIFTS, { show(Tab.SHIFTS) },
+            {
+                BadgedBox({ if (offers > 0) Badge { Text("$offers", Modifier.semantics { contentDescription = if (offers == 1) "1 Anfrage" else "$offers Anfragen" }) } }) { Icon(painterResource(R.drawable.ic_shifts), null) }
+            },
+            label = { Text("Schichten") },
+        )
+        NavigationBarItem(
+            state.tab == Tab.CLOCK, { show(Tab.CLOCK) },
+            { BadgedBox({ if (state.start?.clock != null) Badge(containerColor = MaterialTheme.colorScheme.tertiary) }) { Icon(painterResource(R.drawable.ic_clock), null) } },
+            label = { Text("Stempeln") },
+        )
+        NavigationBarItem(state.tab == Tab.ABSENCES, { show(Tab.ABSENCES) }, { Icon(painterResource(R.drawable.ic_vacation), null) }, label = { Text("Urlaub") })
+    }
+}

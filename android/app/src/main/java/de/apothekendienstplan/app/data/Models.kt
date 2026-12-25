@@ -33,13 +33,69 @@ data class Shift(
     val end: LocalDateTime get() = LocalDateTime.of(if (endsNextDay) day.plusDays(1) else day, LocalTime.parse(to))
 }
 
+/** Frage der Planung: „Kannst du einspringen?“ */
+@Serializable
+data class Offer(
+    val id: String,
+    val date: String,
+    val from: String,
+    val to: String,
+    val endsNextDay: Boolean = false,
+    val nightDuty: Boolean = false,
+    val title: String? = null,
+    val branch: Branch? = null,
+) {
+    val day: LocalDate get() = LocalDate.parse(date)
+    val start: LocalDateTime get() = LocalDateTime.of(day, LocalTime.parse(from))
+}
+
+/** Laufende Stempeluhr zum Zeitpunkt des Ladens. */
+@Serializable
+data class Clock(val date: String, val from: String, val paused: Boolean = false, val workedSeconds: Long = 0, val breakSeconds: Long = 0) {
+    val day: LocalDate get() = LocalDate.parse(date)
+    fun worked(sinceLoaded: Long): Long = workedSeconds + if (paused) 0 else sinceLoaded.coerceAtLeast(0)
+    fun pause(sinceLoaded: Long): Long = breakSeconds + if (paused) sinceLoaded.coerceAtLeast(0) else 0
+}
+
+/** Oeffentliche Angaben zu Firebase, vom eigenen Server geliefert. */
+@Serializable
+data class PushConfig(val projectId: String, val appId: String, val apiKey: String, val senderId: String)
+
+@Serializable
+data class Category(val id: String, val name: String, val vacation: Boolean = false)
+
+@Serializable
+data class Absence(val id: String, val from: String, val to: String, val category: String, val status: String, val note: String? = null) {
+    val first: LocalDate get() = LocalDate.parse(from)
+    val last: LocalDate get() = LocalDate.parse(to)
+}
+
+@Serializable
+data class VacationYear(val year: Int, val total: Double, val taken: Int = 0, val requested: Int = 0, val remaining: Double)
+
+@Serializable
+data class Absences(val categories: List<Category> = emptyList(), val absences: List<Absence> = emptyList(), val vacation: List<VacationYear> = emptyList())
+
+/** Was ein geplanter Antrag bedeutet: Urlaubssperren und Resturlaub. */
+@Serializable
+data class Impact(val blocked: List<Blocked> = emptyList(), val vacation: List<Cost>? = null) {
+    @Serializable data class Blocked(val name: String, val from: String, val to: String)
+    @Serializable data class Cost(val year: Int, val days: Int, val after: Double)
+}
+
 @Serializable
 data class Start(
     val firstName: String,
     val lastName: String = "",
     val organization: String,
     val shifts: List<Shift> = emptyList(),
+    val offers: List<Offer> = emptyList(),
+    val clock: Clock? = null,
+    val push: PushConfig? = null,
+    val userId: String = "",
 ) {
+    fun openOffers(now: LocalDateTime): List<Offer> = offers.filter { it.start.isAfter(now) }
+
     /** Ohne Netz koennen gespeicherte Schichten schon vorbei sein. */
     fun upcoming(now: LocalDateTime): List<Shift> = shifts.filter { it.end.isAfter(now) }
 }

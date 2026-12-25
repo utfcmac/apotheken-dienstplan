@@ -2,18 +2,30 @@ package de.apothekendienstplan.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
+import de.apothekendienstplan.app.data.Absence
+import de.apothekendienstplan.app.data.Absences
 import de.apothekendienstplan.app.data.Branch
+import de.apothekendienstplan.app.data.Category
+import de.apothekendienstplan.app.data.Clock
+import de.apothekendienstplan.app.data.Impact
+import de.apothekendienstplan.app.data.Offer
 import de.apothekendienstplan.app.data.Shift
+import de.apothekendienstplan.app.data.Stamp
 import de.apothekendienstplan.app.data.Start
+import de.apothekendienstplan.app.data.VacationYear
+import de.apothekendienstplan.app.ui.Actions
 import de.apothekendienstplan.app.ui.DienstplanTheme
 import de.apothekendienstplan.app.ui.LoginScreen
-import de.apothekendienstplan.app.ui.ShiftsScreen
+import de.apothekendienstplan.app.ui.HomeScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -36,13 +48,15 @@ class ScreenTest {
             Shift("3", "2027-01-16", "08:30", "08:30", endsNextDay = true, nightDuty = true, branch = branch),
         ),
     )
-    private fun show(state: UiState.SignedIn, dark: Boolean = false, confirm: (String) -> Unit = {}, logout: () -> Unit = {}) =
-        compose.setContent { DienstplanTheme(dark) { ShiftsScreen(state, {}, confirm, logout, {}, now) } }
+    private val offer = Offer("a1", "2027-01-06", "08:30", "17:00", title = "PTA", branch = branch)
+    private val loaded = 1_798_900_000_000
+    private fun show(state: UiState.SignedIn, dark: Boolean = false, actions: Actions = Actions()) =
+        compose.setContent { DienstplanTheme(dark) { HomeScreen(state, actions, now) { loaded + 125_000 } } }
     private fun picture(name: String) = compose.onRoot().captureRoboImage("build/bilder/$name.png")
 
     @Test fun shifts() {
         var confirmed = ""
-        show(UiState.SignedIn(start, 0), confirm = { confirmed = it })
+        show(UiState.SignedIn(start, 0), actions = Actions(confirm = { confirmed = it }))
         compose.onNodeWithText("Heute, Montag, 4. Januar").assertIsDisplayed()
         compose.onNodeWithText("08:30–08:30 am Folgetag").assertIsDisplayed()
         picture("schichten")
@@ -58,12 +72,117 @@ class ScreenTest {
 
     @Test fun logoutAsksFirst() {
         var out = 0
-        show(UiState.SignedIn(start.copy(shifts = emptyList())), logout = { out++ })
+        show(UiState.SignedIn(start.copy(shifts = emptyList())), actions = Actions(logout = { out++ }))
         compose.onNodeWithText("Keine kommenden Schichten").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Menü").performClick()
         compose.onNodeWithText("Abmelden").performClick()
         assertEquals(0, out)
-        compose.onAllNodesWithText("Abmelden")[1].performClick()
+        compose.onNodeWithText("Dein Plan wird von diesem Handy gelöscht.").assertIsDisplayed()
+        compose.onNodeWithText("Abmelden").performClick()
         assertEquals(1, out)
+    }
+
+    @Test fun offerAsksBeforeAnswering() {
+        val sent = mutableListOf<Pair<String, Boolean>>()
+        show(UiState.SignedIn(start.copy(offers = listOf(offer)), loaded), actions = Actions(answer = { id, yes -> sent += id to yes }))
+        picture("einspringen")
+        compose.onNodeWithContentDescription("1 Anfrage", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Ja, ich kann").performClick()
+        assertEquals(0, sent.size)
+        picture("einspringen-nachfrage")
+        compose.onNodeWithText("Übernehmen").performClick()
+        compose.onNodeWithText("Nein").performClick()
+        compose.onNodeWithText("Abbrechen").performClick()
+        assertEquals(listOf("a1" to true), sent)
+    }
+
+    @Test fun pushIsOffered() {
+        var on = 0
+        var later = 0
+        show(UiState.SignedIn(start, loaded, push = PushStatus.OFF, offerPush = true), actions = Actions(enablePush = { on++ }, postponePush = { later++ }))
+        picture("push-frage")
+        compose.onNodeWithText("Einschalten").performClick()
+        compose.onNodeWithText("Nicht jetzt").performClick()
+        assertEquals(1 to 1, on to later)
+    }
+
+    @Test fun clockRunsAndStopsOnlyAfterAsking() {
+        val sent = mutableListOf<Stamp>()
+        show(UiState.SignedIn(start.copy(clock = Clock("2027-01-04", "07:01", workedSeconds = 3 * 3600 + 58 * 60, breakSeconds = 1800)), loaded, tab = Tab.CLOCK), actions = Actions(stamp = { sent += it }))
+        compose.onNodeWithText("4:00 Std.").assertIsDisplayed()
+        compose.onNodeWithText("Seit 07:01 Uhr · Pause 0:30 Std.").assertIsDisplayed()
+        picture("stempeln")
+        compose.onNodeWithText("Pause beginnen").performClick()
+        compose.onNodeWithText("Ausstempeln").performClick()
+        assertEquals(listOf(Stamp.PAUSE), sent)
+        compose.onAllNodesWithText("Ausstempeln")[1].performClick()
+        assertEquals(listOf(Stamp.PAUSE, Stamp.STOP), sent)
+    }
+
+    @Test fun forgottenClockIsPointedOut() {
+        show(UiState.SignedIn(start.copy(clock = Clock("2027-01-02", "08:00", paused = true, workedSeconds = 60)), loaded, tab = Tab.CLOCK), dark = true)
+        compose.onNodeWithText("In der Pause").assertIsDisplayed()
+        compose.onNodeWithText("Ausstempeln vergessen?", substring = true).assertIsDisplayed()
+        picture("stempeln-vergessen-dunkel")
+    }
+
+    @Test fun clockedOut() {
+        var stamped: Stamp? = null
+        show(UiState.SignedIn(start, loaded, tab = Tab.CLOCK), actions = Actions(stamp = { stamped = it }))
+        picture("nicht-eingestempelt")
+        compose.onNodeWithText("Einstempeln").performClick()
+        assertEquals(Stamp.START, stamped)
+    }
+
+    private val absences = Absences(
+        listOf(Category("k1", "Urlaub", true), Category("k2", "Fortbildung"), Category("k3", "Krank"), Category("k4", "Überstundenabbau")),
+        listOf(
+            Absence("u1", "2027-01-01", "2027-01-01", "Krank", "APPROVED"),
+            Absence("u2", "2027-02-08", "2027-02-12", "Urlaub", "APPROVED", "Skifahren"),
+            Absence("u3", "2027-05-14", "2027-05-14", "Urlaub", "PENDING"),
+            Absence("u4", "2027-07-05", "2027-07-23", "Urlaub", "DECLINED"),
+        ),
+        listOf(VacationYear(2027, 30.5, 5, 1, 25.5), VacationYear(2028, 30.0, remaining = 30.0)),
+    )
+
+    @Test fun absenceList() {
+        var withdrawn = ""
+        show(UiState.SignedIn(start.copy(userId = "x"), loaded, tab = Tab.ABSENCES, absences = absences), actions = Actions(withdraw = { withdrawn = it }))
+        compose.onNodeWithText("25,5 Tage").assertIsDisplayed()
+        compose.onNodeWithText("5 Tage von 30,5 Tage genehmigt · 1 Tag beantragt").assertIsDisplayed()
+        picture("urlaub")
+        compose.onNodeWithText("Zurückziehen").performClick()
+        assertEquals("", withdrawn)
+        compose.onAllNodesWithText("Zurückziehen")[1].performClick()
+        assertEquals("u3", withdrawn)
+    }
+
+    @Test fun absenceForm() {
+        var sent = listOf<Any>()
+        val impact = Impact(listOf(Impact.Blocked("Inventur", "2027-03-02", "2027-03-02")), listOf(Impact.Cost(2027, 5, 20.5)))
+        val state = UiState.SignedIn(start, loaded, tab = Tab.ABSENCES, absences = absences, form = AbsenceForm(impact))
+        val from = java.time.LocalDate.parse("2027-03-01")
+        compose.setContent { DienstplanTheme(false) { androidx.compose.material3.Surface { de.apothekendienstplan.app.ui.AbsenceFormTab(state, state.form!!, Actions(sendForm = { a, b, c, d -> sent = listOf(a, b, c, d) }), androidx.compose.foundation.layout.PaddingValues(), from to from.plusDays(4)) } } }
+        compose.onNodeWithText("Danach bleiben 20,5 Tage für 2027.").assertIsDisplayed()
+        compose.onNodeWithText("Fortbildung").performClick()
+        compose.onNodeWithText("Anmerkung (freiwillig)").performTextInput("Kongress")
+        picture("antrag")
+        compose.onNodeWithText("Antrag senden").performScrollTo().performClick()
+        assertEquals(listOf(from, from.plusDays(4), "k2", "Kongress"), sent)
+    }
+
+    @Test fun pickingDays() {
+        show(UiState.SignedIn(start, loaded, tab = Tab.ABSENCES, absences = absences, form = AbsenceForm()))
+        compose.onNodeWithText("Zeitraum wählen").performClick()
+        compose.onNodeWithText("Ersten und letzten Tag antippen").assertIsDisplayed()
+        compose.onNode(isDialog()).captureRoboImage("build/bilder/kalender.png")
+        compose.onAllNodesWithText("Abbrechen")[0].assertExists()
+    }
+
+    @Test @Config(qualifiers = "de-w360dp-h640dp-xhdpi", fontScale = 2f) fun everydayWithLargeFont() {
+        show(UiState.SignedIn(start.copy(offers = listOf(offer)), loaded))
+        compose.onNodeWithText("Kannst du einspringen?").assertIsDisplayed()
+        picture("einspringen-grosse-schrift")
     }
 
     @Test fun login() {

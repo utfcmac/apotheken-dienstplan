@@ -1,15 +1,21 @@
 package de.apothekendienstplan.app
 
+import de.apothekendienstplan.app.data.PushConfig
+import de.apothekendienstplan.app.data.PushException
 import de.apothekendienstplan.app.data.Server
+import de.apothekendienstplan.app.data.Stamp
 import de.apothekendienstplan.app.data.Vault
+import de.apothekendienstplan.app.push.PushGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -18,13 +24,22 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
 class MemoryVault : Vault {
     val data = ConcurrentHashMap<String, String>()
     override fun read(name: String) = data[name]
     override fun write(name: String, text: String) { data[name] = text }
+    override fun remove(name: String) { data.remove(name) }
     override fun clear() = data.clear()
+}
+
+class FakeGate(override var permitted: Boolean = true) : PushGate {
+    var fails = false
+    var registrations = 0
+    override suspend fun register(config: PushConfig): String { registrations++; if (fails) throw PushException(IllegalStateException()); return "kennung-" + config.projectId }
+    override suspend fun unregister() = Unit
 }
 
 suspend inline fun <reified S : UiState> MainViewModel.await(crossinline ready: (S) -> Boolean): S = withTimeout(15_000) { state.first { it is S && ready(it) } as S }
@@ -33,9 +48,10 @@ suspend inline fun <reified S : UiState> MainViewModel.await(crossinline ready: 
 class ModelTest {
     private val web = MockWebServer()
     private val vault = MemoryVault()
+    private val gate = FakeGate()
     private val plan = """{"firstName":"Max","organization":"Muster-Apotheke","shifts":[{"id":"s1","date":"2099-01-05","from":"08:00","to":"16:00","confirmed":false}]}"""
     private fun answer(body: String, code: Int = 200) = web.enqueue(MockResponse.Builder().code(code).setHeader("Content-Type", "application/json").body(body).build())
-    private fun model() = MainViewModel(Server(), vault, allowHttp = true)
+    private fun model() = MainViewModel(Server(), vault, gate, allowHttp = true)
 
     @Before fun open() { Dispatchers.setMain(Dispatchers.Unconfined); web.start() }
     @After fun close() { web.close(); Dispatchers.resetMain() }
@@ -94,7 +110,7 @@ class ModelTest {
         model.noticeShown()
         answer("""{"error":"Schicht nicht gefunden."}""", 404); answer(plan.replace(Regex("\\[.*]"), "[]"))
         model.confirm("s1")
-        model.await<UiState.SignedIn> { it.start!!.shifts.isEmpty() && it.confirming.isEmpty() }
+        model.await<UiState.SignedIn> { it.start!!.shifts.isEmpty() && it.busy.isEmpty() }
         Unit
     }
 
@@ -113,6 +129,130 @@ class ModelTest {
         model.login(web.url("/").toString(), "a@b.de", "x")
         assertTrue(model.await<UiState.SignedOut> { it.message != null }.message!!.contains("kein Dienstplan"))
         assertEquals(1, web.requestCount)
+    }
+
+    // --- Alltag: hier antwortet der Server je nach Adresse, wie der echte.
+
+    private val seen = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private var offers = """[{"id":"o1","date":"2099-01-07","from":"20:00","to":"08:00","endsNextDay":true,"nightDuty":true}]"""
+    private var clock = "null"
+    private var push = "null"
+    private var refuse: Pair<String, Int>? = null
+
+    private suspend fun everyday(): MainViewModel {
+        web.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.target.substringBefore('?')
+                val sent = request.body?.utf8().orEmpty()
+                seen += request.method + " " + path + " " + sent
+                refuse?.let { (where, code) -> if (path.startsWith(where)) return json("""{"error":"Die Schicht ist inzwischen vergeben."}""", code) }
+                return json(when (path) {
+                    "/api/app/login" -> """{"token":"geheim"}"""
+                    "/api/app/start" -> """{"userId":"u1","firstName":"Max","organization":"M","shifts":[],"offers":$offers,"clock":$clock,"push":$push}"""
+                    "/api/app/absences" -> """{"categories":[{"id":"k1","name":"Urlaub","vacation":true}],"absences":[{"id":"a1","from":"2099-02-02","to":"2099-02-06","category":"Urlaub","status":"PENDING","note":null}],"vacation":[{"year":2099,"total":30.5,"taken":3,"requested":5,"remaining":27.5}]}"""
+                    "/api/absences/impact" -> """{"decides":false,"blocked":[{"name":"Inventur","from":"2099-03-02","to":"2099-03-02"}],"vacation":[{"year":2099,"days":5,"before":27.5,"after":22.5}],"shortages":[]}"""
+                    else -> { if (path.startsWith("/api/offers/")) offers = "[]"; if ("START" in sent) clock = """{"date":"2099-01-05","from":"08:01","paused":false,"workedSeconds":3,"breakSeconds":0}"""; "{}" }
+                })
+            }
+        }
+        val model = model()
+        model.await<UiState.SignedOut> { true }
+        model.login(web.url("/").toString(), "max@example.org", "pw")
+        model.await<UiState.SignedIn> { it.start != null && !it.loading }
+        return model
+    }
+    private fun json(body: String, code: Int = 200) = MockResponse.Builder().code(code).setHeader("Content-Type", "application/json").body(body).build()
+
+    @Test fun acceptingAnOffer() = runBlocking {
+        val model = everyday()
+        model.answer("o1", true)
+        model.await<UiState.SignedIn> { it.notice != null && it.start!!.offers.isEmpty() && it.busy.isEmpty() && !it.loading }
+        assertTrue(seen.contains("PATCH /api/offers/o1 {\"accept\":true}"))
+    }
+
+    @Test fun offerAlreadyTaken() = runBlocking {
+        val model = everyday()
+        refuse = "/api/offers/" to 409
+        offers = "[]"
+        model.answer("o1", true)
+        val state = model.await<UiState.SignedIn> { it.notice != null && it.start!!.offers.isEmpty() && !it.loading }
+        assertEquals("Die Schicht ist inzwischen vergeben.", state.notice)
+    }
+
+    @Test fun stamping() = runBlocking {
+        val model = everyday()
+        model.show(Tab.CLOCK)
+        model.stamp(Stamp.START)
+        val clock = model.await<UiState.SignedIn> { it.start!!.clock != null && it.busy.isEmpty() }.start!!.clock!!
+        assertEquals(63, clock.worked(60))
+        assertEquals(3, clock.copy(paused = true).worked(60))
+        assertEquals(60, clock.copy(paused = true).pause(60))
+        assertTrue(seen.contains("POST /api/time/watch {\"action\":\"START\"}"))
+    }
+
+    @Test fun stampingWithoutNetworkSaysSo() = runBlocking {
+        val model = everyday()
+        web.close()
+        model.stamp(Stamp.START)
+        val state = model.await<UiState.SignedIn> { it.notice != null && it.problem != null }
+        assertTrue(state.notice!!.contains("Keine Verbindung"))
+        assertNull(state.start!!.clock)
+    }
+
+    @Test fun requestingVacation() = runBlocking {
+        val model = everyday()
+        model.show(Tab.ABSENCES)
+        assertEquals(27.5, model.await<UiState.SignedIn> { it.absences != null }.absences!!.vacation.single().remaining, 0.0)
+        model.openForm()
+        val from = LocalDate.parse("2099-03-02")
+        model.checkForm(from, from.plusDays(4), "k1")
+        val impact = model.await<UiState.SignedIn> { it.form?.impact != null }.form!!.impact!!
+        assertEquals("Inventur", impact.blocked.single().name)
+        assertEquals(22.5, impact.vacation!!.single().after, 0.0)
+        refuse = "/api/absences" to 400
+        model.sendForm(from, from.plusDays(4), "k1", " ")
+        model.await<UiState.SignedIn> { it.form?.problem != null && !it.form!!.sending }
+        refuse = null
+        model.sendForm(from, from.plusDays(4), "k1", " Familie ")
+        model.await<UiState.SignedIn> { it.form == null && it.notice == "Antrag gesendet" }
+        assertTrue(seen.contains("""POST /api/absences {"userId":"u1","categoryId":"k1","dateFrom":"2099-03-02","dateTo":"2099-03-06","note":"Familie"}"""))
+        model.withdraw("a1")
+        model.await<UiState.SignedIn> { it.notice == "Antrag zurückgezogen" }
+        assertTrue(seen.any { it.startsWith("DELETE /api/absences/a1") })
+    }
+
+    @Test fun notificationsOnAndOff() = runBlocking {
+        push = """{"projectId":"p","appId":"1:2:android:3","apiKey":"k","senderId":"2"}"""
+        val model = everyday()
+        model.await<UiState.SignedIn> { it.offerPush && it.push == PushStatus.OFF }
+        gate.fails = true
+        model.enablePush()
+        assertTrue(model.await<UiState.SignedIn> { it.notice != null }.notice!!.contains("Google"))
+        assertNull(vault.data[Vault.PUSH])
+        gate.fails = false
+        model.await<UiState.SignedIn> { it.busy.isEmpty() && !it.loading }
+        model.noticeShown()
+        model.enablePush()
+        model.await<UiState.SignedIn> { it.push == PushStatus.ON && !it.offerPush && it.busy.isEmpty() }
+        val put = seen.first { it.startsWith("PUT /api/app/push") }
+        assertTrue(put.contains("\"token\":\"kennung-p\"") && put.contains("\"enable\":true"))
+        assertTrue(Regex("\"key\":\"[A-Za-z0-9+/]{43}=\"").containsMatchIn(put))
+        assertTrue(seen.contains("POST /api/me/notifications {\"test\":true}"))
+
+        // Beim naechsten Start meldet sich die App mit demselben Schluessel neu.
+        val stored = vault.data[Vault.PUSH]!!
+        val restarted = model()
+        restarted.await<UiState.SignedIn> { it.push == PushStatus.ON }
+        withTimeout(5000) { while (seen.count { it.startsWith("PUT /api/app/push") } < 2) kotlinx.coroutines.delay(20) }
+        assertTrue(seen.last { it.startsWith("PUT /api/app/push") }.contains("\"enable\":false"))
+        assertEquals(stored, vault.data[Vault.PUSH])
+
+        gate.permitted = false
+        restarted.refresh()
+        restarted.await<UiState.SignedIn> { it.push == PushStatus.BLOCKED }
+        restarted.disablePush()
+        restarted.await<UiState.SignedIn> { it.push == PushStatus.OFF && !it.offerPush && it.busy.isEmpty() }
+        assertNull(vault.data[Vault.PUSH])
     }
 
     /** Gegen einen echten Server, wenn DIENSTPLAN_URL, _EMAIL und _PASSWORD gesetzt sind. */

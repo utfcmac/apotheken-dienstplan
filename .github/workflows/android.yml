@@ -1,0 +1,44 @@
+# Baut und prueft die Android-App. Laeuft nur, wenn sich die App selbst aendert.
+name: Android-App
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Testen und bauen
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue testDebugUnitTest assembleDebug 2>&1 | tee bau.log
+      - name: Fehler am Lauf anzeigen
+        if: failure()
+        run: |
+          { grep -E '^e: |FAILED|error:|What went wrong|> Could not|AssertionError|ComparisonFailure|Exception' -A3 bau.log || tail -60 bau.log; } | head -150 | cut -c1-400 > kurz.log
+          echo "::error::$(sed 's/%/%25/g' kurz.log | awk '{printf "%s%%0A", $0}')"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Dienstplan-Test
+          retention-days: 7
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/bilder/
+            android/app/build/reports/tests/

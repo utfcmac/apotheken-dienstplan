@@ -15,8 +15,19 @@ import javax.crypto.spec.GCMParameterSpec
 interface Vault {
     fun read(name: String): String?
     fun write(name: String, text: String)
+    fun remove(name: String)
     fun clear()
+
+    companion object {
+        const val SESSION = "session"
+        const val PLAN = "plan"
+        const val PUSH = "push"
+        /** Die Frage nach Benachrichtigungen wurde weggetippt. */
+        const val PUSH_LATER = "push-spaeter"
+    }
 }
+
+inline fun <reified T> Vault.load(name: String): T? = read(name)?.let { runCatching { AppJson.decodeFromString<T>(it) }.getOrNull() }
 
 /**
  * Verschluesselt mit einem Schluessel im Android-Keystore, der das Geraet nicht
@@ -48,6 +59,10 @@ class KeystoreVault(context: Context) : Vault {
             file.failWrite(stream)
             throw error
         }
+    }
+
+    override fun remove(name: String) {
+        AtomicFile(File(directory, name)).delete()
     }
 
     override fun clear() {

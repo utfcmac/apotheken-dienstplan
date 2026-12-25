@@ -31,7 +31,7 @@ export function startFirebase() {
   });
   server.listen(FIREBASE_PORT, "127.0.0.1").unref();
 }
-const pushes = (token: string) => seen.filter((s) => s.path === "/v1/projects/test-projekt/messages:send").map((s) => ({ ...s, message: JSON.parse(s.body).message })).filter((s) => s.message.token === token);
+const pushes = (token: string) => seen.filter((s) => s.path === "/v1/projects/test-projekt/messages:send").map((s) => ({ ...s, message: JSON.parse(s.body).message })).filter((s) => s.message.fid === token);
 /** Entschluesseln wie die App: 12 Byte Startwert, Text, 16 Byte Pruefsumme. */
 function open(n: string, key: string) {
   const data = Buffer.from(n, "base64"), d = createDecipheriv("aes-256-gcm", Buffer.from(key, "base64"), data.subarray(0, 12));

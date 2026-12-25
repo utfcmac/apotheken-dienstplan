@@ -11,10 +11,17 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 /** Antwort des Servers mit Fehlerstatus; [message] ist fuer Menschen gedacht. */
 class ServerException(val status: Int, message: String) : Exception(message)
+
+/** Die Anmeldung bei Firebase ist gescheitert. */
+class PushException(cause: Throwable) : Exception(cause)
+
+/** Knoepfe der Stempeluhr; die Namen erwartet der Server. */
+enum class Stamp { START, PAUSE, RESUME, STOP }
 
 /** Eingegebene Adresse vereinheitlichen; null, wenn sie nicht benutzbar ist. */
 fun serverAddress(input: String, allowHttp: Boolean): String? {
@@ -30,6 +37,11 @@ fun serverAddress(input: String, allowHttp: Boolean): String? {
 @Serializable private data class LoginRequest(val email: String, val password: String, val device: String)
 @Serializable private data class LoginResponse(val token: String)
 @Serializable private data class ShiftRequest(val shiftId: String)
+@Serializable private data class OfferRequest(val accept: Boolean)
+@Serializable private data class StampRequest(val action: String)
+@Serializable private data class AbsenceRequest(val userId: String, val categoryId: String, val dateFrom: String, val dateTo: String, val note: String?)
+@Serializable private data class PushRequest(val token: String, val key: String, val enable: Boolean)
+@Serializable private data class TestRequest(val test: Boolean)
 @Serializable private data class ErrorResponse(val error: String? = null)
 
 class Server(
@@ -50,6 +62,40 @@ class Server(
 
     suspend fun confirm(session: Session, shiftId: String) {
         call(session.server, "/api/bookings", "PATCH", session.token, AppJson.encodeToString(ShiftRequest(shiftId)))
+    }
+
+    suspend fun answer(session: Session, offerId: String, accept: Boolean) {
+        call(session.server, "/api/offers/$offerId", "PATCH", session.token, AppJson.encodeToString(OfferRequest(accept)))
+    }
+
+    suspend fun stamp(session: Session, stamp: Stamp) {
+        call(session.server, "/api/time/watch", "POST", session.token, AppJson.encodeToString(StampRequest(stamp.name)))
+    }
+
+    suspend fun absences(session: Session): Absences =
+        AppJson.decodeFromString(call(session.server, "/api/app/absences", "GET", session.token))
+
+    suspend fun impact(session: Session, userId: String, from: LocalDate, to: LocalDate, categoryId: String): Impact =
+        AppJson.decodeFromString(call(session.server, "/api/absences/impact?userId=$userId&from=$from&to=$to&categoryId=$categoryId", "GET", session.token))
+
+    suspend fun requestAbsence(session: Session, userId: String, from: LocalDate, to: LocalDate, categoryId: String, note: String) {
+        call(session.server, "/api/absences", "POST", session.token, AppJson.encodeToString(AbsenceRequest(userId, categoryId, "$from", "$to", note.trim().ifEmpty { null })))
+    }
+
+    suspend fun withdrawAbsence(session: Session, id: String) {
+        call(session.server, "/api/absences/$id", "DELETE", session.token)
+    }
+
+    suspend fun registerPush(session: Session, address: String, key: String, enable: Boolean) {
+        call(session.server, "/api/app/push", "PUT", session.token, AppJson.encodeToString(PushRequest(address, key, enable)))
+    }
+
+    suspend fun removePush(session: Session) {
+        call(session.server, "/api/app/push", "DELETE", session.token)
+    }
+
+    suspend fun testPush(session: Session) {
+        call(session.server, "/api/me/notifications", "POST", session.token, AppJson.encodeToString(TestRequest(true)))
     }
 
     suspend fun logout(session: Session) {
@@ -77,6 +123,7 @@ class Server(
 /** Verstaendlicher Text zu einem Fehler. */
 fun explain(error: Throwable): String = when (error) {
     is ServerException -> error.message!!
+    is PushException -> "Google hat dieses Handy nicht angemeldet. Benachrichtigungen brauchen Internet und die Google-Play-Dienste."
     is javax.net.ssl.SSLException -> "Die Verbindung ist nicht sicher: Das Zertifikat des Servers ist ungültig."
     is IOException -> "Keine Verbindung zum Server. Prüfe Internet und Adresse."
     else -> "Die Antwort des Servers ist unverständlich. Ist die App aktuell?"

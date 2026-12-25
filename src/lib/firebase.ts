@@ -64,7 +64,7 @@ export async function sendToPhone(phone: PhoneTarget, notice: { title: string; t
     const res = await fetch(`${process.env.FIREBASE_API_URL || "https://fcm.googleapis.com"}/v1/projects/${active.account.project_id}/messages:send`, {
       method: "POST", signal: AbortSignal.timeout(10_000),
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + await accessToken(active.account) },
-      body: JSON.stringify({ message: { token: phone.pushToken, data: { n: seal(notice, phone.pushKey) }, android: { priority: "HIGH", ttl: "21600s" } } }),
+      body: JSON.stringify({ message: { fid: phone.pushToken, data: { n: seal(notice, phone.pushKey) }, android: { priority: "HIGH", ttl: "21600s" } } }),
     });
     if (res.ok) return true;
     if (res.status === 401) access = null;

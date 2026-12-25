@@ -1,32 +1,48 @@
 package de.apothekendienstplan.app
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import de.apothekendienstplan.app.push.LINK
+import de.apothekendienstplan.app.ui.Actions
 import de.apothekendienstplan.app.ui.DienstplanTheme
+import de.apothekendienstplan.app.ui.HomeScreen
 import de.apothekendienstplan.app.ui.LoginScreen
-import de.apothekendienstplan.app.ui.ShiftsScreen
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels {
         viewModelFactory {
             initializer {
                 val app = application as DienstplanApp
-                MainViewModel(app.server, app.vault, allowHttp = BuildConfig.DEBUG)
+                MainViewModel(app.server, app.vault, app.push, allowHttp = BuildConfig.DEBUG)
             }
         }
     }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.enablePush() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) follow(intent)
+        lifecycleScope.launch { (application as DienstplanApp).news.collect { model.refresh() } }
         setContent {
             DienstplanTheme {
                 val state by model.state.collectAsStateWithLifecycle()
@@ -35,10 +51,43 @@ class MainActivity : ComponentActivity() {
                     model.refresh()
                     onStopOrDispose { }
                 }
+                val actions = remember {
+                    Actions(
+                        refresh = model::refresh, show = model::show, confirm = model::confirm, answer = model::answer, stamp = model::stamp,
+                        openForm = model::openForm, closeForm = model::closeForm, checkForm = model::checkForm, sendForm = model::sendForm, withdraw = model::withdraw,
+                        enablePush = { if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else model.enablePush() },
+                        disablePush = model::disablePush, postponePush = model::postponePush,
+                        openPushSettings = { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) },
+                        logout = model::logout, noticeShown = model::noticeShown,
+                    )
+                }
                 when (val current = state) {
                     UiState.Opening -> Unit
                     is UiState.SignedOut -> LoginScreen(current, testVersion = BuildConfig.DEBUG, onLogin = model::login)
-                    is UiState.SignedIn -> ShiftsScreen(current, onRefresh = model::refresh, onConfirm = model::confirm, onLogout = model::logout, onNoticeShown = model::noticeShown)
+                    is UiState.SignedIn -> HomeScreen(current, actions)
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    /** Ziel einer angetippten Benachrichtigung. Was die App nicht kennt, oeffnet der Browser. */
+    private fun follow(intent: Intent) {
+        val link = intent.getStringExtra(LINK) ?: return
+        intent.removeExtra(LINK)
+        when {
+            link.startsWith("/employees/absences") -> model.show(Tab.ABSENCES)
+            link.startsWith("/dashboard") || !link.startsWith("/") -> model.show(Tab.SHIFTS)
+            else -> lifecycleScope.launch {
+                if (model.state.first { it !is UiState.Opening } !is UiState.SignedIn) return@launch
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(model.serverAddress + link)))
+                } catch (_: ActivityNotFoundException) {
+                    // Kein Browser installiert: die App bleibt offen.
                 }
             }
         }

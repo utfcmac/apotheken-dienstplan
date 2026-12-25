@@ -2,15 +2,21 @@ package de.apothekendienstplan.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.apothekendienstplan.app.data.Absences
 import de.apothekendienstplan.app.data.AppJson
 import de.apothekendienstplan.app.data.Cached
+import de.apothekendienstplan.app.data.Impact
 import de.apothekendienstplan.app.data.Server
 import de.apothekendienstplan.app.data.ServerException
 import de.apothekendienstplan.app.data.Session
+import de.apothekendienstplan.app.data.Stamp
 import de.apothekendienstplan.app.data.Start
 import de.apothekendienstplan.app.data.Vault
 import de.apothekendienstplan.app.data.explain
+import de.apothekendienstplan.app.data.load
 import de.apothekendienstplan.app.data.serverAddress
+import de.apothekendienstplan.app.push.PushGate
+import de.apothekendienstplan.app.push.PushSetup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +27,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.SecureRandom
+import java.time.LocalDate
+import java.util.Base64
+
+enum class Tab { SHIFTS, CLOCK, ABSENCES }
+
+/** Benachrichtigungen auf diesem Handy. */
+enum class PushStatus { UNAVAILABLE, OFF, ON, BLOCKED }
+
+/** Offenes Formular fuer einen Antrag. */
+data class AbsenceForm(val impact: Impact? = null, val sending: Boolean = false, val problem: String? = null)
 
 sealed interface UiState {
     data object Opening : UiState
@@ -33,35 +50,54 @@ sealed interface UiState {
         val loading: Boolean = false,
         /** Warum der angezeigte Plan nicht frisch ist. */
         val problem: String? = null,
-        val confirming: Set<String> = emptySet(),
+        val tab: Tab = Tab.SHIFTS,
+        /** Laufende Aktionen: Kennung der Schicht, der Anfrage oder des Antrags, [CLOCK] oder [PUSH]. */
+        val busy: Set<String> = emptySet(),
+        val absences: Absences? = null,
+        val absencesProblem: String? = null,
+        val form: AbsenceForm? = null,
+        val push: PushStatus = PushStatus.UNAVAILABLE,
+        /** Einmal von selbst nach Benachrichtigungen fragen. */
+        val offerPush: Boolean = false,
         /** Einmaliger Hinweis am unteren Rand. */
         val notice: String? = null,
     ) : UiState
+
+    companion object {
+        const val CLOCK = "stempeln"
+        const val PUSH = "push"
+    }
 }
 
 class MainViewModel(
     private val server: Server,
     private val vault: Vault,
+    private val push: PushGate,
     private val allowHttp: Boolean,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val mutable = MutableStateFlow<UiState>(UiState.Opening)
     val state: StateFlow<UiState> = mutable.asStateFlow()
+    val serverAddress: String? get() = session?.server
     private var session: Session? = null
     private var loading: Job? = null
+    private var loadingAbsences: Job? = null
+    private var checking: Job? = null
+    /** Aus einer Benachrichtigung geoeffnet, bevor die Anmeldung geladen war. */
+    private var wanted = Tab.SHIFTS
+    /** Je App-Start einmal: Der Server kann die Kennung vergessen haben. */
+    private var pushRenewed = false
 
     init {
         viewModelScope.launch {
-            val (saved, cached) = withContext(io) {
-                val saved = vault.read(SESSION)?.let { runCatching { AppJson.decodeFromString<Session>(it) }.getOrNull() }
-                saved to vault.read(PLAN)?.let { runCatching { AppJson.decodeFromString<Cached>(it) }.getOrNull() }
-            }
+            val (saved, cached) = withContext(io) { vault.load<Session>(Vault.SESSION) to vault.load<Cached>(Vault.PLAN) }
             session = saved
             if (saved == null) mutable.value = UiState.SignedOut()
             else {
-                mutable.value = UiState.SignedIn(cached?.start, cached?.loadedAt ?: 0)
+                mutable.value = UiState.SignedIn(cached?.start, cached?.loadedAt ?: 0, tab = wanted)
                 refresh()
+                if (wanted == Tab.ABSENCES) loadAbsences()
             }
         }
     }
@@ -82,8 +118,9 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 val created = server.login(target, email, password)
-                withContext(io) { vault.write(SESSION, AppJson.encodeToString(created)) }
+                withContext(io) { vault.write(Vault.SESSION, AppJson.encodeToString(created)) }
                 session = created
+                pushRenewed = false
                 mutable.value = UiState.SignedIn()
                 refresh()
             } catch (error: Exception) {
@@ -93,9 +130,21 @@ class MainViewModel(
         }
     }
 
-    fun refresh() {
+    fun show(tab: Tab) {
+        wanted = tab
+        signedIn { it.copy(tab = tab, form = null) }
+        if (tab == Tab.ABSENCES) loadAbsences()
+    }
+
+    fun refresh() = load(again = false)
+
+    /** Mit [again] auch dann, wenn gerade geladen wird: diese Antwort koennte schon ueberholt sein. */
+    private fun load(again: Boolean) {
         val active = session ?: return
-        if ((mutable.value as? UiState.SignedIn)?.loading != false) return
+        val current = mutable.value as? UiState.SignedIn ?: return
+        if (current.tab == Tab.ABSENCES) loadAbsences()
+        if (current.loading && !again) return
+        loading?.cancel()
         signedIn { it.copy(loading = true) }
         loading = viewModelScope.launch {
             try {
@@ -103,9 +152,9 @@ class MainViewModel(
                 if (session !== active) return@launch
                 val now = clock()
                 signedIn { it.copy(start = start, loadedAt = now, loading = false, problem = null) }
-                withContext(io) { vault.write(PLAN, AppJson.encodeToString(Cached(start, now))) }
+                withContext(io) { vault.write(Vault.PLAN, AppJson.encodeToString(Cached(start, now))) }
                 // Waehrenddessen abgemeldet: nichts zuruecklassen.
-                if (session !== active) withContext(io) { vault.clear() }
+                if (session !== active) withContext(io) { vault.clear() } else checkPush(active, start)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 if (session === active && !expired(error)) signedIn { it.copy(loading = false, problem = explain(error)) }
@@ -113,34 +162,165 @@ class MainViewModel(
         }
     }
 
-    fun confirm(shiftId: String) {
+    /**
+     * Eine Aktion am Server mit Anzeige am betroffenen Knopf. Nach einem Fehler
+     * wird immer neu geladen: Bei Funkloechern kann die Aktion angekommen sein,
+     * obwohl die Antwort fehlt.
+     */
+    private fun act(key: String, notice: String?, reload: Boolean, done: (UiState.SignedIn) -> UiState.SignedIn = { it }, work: suspend (Session) -> Unit) {
         val active = session ?: return
         val current = mutable.value as? UiState.SignedIn ?: return
-        if (shiftId in current.confirming) return
-        signedIn { it.copy(confirming = it.confirming + shiftId) }
+        if (key in current.busy) return
+        signedIn { it.copy(busy = it.busy + key) }
         viewModelScope.launch {
             try {
-                server.confirm(active, shiftId)
-                signedIn { state ->
-                    state.copy(
-                        start = state.start?.copy(shifts = state.start.shifts.map { if (it.id == shiftId) it.copy(confirmed = true) else it }),
-                        confirming = state.confirming - shiftId,
-                        notice = "Schicht bestätigt",
-                    )
-                }
+                work(active)
+                if (session !== active) return@launch
+                signedIn { done(it).copy(busy = it.busy - key, notice = notice ?: it.notice) }
+                if (reload) load(again = true)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                if (!expired(error)) signedIn { it.copy(confirming = it.confirming - shiftId, notice = explain(error)) }
-                // Vermutlich hat sich der Plan geaendert.
-                if (error is ServerException) refresh()
+                if (session !== active || expired(error)) return@launch
+                signedIn { it.copy(busy = it.busy - key, notice = explain(error)) }
+                load(again = true)
             }
         }
+    }
+
+    fun confirm(shiftId: String) = act(
+        shiftId, "Schicht bestätigt", reload = false,
+        done = { state -> state.copy(start = state.start?.copy(shifts = state.start.shifts.map { if (it.id == shiftId) it.copy(confirmed = true) else it })) },
+    ) { server.confirm(it, shiftId) }
+
+    fun answer(offerId: String, accept: Boolean) = act(
+        offerId, if (accept) "Danke! Die Schicht steht jetzt in deinem Plan." else "Absage gesendet", reload = true,
+        done = { state -> state.copy(start = state.start?.copy(offers = state.start.offers.filter { it.id != offerId })) },
+    ) { server.answer(it, offerId, accept) }
+
+    fun stamp(stamp: Stamp) = act(
+        UiState.CLOCK,
+        when (stamp) { Stamp.START -> "Eingestempelt"; Stamp.PAUSE -> "Pause begonnen"; Stamp.RESUME -> "Pause beendet"; Stamp.STOP -> "Ausgestempelt" },
+        reload = true,
+    ) { server.stamp(it, stamp) }
+
+    // --- Urlaub und andere Abwesenheiten
+
+    private fun loadAbsences() {
+        val active = session ?: return
+        loadingAbsences?.cancel()
+        loadingAbsences = viewModelScope.launch {
+            try {
+                val absences = server.absences(active)
+                if (session === active) signedIn { it.copy(absences = absences, absencesProblem = null) }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (session === active && !expired(error)) signedIn { it.copy(absencesProblem = explain(error)) }
+            }
+        }
+    }
+
+    fun openForm() = signedIn { it.copy(form = AbsenceForm()) }
+    fun closeForm() = signedIn { if (it.form?.sending == true) it else it.copy(form = null) }
+
+    /** Zeigt vor dem Absenden, was der Zeitraum kostet. */
+    fun checkForm(from: LocalDate?, to: LocalDate?, categoryId: String) {
+        val active = session ?: return
+        val userId = (mutable.value as? UiState.SignedIn)?.start?.userId ?: return
+        checking?.cancel()
+        form { it.copy(impact = null, problem = null) }
+        if (from == null || to == null) return
+        checking = viewModelScope.launch {
+            try {
+                val impact = server.impact(active, userId, from, to, categoryId)
+                form { it.copy(impact = impact) }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (session === active && !expired(error)) form { it.copy(problem = explain(error)) }
+            }
+        }
+    }
+
+    fun sendForm(from: LocalDate, to: LocalDate, categoryId: String, note: String) {
+        val active = session ?: return
+        val current = mutable.value as? UiState.SignedIn ?: return
+        if (current.form == null || current.form.sending) return
+        val userId = current.start?.userId ?: return
+        form { it.copy(sending = true, problem = null) }
+        viewModelScope.launch {
+            try {
+                server.requestAbsence(active, userId, from, to, categoryId, note)
+                if (session !== active) return@launch
+                signedIn { it.copy(form = null, notice = "Antrag gesendet") }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (session !== active || expired(error)) return@launch
+                form { it.copy(sending = false, problem = explain(error)) }
+            }
+            loadAbsences()
+        }
+    }
+
+    fun withdraw(id: String) = act(
+        id, "Antrag zurückgezogen", reload = true,
+        done = { state -> state.copy(absences = state.absences?.copy(absences = state.absences.absences.filter { it.id != id })) },
+    ) { server.withdrawAbsence(it, id) }
+
+    // --- Benachrichtigungen
+
+    private suspend fun checkPush(active: Session, start: Start) {
+        val (setup, later) = withContext(io) { vault.load<PushSetup>(Vault.PUSH) to (vault.read(Vault.PUSH_LATER) != null) }
+        val status = when {
+            start.push == null -> PushStatus.UNAVAILABLE
+            setup == null -> PushStatus.OFF
+            push.permitted -> PushStatus.ON
+            else -> PushStatus.BLOCKED
+        }
+        signedIn { it.copy(push = status, offerPush = status == PushStatus.OFF && !later) }
+        if (status != PushStatus.ON || pushRenewed || setup == null || start.push == null) return
+        pushRenewed = true
+        try {
+            val address = push.register(start.push)
+            server.registerPush(active, address, setup.key, enable = false)
+            if (session === active) withContext(io) { vault.write(Vault.PUSH, AppJson.encodeToString(PushSetup(start.push, setup.key, address))) }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            pushRenewed = false
+        }
+    }
+
+    /** Aufrufen, nachdem Android die Erlaubnis erteilt hat. */
+    fun enablePush() {
+        val config = (mutable.value as? UiState.SignedIn)?.start?.push ?: return
+        if (!push.permitted) {
+            signedIn { it.copy(notice = "Benachrichtigungen sind in den Android-Einstellungen für diese App blockiert.") }
+            return
+        }
+        act(UiState.PUSH, "Eingeschaltet. Eine Probenachricht ist unterwegs.", reload = false, done = { it.copy(push = PushStatus.ON, offerPush = false) }) { active ->
+            val address = push.register(config)
+            val key = Base64.getEncoder().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+            server.registerPush(active, address, key, enable = true)
+            if (session !== active) return@act
+            withContext(io) { vault.write(Vault.PUSH, AppJson.encodeToString(PushSetup(config, key, address))) }
+            pushRenewed = true
+            server.testPush(active)
+        }
+    }
+
+    fun disablePush() = act(UiState.PUSH, "Benachrichtigungen sind aus", reload = false, done = { it.copy(push = PushStatus.OFF, offerPush = false) }) { active ->
+        server.removePush(active)
+        withContext(io) { vault.remove(Vault.PUSH); vault.write(Vault.PUSH_LATER, "1") }
+        push.unregister()
+    }
+
+    fun postponePush() {
+        signedIn { it.copy(offerPush = false) }
+        viewModelScope.launch(io) { vault.write(Vault.PUSH_LATER, "1") }
     }
 
     fun logout() {
         val active = session ?: return
         session = null
-        loading?.cancel()
+        stopLoading()
         mutable.value = UiState.SignedOut(active.server, busy = true)
         viewModelScope.launch {
             withContext(io) { vault.clear() }
@@ -151,6 +331,7 @@ class MainViewModel(
                 if (error is CancellationException) throw error
                 false
             }
+            push.unregister()
             mutable.value = UiState.SignedOut(active.server, message = if (reached) null else "Abgemeldet. Der Server war nicht erreichbar – entferne dieses Handy bitte noch im Browser unter „Handys mit der App“.")
         }
     }
@@ -167,10 +348,7 @@ class MainViewModel(
         return true
     }
 
+    private fun stopLoading() { loading?.cancel(); loadingAbsences?.cancel(); checking?.cancel() }
+    private fun form(change: (AbsenceForm) -> AbsenceForm) = signedIn { it.copy(form = it.form?.let(change)) }
     private fun signedIn(change: (UiState.SignedIn) -> UiState.SignedIn) = mutable.update { if (it is UiState.SignedIn) change(it) else it }
-
-    private companion object {
-        const val SESSION = "session"
-        const val PLAN = "plan"
-    }
 }
