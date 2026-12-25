@@ -5,11 +5,15 @@ import { db } from "@/lib/db";
 import { branchHolders, branchIds, can, requireAccess, type Access } from "@/lib/access";
 import { checkAssignment, notify, shiftInclude, shiftText, shiftView, type ShiftWithRelations } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
+import { shiftRange } from "@/lib/berlin";
+import { nowMinutes } from "@/lib/replacement";
 
 type RequestRow = Prisma.ModRequestGetPayload<{ include: { user: { select: { id: true; firstName: true; lastName: true } }; shift: { include: typeof shiftInclude } } }>;
 
+type Name = { firstName: string; lastName: string };
+
 /** Antrag fuer die Ausgabe - Namen und Notizen nur fuer Beteiligte und die Planung. */
-function requestView(r: RequestRow, a: Access, canVolunteer: boolean) {
+function requestView(r: RequestRow, a: Access, canVolunteer: boolean, target: Name | undefined) {
   const branchId = r.shift.schedule.branchId;
   const handler = can(a, "HANDLE_REQUESTS", branchId);
   const own = r.userId === a.userId;
@@ -19,6 +23,8 @@ function requestView(r: RequestRow, a: Access, canVolunteer: boolean) {
     note: handler || own ? r.note : null,
     userId: handler || own ? r.userId : null,
     targetUserId: handler || own || r.targetUserId === a.userId ? r.targetUserId : null,
+    /** Wer die Schicht uebernehmen moechte - braucht nur, wer entscheidet. */
+    target: handler && target ? { firstName: target.firstName, lastName: target.lastName } : null,
     user: named ? { firstName: r.user.firstName, lastName: r.user.lastName } : null,
     shift: shiftView(r.shift as ShiftWithRelations, a),
     can: { decide: handler && r.state === "OPEN", volunteer: canVolunteer, withdraw: own && r.state === "OPEN" },
@@ -46,6 +52,8 @@ export async function GET(request: Request) {
       orderBy: { sentAt: "desc" },
       take: 250,
     });
+    const targetIds = rows.flatMap((r) => r.targetUserId ?? []);
+    const targets = new Map((await db.user.findMany({ where: { id: { in: targetIds } }, select: { id: true, firstName: true, lastName: true } })).map((u) => [u.id, u]));
     const requests = [];
     for (const r of rows) {
       const branchId = r.shift.schedule.branchId;
@@ -53,7 +61,7 @@ export async function GET(request: Request) {
       // Fremde Tauschangebote nur, wenn man sie wirklich uebernehmen koennte.
       const offer = r.kind === "SWAP" && r.state === "OPEN" && !r.targetUserId && r.userId !== a.userId && r.shift.schedule.isPublic && can(a, "REQUEST_SHIFTS", branchId)
         && !r.shift.bookings.some(b => b.userId === a.userId) && !(await checkAssignment(db, r.shift, a.userId)).length;
-      if (involved || offer) requests.push(requestView(r, a, offer));
+      if (involved || offer) requests.push(requestView(r, a, offer, targets.get(r.targetUserId ?? "")));
     }
     return { requests };
   });
@@ -69,6 +77,7 @@ export async function POST(request: Request) {
       const branchId = shift.schedule.branchId;
       const ownBooking = shift.bookings.some(b => b.userId === a.userId);
       if (data.kind === "SWAP" && !ownBooking) throw new ApiError("Nur eigene Schichten können zum Tausch angeboten werden.", 403);
+      if (data.kind === "SWAP" && shiftRange(shift).start <= nowMinutes()) throw new ApiError("Diese Schicht hat bereits begonnen.", 409);
       if (data.kind === "TAKEOVER") {
         // Offene Schichten anfragen setzt eine Freigabe fuer den Standort voraus.
         if (!can(a, "REQUEST_SHIFTS", branchId)) throw new ApiError("Veröffentlichte Schicht nicht gefunden.", 404);

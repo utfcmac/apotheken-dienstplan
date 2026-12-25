@@ -147,6 +147,13 @@ async function everyday(t: TestContext, call: (path: string, method: string, tok
   check(!after.offers.length && after.shifts.some((s: any) => s.id === mon.id && s.confirmed) && !after.shifts.some((s: any) => s.id === wed.id), "accepted shift appears in the own plan");
   check((await call("/api/offers/" + offers[0].id, "PATCH", clara, { accept: true })).status === 409, "a request is answered only once");
 
+  // Tauschen
+  const swapOf = async () => (await start()).shifts.find((s: any) => s.id === mon.id).swap;
+  check(await swapOf() === null && (await call("/api/mod-requests", "POST", clara, { shiftId: mon.id, kind: "SWAP" })).status === 200, "a shift can be offered for swapping in the app");
+  const swap = await swapOf();
+  check(swap.id && swap.taken === false && (await call("/api/mod-requests", "POST", clara, { shiftId: mon.id, kind: "SWAP" })).status === 409, "app shows the open swap offer");
+  check((await call("/api/mod-requests/" + swap.id, "DELETE", clara)).status === 200 && await swapOf() === null, "swap offer can be withdrawn in the app");
+
   // Urlaub
   const own = (await call("/api/app/absences", "GET", clara)).data, year = Number(berlinDate().slice(0, 4));
   check(own.categories[0].vacation && own.vacation[0].year === year && own.vacation[0].total === 10 && own.absences.length === 1 && own.absences[0].status === "APPROVED", "app shows own absences and vacation account");

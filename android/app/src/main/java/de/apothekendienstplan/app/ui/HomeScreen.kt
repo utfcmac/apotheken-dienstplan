@@ -53,6 +53,8 @@ class Actions(
     val refresh: () -> Unit = {},
     val show: (Tab) -> Unit = {},
     val confirm: (String) -> Unit = {},
+    val offerSwap: (String) -> Unit = {},
+    val withdrawSwap: (String) -> Unit = {},
     val answer: (String, Boolean) -> Unit = { _, _ -> },
     val stamp: (Stamp) -> Unit = {},
     val openForm: () -> Unit = {},

@@ -114,6 +114,22 @@ class ModelTest {
         Unit
     }
 
+    @Test fun swapIsOfferedAndWithdrawn() = runBlocking {
+        val model = signedIn()
+        repeat(2) { web.takeRequest() }
+        answer("""{"request":{}}"""); answer(plan.replace("\"confirmed\":false", "\"confirmed\":false,\"swap\":{\"id\":\"t1\",\"taken\":false}"))
+        model.offerSwap("s1")
+        assertEquals("t1", model.await<UiState.SignedIn> { it.start!!.shifts.single().swap != null && it.busy.isEmpty() && !it.loading }.start!!.shifts.single().swap!!.id)
+        val request = web.takeRequest()
+        assertEquals("POST /api/mod-requests", request.method + " " + request.target)
+        assertEquals("""{"shiftId":"s1","kind":"SWAP"}""", request.body!!.utf8())
+        web.takeRequest()
+        answer("""{"success":true}"""); answer(plan)
+        model.withdrawSwap("s1")
+        model.await<UiState.SignedIn> { it.start!!.shifts.single().swap == null && it.busy.isEmpty() && !it.loading }
+        assertEquals("DELETE /api/mod-requests/t1", web.takeRequest().let { it.method + " " + it.target })
+    }
+
     @Test fun confirmedShiftStaysConfirmedWithoutNetwork() = runBlocking {
         val model = signedIn()
         answer("""{"booking":{}}""")

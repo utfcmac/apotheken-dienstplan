@@ -44,14 +44,21 @@ Ohne Freigabe sehen Mitarbeitende nur ihre eigenen Schichten, Zeiten und Abwesen
 
 Ein **Notdienst** darf 24 Stunden dauern (gleicher Beginn und gleiches Ende). Wie viele Stunden davon auf das Konto zählen, steht in der Schicht.
 
-Drucken oder als PDF speichern: Ansicht „Mitarbeiter“ → „Drucken / PDF“.
+Im Wochenplan entfernt das **×** neben einem leeren Platz diesen Platz wieder. Ein Platz bleibt immer.
+
+Drucken oder als PDF speichern: Ansicht „Mitarbeiter“ für die Woche oder Ansicht „Monat“ für den **Aushang** → „Drucken / PDF“. Auf dem Aushang stehen nur veröffentlichte Wochen. Wer ausfällt, fehlt dort ohne Hinweis, der Platz erscheint unter „Noch offen“.
 
 ## Ausfall und Ersatz
 1. Auf der Startseite **Ausfall eintragen**. Was die Leitung für andere einträgt, gilt sofort.
-2. Unter **Ausfälle** stehen alle betroffenen Schichten der nächsten vier Wochen. **Ersatz suchen** zeigt nur Personen mit passender Qualifikation, die frei sind: zuerst ohne Bedenken, dann nach niedrigstem Stundenkonto.
+2. Unter **Ausfälle** stehen alle betroffenen Schichten der nächsten vier Wochen, bei längerem Ausfall auch die späteren (bis acht Wochen). **Ersatz suchen** zeigt nur Personen mit passender Qualifikation, die frei sind: zuerst ohne Bedenken, dann nach niedrigstem Stundenkonto.
 3. Personen ankreuzen und fragen, oder direkt einteilen. Die erste Zusage wird automatisch eingeteilt, alle anderen Anfragen schließen sich. Gefragt werden kann nur in veröffentlichten Plänen.
 
+Bei mehreren Schichten fragt **Ersatz für alle suchen** in einem Schritt: Jede Person bekommt eine Nachricht mit allen Schichten, die zu ihr passen, und sagt jede einzeln zu oder ab.
+
 Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
+
+## Schichten tauschen
+Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Übernehmen können Personen mit passender Qualifikation und der Freigabe für offene Schichten an diesem Standort, im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt.
 
 ## Urlaub
 - Beim Eintragen und Genehmigen steht, ob die Mindestbesetzung noch reicht, welche Schichten betroffen sind, wer gleichzeitig fehlt und wie viel Urlaub übrig bleibt. Es wird gewarnt, nicht blockiert.

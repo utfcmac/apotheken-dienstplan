@@ -40,7 +40,7 @@ export type AssignmentData = {
 export async function loadAssignmentData(tx: Tx, orgId: string, shifts: PlannedShift[], userIds: string[]): Promise<AssignmentData> {
   const dates = shifts.flatMap((s) => [shiftRange(s).date, lastShiftDate(s)]).sort();
   const first = dates[0], last = dates[dates.length - 1];
-  const weeks = [...new Map([-7, 0, 7].flatMap((n) => [first, last].map((d) => isoWeek(addDate(d, n)))).map((w) => [w.year + "-" + w.weekNumber, w])).values()];
+  const weeks = [...new Map([-7, 0, 7].flatMap((n) => [...new Set(dates)].map((d) => isoWeek(addDate(d, n)))).map((w) => [w.year + "-" + w.weekNumber, w])).values()];
   const [members, branches, divisions, absences, bookings, windows] = await Promise.all([
     tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: userIds } }, select: { userId: true, isActive: true, position: true, qualifications: true } }),
     tx.branch.findMany({ where: { organizationId: orgId, id: { in: [...new Set(shifts.map((s) => s.schedule.branchId).filter((x): x is string => !!x))] } }, select: { id: true, isActive: true, positions: true } }),

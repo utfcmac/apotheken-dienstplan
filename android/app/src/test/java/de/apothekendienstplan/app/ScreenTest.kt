@@ -29,6 +29,7 @@ import de.apothekendienstplan.app.data.Offer
 import de.apothekendienstplan.app.data.Shift
 import de.apothekendienstplan.app.data.Stamp
 import de.apothekendienstplan.app.data.Start
+import de.apothekendienstplan.app.data.Swap
 import de.apothekendienstplan.app.data.VacationYear
 import de.apothekendienstplan.app.ui.Actions
 import de.apothekendienstplan.app.ui.DienstplanTheme
@@ -72,10 +73,30 @@ class ScreenTest {
         assertEquals("2", confirmed)
     }
 
+    @Test fun swapAsksFirstAndCanBeWithdrawn() {
+        val offered = mutableListOf<String>()
+        val withdrawn = mutableListOf<String>()
+        val shifts = listOf(start.shifts[0].copy(from = "07:00"), start.shifts[1], start.shifts[2].copy(swap = Swap("t1")))
+        show(UiState.SignedIn(start.copy(shifts = shifts), loaded), actions = Actions(offerSwap = { offered += it }, withdrawSwap = { withdrawn += it }))
+        // Die laufende Schicht von heute laesst sich nicht mehr tauschen.
+        compose.onAllNodesWithText("Zum Tausch anbieten").assertCountEquals(1)
+        picture("tauschen")
+        compose.onNodeWithText("Zum Tausch anbieten").performClick()
+        assertEquals(0, offered.size)
+        compose.onNode(isDialog()).captureRoboImage("build/bilder/tauschen-nachfrage.png")
+        compose.onNodeWithText("Anbieten").performClick()
+        assertEquals(listOf("2"), offered)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        compose.onNodeWithText("Zum Tausch angeboten").assertIsDisplayed()
+        compose.onNodeWithText("Zurückziehen").performClick()
+        assertEquals(listOf("3"), withdrawn)
+    }
+
     @Test fun absentShiftNeedsNoConfirmation() {
         show(UiState.SignedIn(start.copy(shifts = listOf(start.shifts[1].copy(unavailable = true))), 0))
         compose.onNodeWithText("Abwesend – die Leitung sucht Ersatz").assertIsDisplayed()
         compose.onAllNodesWithText("Bestätigen").assertCountEquals(0)
+        compose.onAllNodesWithText("Zum Tausch anbieten").assertCountEquals(0)
     }
 
     @Test fun shiftsDarkOffline() {

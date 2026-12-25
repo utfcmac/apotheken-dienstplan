@@ -16,6 +16,10 @@ val AppJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
 @Serializable
 data class Branch(val name: String, val address: String? = null, val meetingPoint: String? = null)
 
+/** Eigenes Tauschangebot. [taken]: Jemand moechte uebernehmen, die Leitung entscheidet noch. */
+@Serializable
+data class Swap(val id: String, val taken: Boolean = false)
+
 @Serializable
 data class Shift(
     val id: String,
@@ -28,10 +32,12 @@ data class Shift(
     val notes: String? = null,
     val branch: Branch? = null,
     val confirmed: Boolean = false,
+    val swap: Swap? = null,
     /** An dem Tag abwesend gemeldet. */
     val unavailable: Boolean = false,
 ) {
     val day: LocalDate get() = LocalDate.parse(date)
+    val start: LocalDateTime get() = LocalDateTime.of(day, LocalTime.parse(from))
     val end: LocalDateTime get() = LocalDateTime.of(if (endsNextDay) day.plusDays(1) else day, LocalTime.parse(to))
 }
 

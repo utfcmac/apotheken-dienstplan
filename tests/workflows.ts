@@ -138,6 +138,8 @@ try {
   await replacement.request("/api/mod-requests/" + request.id, "PATCH", { volunteer: true }, 404);
   await admin.request("/api/employees/" + users.replacement.memberId + "/access", "PUT", { kind: "branch", branchId: branch.id, rights: ["REQUEST_SHIFTS"] });
   await replacement.request("/api/mod-requests/" + request.id, "PATCH", { volunteer: true });
+  const targetFor = async (c: any) => (await c.request("/api/mod-requests")).requests.find((r: any) => r.id === request.id).target;
+  check((await targetFor(admin))?.lastName && !(await targetFor(employee)), "only those who decide see who wants to take over");
   await employee.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" }, 403);
   await admin.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" });
   await admin.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" }, 409);
