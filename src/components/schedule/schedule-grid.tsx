@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { format, isToday } from "date-fns";
-import { Skeleton } from "@/components/ui/skeleton";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { cn } from "@/lib/utils";
 import { json } from "@/components/workforce/client";
 import { PlanChecks } from "./plan-checks";
+import { PlanLaden } from "./plan-leiste";
+import { TAG_ABSTAND, usePlanFilter, useSprungZumTag } from "./plan-rahmen";
 import { ScheduleToolbar } from "./schedule-toolbar";
 import { ShiftCard } from "./shift-card";
 import { ShiftForm } from "./shift-form";
@@ -29,11 +30,8 @@ interface ScheduleGridProps {
 export function ScheduleGrid({ weekNumber, year, weekDates, standort }: ScheduleGridProps) {
   const { data: member } = useCurrentMember();
 
-  // Employee filter state
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
-
-  // Division filter state
-  const [divisionFilter, setDivisionFilter] = useState<string | null>(null);
+  const { filter, setzeFilter } = usePlanFilter();
+  const divisionFilter = filter.bereich;
 
   // Wochenplan dieses Standorts - mit den Rechten der angemeldeten Person
   const { data, isLoading, error } = useQuery<ScheduleResponse>({
@@ -53,9 +51,6 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
   const canEdit = !!access?.edit;
   const canAdd = canEdit && (standort === "ohne" ? false : !!branch?.plannable);
 
-  // Wish filter state
-  const [wishFilterEnabled, setWishFilterEnabled] = useState(false);
-
   // Antraege zu diesem Plan (die API liefert nur, was sichtbar ist)
   const { data: wishData } = useQuery<{ requests: WishRequest[] }>({
     queryKey: ["mod-requests", scheduleId],
@@ -69,6 +64,9 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
 
   const wishRequests = useMemo(() => wishData?.requests ?? [], [wishData]);
   const openWishCount = wishRequests.filter((r) => r.state === "OPEN" && r.can?.decide).length;
+  // Der Filter gilt auch in anderen Wochen; ohne Anfragen oder ohne Schicht der Person greift er dort nicht.
+  const wishFilterEnabled = filter.nurWuensche && openWishCount > 0;
+  const selectedEmployeeId = shifts.some((s) => s.bookings.some((b) => b.userId === filter.person)) ? filter.person : null;
 
   const wishByShift = useMemo(() => {
     const map = new Map<string, WishRequest[]>();
@@ -127,21 +125,14 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
     setFormOpen(true);
   }
 
-  // Sprung zum Tag aus dem Monatsplan, sobald der Plan steht (nur Handy: dort stehen die Tage untereinander).
-  useEffect(() => {
-    const day = window.location.hash.startsWith("#tag-") ? document.getElementById(window.location.hash.slice(1)) : null;
-    const toolbar = document.querySelector("[data-plan-toolbar]");
-    if (!scheduleId || !day || !toolbar) return;
-    // Die Leiste bleibt beim Scrollen stehen und ist je nach Breite verschieden hoch.
-    day.style.scrollMarginTop = parseFloat(getComputedStyle(toolbar).top) + toolbar.getBoundingClientRect().height + 8 + "px";
-    day.scrollIntoView();
-  }, [scheduleId]);
+  // Aus dem Monatsplan und ueber "Heute" (nur Handy: dort stehen die Tage untereinander).
+  useSprungZumTag(!!scheduleId);
 
-  if (isLoading) return <ScheduleGridSkeleton />;
+  if (isLoading) return <PlanLaden />;
 
   if (error || !data) {
     return (
-      <div className="app-panel space-y-2 p-5 text-[14px]">
+      <div className="app-panel mt-4 space-y-2 p-5 text-[14px]">
         <p>Dieser Standortplan ist für dich nicht freigegeben oder existiert nicht.</p>
         <Link href="/schedule/month" className="font-medium text-primary underline-offset-4 hover:underline">Standort wählen</Link>
       </div>
@@ -155,12 +146,11 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
         year={year}
         standort={standort}
         schedule={schedule}
-        branch={branch}
         access={access}
         divisionFilter={divisionFilter}
-        onDivisionFilterChange={setDivisionFilter}
+        onDivisionFilterChange={(bereich) => setzeFilter({ bereich })}
         wishFilterEnabled={wishFilterEnabled}
-        onWishFilterChange={setWishFilterEnabled}
+        onWishFilterChange={(nurWuensche) => setzeFilter({ nurWuensche })}
         openWishCount={openWishCount}
         onAddShift={canAdd ? () => handleAddShift(ersterTagDerWoche) : undefined}
       />
@@ -181,7 +171,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
       {/* Employee filter bar */}
       {shifts.some((s) => s.bookings.length) && (
         <div className="mb-4">
-          <EmployeeNav shifts={shifts} selectedEmployeeId={selectedEmployeeId} onSelectEmployee={setSelectedEmployeeId} />
+          <EmployeeNav shifts={shifts} selectedEmployeeId={selectedEmployeeId} onSelectEmployee={(person) => setzeFilter({ person })} />
         </div>
       )}
 
@@ -226,7 +216,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
             const dayShifts = shiftsByDay[dayOfWeek] ?? [];
             const heute = isToday(date);
             return (
-              <div key={dayOfWeek} id={"tag-" + format(date, "yyyy-MM-dd")} className="app-panel overflow-hidden">
+              <div key={dayOfWeek} data-tag={format(date, "yyyy-MM-dd")} className={cn("app-panel overflow-hidden", TAG_ABSTAND)}>
                 <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} breit />
                 <div className={cn("space-y-2 p-3", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
                   {dayShifts.length === 0 && <p className="py-2 text-center text-[12px] text-muted-foreground">Keine Schichten</p>}
@@ -298,27 +288,5 @@ function SchichtHinzufuegen({ onClick, label }: { onClick: () => void; label: st
       <Plus className="size-3.5" />
       {label}
     </button>
-  );
-}
-
-/** Geruest in der Form des Boards. */
-function ScheduleGridSkeleton() {
-  return (
-    <div className="app-panel hidden overflow-hidden md:block" aria-busy="true">
-      <div className="grid grid-cols-7 divide-x divide-[var(--linie-fein)]">
-        {Array.from({ length: 7 }).map((_, i) => (
-          <div key={i} className="min-h-[19rem]">
-            <div className="app-panel-kopf space-y-1.5 border-b px-3 py-2">
-              <Skeleton className="h-3.5 w-10" />
-              <Skeleton className="h-3 w-16" />
-            </div>
-            <div className="space-y-2 p-2">
-              <Skeleton className="h-24 w-full rounded-[var(--radius)]" />
-              <Skeleton className="h-16 w-full rounded-[var(--radius)]" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

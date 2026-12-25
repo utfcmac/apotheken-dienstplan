@@ -20,7 +20,7 @@ export function BranchPicker({ href, title = "Standort wählen" }: { href: (bran
   if (query.error) return <ErrorMessage error={query.error} />;
   if (!query.data) {
     return (
-      <div className="app-panel space-y-3 p-4" aria-busy="true">
+      <div className="app-panel mt-4 space-y-3 p-4" aria-busy="true">
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-10 w-full" />
@@ -29,8 +29,8 @@ export function BranchPicker({ href, title = "Standort wählen" }: { href: (bran
   }
   const branches = query.data.branches;
   return (
-    <section className="space-y-3">
-      <h1 className="text-[20px] font-semibold tracking-[-0.03em]">{title}</h1>
+    <section className="space-y-3 pt-4">
+      <h2 className="text-[20px] font-semibold tracking-[-0.03em]">{title}</h2>
       {!branches.length ? (
         <div className="app-panel p-5 text-[14px] text-muted-foreground">
           Für dich ist noch kein Standortplan freigegeben. Freigaben vergibt die Administration unter Mitarbeiter › Freigaben.

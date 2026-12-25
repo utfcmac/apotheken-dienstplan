@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { APP_NAME, Wortmarke } from "./wortmarke";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { seitenTitel } from "./nav-config";
 import { UserMenu } from "./user-menu";
@@ -61,8 +61,9 @@ function Dienstzeit() {
  */
 export function TopNav() {
   const pathname = usePathname();
+  const standort = useSearchParams().get("standort");
   const { data: me } = useCurrentMember();
-  const titel = seitenTitel(pathname, me);
+  const titel = seitenTitel(pathname, standort, me);
 
   return (
     <header className="sticky top-0 z-30 border-b bg-card max-md:border-[var(--schiene)] max-md:bg-[var(--schiene)]">

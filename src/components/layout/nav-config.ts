@@ -76,7 +76,7 @@ export function navGroups(me?: CurrentMember): NavGroup[] {
         title: "Arbeit",
         items: [
           { key: "dashboard", href: "/dashboard", label: "Heute", icon: House },
-          { key: "schedule", href: "/schedule/employee", label: "Mein Dienstplan", icon: CalendarDays },
+          { key: "schedule", href: "/schedule/employee", bereich: can.plans ? undefined : "/schedule", label: "Mein Dienstplan", icon: CalendarDays },
           ...(can.plans ? [{ key: "plans", href: "/schedule/month", label: "Standortpläne", icon: Building2 }] : []),
           { key: "time", href: "/time", label: "Zeiterfassung", icon: Clock },
         ],
@@ -155,28 +155,31 @@ const weitereTitel: [string, string][] = [
 ];
 
 /** Name der aktuellen Seite für die Kopfschiene. */
-export function seitenTitel(pathname: string, me?: CurrentMember): string {
+export function seitenTitel(pathname: string, standort: string | null, me?: CurrentMember): string {
   for (const group of navGroups(me)) {
     for (const item of group.items) {
-      if (isNavActive(item, pathname)) return item.label;
+      if (isNavActive(item, pathname, standort)) return item.label;
     }
   }
   for (const item of navFooterItems(me)) {
-    if (isNavActive(item, pathname)) return item.label;
+    if (isNavActive(item, pathname, standort)) return item.label;
   }
   const treffer = weitereTitel.find(([pfad]) => pathname.startsWith(pfad));
   return treffer ? treffer[1] : "Übersicht";
 }
 
 /** Ist dieser Navigationspunkt zur aktuellen Adresse aktiv? */
-export function isNavActive({ href, bereich }: NavItem, pathname: string): boolean {
+export function isNavActive({ href, bereich }: NavItem, pathname: string, standort: string | null): boolean {
   if (bereich) return pathname.startsWith(bereich);
   if (href === "/employees/absences") return pathname.startsWith(href);
   if (href === "/employees") {
     return pathname.startsWith("/employees") && !pathname.startsWith("/employees/absences");
   }
-  if (href === "/schedule/month") return pathname.startsWith("/schedule/month");
-  if (href === "/schedule/employee") return pathname.startsWith("/schedule") && !pathname.startsWith("/schedule/month");
+  if (href.startsWith("/schedule")) {
+    // Mit Standort ist es ein Standortplan, in jeder Ansicht; ohne Standort die eigene Woche.
+    const eigenerPlan = !standort && /^\/schedule\/(employee|classic)/.test(pathname);
+    return pathname.startsWith("/schedule") && eigenerPlan === (href === "/schedule/employee");
+  }
   const segment = "/" + href.split("/")[1];
   return pathname === segment || pathname.startsWith(segment + "/");
 }

@@ -20,11 +20,12 @@ export function PlanChecks({ scheduleId }: { scheduleId: string }) {
   const query = usePlanIssues(scheduleId, true);
   const [open, setOpen] = useState(false);
   if (query.error) return <p className="mb-4 text-[13px] text-destructive">Die Hinweise zum Plan konnten nicht geladen werden.</p>;
-  if (!query.data) return null;
+  // Gleich hoch wie die fertige Zeile, damit der Plan darunter nicht nachrutscht.
+  if (!query.data) return <div className="app-panel mb-4 h-[45px]" aria-busy="true" />;
   const issues = query.data.issues, urgent = issues.filter((i) => i.level === "error").length, warnings = issues.filter((i) => i.level === "warn").length;
   if (!issues.length) {
     return (
-      <p className="mb-4 flex items-center gap-1.5 text-[13px] text-ok">
+      <p className="app-panel mb-4 flex h-[45px] items-center gap-2 px-4 text-[14px] text-ok">
         <CheckCircle2 className="size-4" />Mindestbesetzung und Arbeitszeiten sind in Ordnung.
       </p>
     );

@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import { leseWoche, monatText, planPfad } from "@/lib/plan-zeitraum";
 import { BranchPicker } from "./branch-picker";
 import { MonthGrid } from "./month-grid";
 
@@ -7,13 +9,12 @@ interface MonthGridWrapperProps {
   month: number;
   year: number;
   standort: string | null;
-  offen?: boolean;
 }
 
-export function MonthGridWrapper({ month, year, standort, offen }: MonthGridWrapperProps) {
+export function MonthGridWrapper({ month, year, standort }: MonthGridWrapperProps) {
+  const woche = leseWoche(useSearchParams().get("woche"));
   if (!standort) {
-    const monat = String(month).padStart(2, "0") + "-" + year;
-    return <BranchPicker title="Monatsdienstplan" href={(id) => `/schedule/month/${monat}?standort=${id}`} />;
+    return <BranchPicker title="Monatsdienstplan" href={(id) => planPfad("month", monatText({ month, year }), { standort: id, woche })} />;
   }
-  return <MonthGrid month={month} year={year} standort={standort} offen={offen} />;
+  return <MonthGrid month={month} year={year} standort={standort} />;
 }
