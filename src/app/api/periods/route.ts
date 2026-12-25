@@ -43,8 +43,9 @@ export async function DELETE(request: Request) {
   return api(async () => {
     const a = await requireAccess();
     requireAdmin(a);
-    const { id } = await body(request, z.object({ id: z.string() }));
-    if (!(await db.calendarPeriod.deleteMany({ where: { id, organizationId: a.orgId, automatic: false } })).count) throw new ApiError("Nicht gefunden.", 404);
-    return { success: true };
+    const { ids } = await body(request, z.union([z.object({ id: z.string() }).transform((d) => ({ ids: [d.id] })), z.object({ ids: z.array(z.string()).min(1).max(500) })]));
+    const { count } = await db.calendarPeriod.deleteMany({ where: { id: { in: ids }, organizationId: a.orgId, automatic: false } });
+    if (!count) throw new ApiError("Nicht gefunden.", 404);
+    return { deleted: count };
   });
 }

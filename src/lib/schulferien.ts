@@ -1,6 +1,6 @@
 /** Schulferien nach Bundesland: Laender, Anzeigeform und die Antwort des Dienstes. Ohne Datenbank, auch im Browser nutzbar. */
 import { z } from "zod";
-import { validDate } from "./berlin";
+import { addDate, validDate } from "./berlin";
 
 export const BUNDESLAENDER = [
   { code: "BW", name: "Baden-Württemberg" }, { code: "BY", name: "Bayern" }, { code: "BE", name: "Berlin" }, { code: "BB", name: "Brandenburg" },
@@ -19,6 +19,25 @@ export type FerienAnzeige = { laender: { code: string | null; kurz: string; name
 /** Laender, die an einem Tag Ferien haben, z. B. ["HH", "NI"]. */
 export const ferienAm = (anzeige: FerienAnzeige, date: string) =>
   anzeige.laender.filter((l) => anzeige.ferien.some((f) => f.region === l.code && f.from <= date && f.to >= date)).map((l) => l.kurz);
+
+type Zeitraum = { id: string; name: string; region: string | null; from: string; to: string };
+/** Aeltere Importe zaehlen oft das Wochenende mit; so weit duerfen Beginn und Ende abweichen. */
+const SPIELRAUM_TAGE = 2;
+/** Laengster Treffer zuerst, sonst waere "Niedersachsen" auch "Sachsen". */
+const landImNamen = (name: string) => [...BUNDESLAENDER].sort((a, b) => b.name.length - a.name.length).find((b) => name.toLowerCase().includes(b.name.toLowerCase()))?.code;
+
+/**
+ * Eigene Ferien ohne Bundesland, die sich mit geladenen decken. Nennt der Name
+ * ein Land, zaehlen nur dessen Ferien. Alles andere gilt als eigener Eintrag.
+ */
+export function doppelteFerien<T extends Zeitraum>(eigene: T[], geladene: T[]): { eintrag: T; geladen: T }[] {
+  const nah = (a: string, b: string) => a <= addDate(b, SPIELRAUM_TAGE) && b <= addDate(a, SPIELRAUM_TAGE);
+  return eigene.filter((e) => e.region === null).flatMap((eintrag) => {
+    const land = landImNamen(eintrag.name);
+    const geladen = geladene.find((g) => (!land || g.region === land) && g.from <= eintrag.to && g.to >= eintrag.from && nah(g.from, eintrag.from) && nah(g.to, eintrag.to));
+    return geladen ? [{ eintrag, geladen }] : [];
+  });
+}
 
 const date = z.string().refine(validDate);
 const antwort = z.array(z.object({

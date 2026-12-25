@@ -39,6 +39,8 @@ async function fetchState(state: string, from: string, to: string) {
  */
 export async function loadSchoolHolidays(orgId: string): Promise<string[] | null> {
   const wanted = await selectedStates(orgId);
+  // Geladene Termine abgewaehlter Laender verschwinden auch dann, wenn nichts zu laden ist.
+  await db.calendarPeriod.deleteMany({ where: { organizationId: orgId, automatic: true, region: { notIn: wanted.states } } });
   if (!wanted.auto || !wanted.states.length) return null;
   const year = Number(berlinDate().slice(0, 4)), from = year + "-01-01", to = year + 2 + "-12-31";
   const answers = await Promise.allSettled(wanted.states.map((s) => fetchState(s, from, to)));
@@ -47,7 +49,6 @@ export async function loadSchoolHolidays(orgId: string): Promise<string[] | null
   await db.$transaction(async (tx) => {
     // Sperrt die Zeile, damit zwei Durchlaeufe nichts doppelt anlegen. Zwischenzeitlich abgewaehlte Laender bleiben weg.
     const org = await tx.organization.update({ where: { id: orgId }, data: failed.length ? { schoolFailedAt: new Date() } : { schoolLoadedAt: new Date(), schoolFailedAt: null } });
-    await tx.calendarPeriod.deleteMany({ where: { organizationId: orgId, automatic: true, region: { notIn: wanted.states } } });
     for (const [i, answer] of answers.entries()) {
       const region = wanted.states[i];
       if (answer.status === "rejected" || (region !== wanted.main && !org.schoolStates.includes(region))) continue;

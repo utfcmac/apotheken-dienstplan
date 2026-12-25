@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { ErrorMessage, json, selectClass, useAction } from "@/components/workforce/client";
 import { BUNDESLAENDER, landName, MAX_WEITERE } from "@/lib/schulferien";
 import { cn } from "@/lib/utils";
+import { DoppelteFerien } from "./doppelte-ferien";
 
 type Auswahl = { main: string | null; states: string[]; auto: boolean; loadedAt: string | null; failedAt: string | null };
 const zeit = (d: string) => new Date(d).toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -89,6 +90,7 @@ export function SchoolHolidaySettings() {
               }} />
             </form>
           )}
+          <DoppelteFerien />
           <div className="space-y-1 text-[12.5px] text-muted-foreground">
             {d.failedAt && <p className="text-warn">Beim letzten Versuch am {zeit(d.failedAt)} kam nicht für jedes Land eine Antwort. Vorhandene Termine bleiben sichtbar, der nächste Versuch folgt automatisch.</p>}
             <p>{d.loadedAt ? "Zuletzt vollständig geladen am " + zeit(d.loadedAt) + ". " : ""}Quelle: <a className="underline underline-offset-2" href="https://www.openholidaysapi.org/" target="_blank" rel="noreferrer">OpenHolidays</a> (offene Daten, <a className="underline underline-offset-2" href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noreferrer">Lizenz ODbL</a>). Übertragen werden nur Bundesland und Zeitraum.</p>

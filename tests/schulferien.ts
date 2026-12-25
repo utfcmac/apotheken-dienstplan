@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { berlinDate } from "../src/lib/berlin";
-import { ferienAm, leseFerien } from "../src/lib/schulferien";
+import { doppelteFerien, ferienAm, leseFerien } from "../src/lib/schulferien";
 import type { TestContext } from "./permissions";
 
 /** Nachgestellter Feriendienst in der Form von OpenHolidays (GET /SchoolHolidays). Schreibt jede Anfrage mit. */
@@ -36,6 +36,12 @@ export function schulferienRuleTests() {
   for (const bad of [{}, [{ startDate: "2027-02-08" }], [entry("HH", "x", "2027-02-09", "2027-02-08")], [entry("HH", "x", "gestern", "2027-02-08")]]) assert.throws(() => leseFerien(bad));
   const show = { laender: ["HH", "SH", "NI"].map((code) => ({ code, kurz: code, name: code })), ferien: ["HH", "NI"].map((region, i) => ({ id: region, region, name: "x", from: i ? "2026-10-12" : "2026-10-19", to: "2026-10-24" })) };
   ok(ferienAm(show, "2026-10-19").join() === "HH,NI" && ferienAm(show, "2026-10-12").join() === "NI" && !ferienAm(show, "2026-10-25").length, "states on holiday are listed per day in the chosen order");
+  const p = (name: string, from: string, to: string, region: string | null = null) => ({ id: name + from, name, region, from, to });
+  const loaded = [p("Pfingstferien", "2027-05-07", "2027-05-14", "HH"), p("Himmelfahrt", "2027-05-07", "2027-05-07", "SH"), p("Osterferien", "2027-03-22", "2027-04-03", "NI")];
+  const found = (...own: ReturnType<typeof p>[]) => doppelteFerien(own, loaded).map((d) => d.eintrag.name + ">" + d.geladen.region).join();
+  ok(found(p("Pfingstferien Hamburg 2027", "2027-05-07", "2027-05-15"), p("Ostern", "2027-03-20", "2027-04-04")) === "Pfingstferien Hamburg 2027>HH,Ostern>NI", "older entries that differ by a few days count as duplicates");
+  ok(!found(p("Osterferien Hamburg", "2027-03-22", "2027-04-03"), p("Osterferien Sachsen", "2027-03-22", "2027-04-03")), "an entry that names another state is no duplicate");
+  ok(!found(p("Betriebsferien", "2027-05-10", "2027-05-12"), p("Projektwoche", "2027-06-07", "2027-06-11"), p("Pfingstferien", "2027-05-07", "2027-05-14", "HH")), "own entries and entries with a state stay untouched");
 }
 
 export async function schulferienTests(t: TestContext) {
@@ -91,6 +97,14 @@ export async function schulferienTests(t: TestContext) {
   const automatic = (await admin.request("/api/periods")).periods.find((p: any) => p.automatic);
   await admin.request("/api/periods", "DELETE", { id: automatic.id }, 404);
 
+  // Gesammelt entfernen: nur eigene Eintraege des eigenen Betriebs
+  for (const n of ["Alt 1", "Alt 2", "Bleibt"]) await admin.request("/api/periods", "POST", { kind: "SCHOOL_HOLIDAY", name: n, from: y + "-10-1" + (n === "Alt 2" ? 3 : 2), to: y + "-10-24" });
+  const olds = (await admin.request("/api/periods")).periods.filter((p: any) => p.name.startsWith("Alt")).map((p: any) => p.id);
+  await staff.request("/api/periods", "DELETE", { ids: olds }, 403);
+  await other.request("/api/periods", "DELETE", { ids: olds }, 404);
+  await admin.request("/api/periods", "DELETE", { ids: [] }, 400);
+  check((await admin.request("/api/periods", "DELETE", { ids: [...olds, automatic.id] })).deleted === olds.length, "several own entries are removed at once, loaded dates are not");
+
   // Abwaehlen und Hauptland wechseln
   await admin.request(path, "PUT", { states: ["SH"], auto: false });
   const before = seen.length;
@@ -100,4 +114,7 @@ export async function schulferienTests(t: TestContext) {
   await admin.request("/api/settings", "PATCH", { holidayState: "NI" });
   const moved = await year();
   check(moved.laender.filter((l: any) => l.code).map((l: any) => l.code).join() === "NI,SH" && !moved.ferien.some((f: any) => f.region === "HH"), "a new main state replaces the old one");
+  await admin.request(path, "PUT", { states: [], auto: true });
+  await admin.request("/api/settings", "PATCH", { holidayState: "" });
+  check(!(await admin.request("/api/periods")).periods.some((p: any) => p.automatic), "without any state no loaded dates remain");
 }
