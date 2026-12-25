@@ -61,7 +61,7 @@ export function HourEntries({ memberId, className }: { memberId: string; classNa
       {!data.entries.length ? <p className="text-muted-foreground">Noch keine Einträge.</p> : (
         <ul className="divide-y divide-[var(--linie-fein)]">
           {shown.map((e) => (
-            <li key={e.id} data-ziel={"stunden-" + e.id} className="space-y-2 py-2.5">
+            <li key={e.id} data-ziel={"stunden-" + e.id} className="space-y-2 py-2.5 [--ziel-abstand:6px]">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <p className="tabular"><span className="font-semibold">{signedDuration(e.minutes)}</span> · {fullDate(e.date)}</p>
                 <p className={cn("text-[12.5px]", e.status === "APPROVED" ? "text-ok" : e.status === "DECLINED" ? "text-destructive" : "text-muted-foreground")}>{STATUS[e.status]}{e.status === "APPROVED" && e.date === berlinDate() ? " · zählt ab morgen" : ""}</p>
@@ -85,7 +85,7 @@ export function PendingHours() {
   return (
     <Card className="p-4"><h3 className="text-[14px] font-semibold tracking-[-0.02em]">Über- und Minusstunden</h3>
       {!query.data.entries.length ? <p className="text-sm text-muted-foreground">Keine offenen Meldungen.</p> : query.data.entries.map((e) => (
-        <div key={e.id} data-ziel={"stunden-" + e.id} className="space-y-2 border-t py-3">
+        <div key={e.id} data-ziel={"stunden-" + e.id} className="space-y-2 border-t py-3 [--ziel-abstand:6px]">
           <p className="font-medium">{e.user.firstName} {e.user.lastName} · <span className="tabular">{signedDuration(e.minutes)}</span></p>
           <p className="break-words text-sm">{fullDate(e.date)} · {e.reason}</p>
           <Decide id={e.id} action={action} />

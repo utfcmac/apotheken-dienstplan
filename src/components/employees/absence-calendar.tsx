@@ -159,7 +159,7 @@ export function AbsenceCalendar({ stufe, monat, heute, sprung, absences, onNeu }
                   return (
                     <button key={x.id} data-ziel={"abwesenheit-" + x.id} type="button" aria-label={`${p.name}: ${x.name}, ${label(x.from)} bis ${label(x.to)}${x.pending ? ", beantragt" : ""}`} title={`${x.name} ${label(x.from)}–${label(x.to)}${x.pending ? " (beantragt)" : ""}`}
                       onClick={() => setEditing(absences.find((y) => y.id === x.id) ?? null)}
-                      className={cn("absolute top-1/2 min-w-1 -translate-y-1/2 truncate rounded-[3px] text-left text-[11.5px] font-medium hover:ring-2 hover:ring-ring", stufe === "jahr" ? "h-5" : "h-6", x.from < von && "rounded-l-none", x.to > bis && "rounded-r-none")}
+                      className={cn("absolute top-1/2 min-w-1 scroll-ml-32 -translate-y-1/2 [--ziel-abstand:2px] md:scroll-ml-52 truncate rounded-[3px] text-left text-[11.5px] font-medium hover:ring-2 hover:ring-ring", stufe === "jahr" ? "h-5" : "h-6", x.from < von && "rounded-l-none", x.to > bis && "rounded-r-none")}
                       style={{ ...box(x), ...(x.pending ? { border: "1.5px dashed " + x.color, background: "color-mix(in srgb, " + x.color + " 25%, var(--flaeche-panel))" } : { background: x.color, color: schriftAuf(x.color) }) }}>
                       {tageIn(x) >= TEXT_AB[stufe] && <span className="px-1.5">{x.name}{hinweis}</span>}
                     </button>

@@ -80,7 +80,7 @@ Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-
 ## Benachrichtigungen und Kalender
 Jede Person stellt das selbst ein: unten auf den eigenen Namen, dann **Benachrichtigungen**.
 - **Push:** auf dem jeweiligen Gerät einschalten. Nötig ist eine https-Adresse mit gültigem Zertifikat. Auf dem iPhone die Seite vorher über „Teilen → Zum Home-Bildschirm“ ablegen. Die Zustellung läuft verschlüsselt über den Dienst des Browser-Herstellers (Google, Apple, Mozilla oder Microsoft); der Server braucht dafür Internetzugang.
-- **E-Mail:** erscheint erst, wenn in `.env` die Werte `SMTP_URL` und `MAIL_FROM` stehen.
+- **E-Mail:** erscheint erst, wenn in `.env` die Werte `SMTP_URL` und `MAIL_FROM` stehen. Der Link in jeder E-Mail führt direkt zum passenden Eintrag, dafür muss `APP_URL` stimmen.
 - **Kalender:** persönlicher Link für Google, Apple oder Outlook. Wer ihn kennt, sieht die Dienste der Person. Er lässt sich jederzeit erneuern oder abschalten.
 
 Gründe von Abwesenheiten und Zeitkorrekturen und Inhalte persönlicher Nachrichten verlassen den Dienstplan dabei nicht.

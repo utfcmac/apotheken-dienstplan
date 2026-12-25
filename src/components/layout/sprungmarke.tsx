@@ -17,6 +17,15 @@ const NACHFUEHREN = 1500;
 /** Erst danach gilt ein Eintrag als nicht mehr vorhanden. */
 const GEDULD = 2000;
 
+/** Bewegt nur, was noetig ist: Ist der Eintrag schon gut zu sehen, bleibt die Umgebung stehen. Zu Grosses beginnt am Anfang. */
+function zeige(el: HTMLElement) {
+  const { top, bottom } = el.getBoundingClientRect(), { innerHeight: hoehe, innerWidth: breite } = window;
+  el.scrollIntoView({
+    block: top > hoehe * 0.2 && bottom < hoehe * 0.85 ? "nearest" : el.offsetHeight > hoehe * 0.6 ? "start" : "center",
+    inline: el.offsetWidth > breite * 0.5 ? "start" : "center",
+  });
+}
+
 /**
  * Holt den verlinkten Eintrag (data-ziel) ins Bild und umrahmt ihn bis zum
  * naechsten Klick. Die Inhalte laden nach und nach, deshalb wird gewartet;
@@ -45,7 +54,7 @@ export function Sprungmarke() {
       }
       gefunden ||= Date.now();
       if (el !== umrahmt) markiere(el);
-      if (!selbst) el.scrollIntoView({ block: el.offsetHeight > window.innerHeight * 0.6 ? "start" : "center", inline: "center" });
+      if (!selbst) zeige(el);
       if (Date.now() - gefunden > NACHFUEHREN) clearInterval(takt);
     }, TAKT);
     const uebernimmt = () => { selbst = true; }, loese = () => { if (umrahmt) { clearInterval(takt); markiere(null); } };
