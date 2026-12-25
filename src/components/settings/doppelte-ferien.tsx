@@ -21,7 +21,7 @@ export function DoppelteFerien() {
     <section aria-label="Doppelte Ferientermine" className="space-y-3 rounded-[var(--radius)] border p-4 text-sm">
       <div>
         <h4 className="font-semibold">{doppelt.length === 1 ? "Ein älterer Eintrag ist" : doppelt.length + " ältere Einträge sind"} doppelt</h4>
-        <p className="mt-1 text-muted-foreground">Sie haben kein Bundesland und decken sich mit geladenen Ferien. In der Jahresübersicht stehen sie deshalb zweimal. Nimm den Haken weg, wenn ein Eintrag bleiben soll.</p>
+        <p className="mt-1 text-muted-foreground">Sie haben kein Bundesland und decken sich mit geladenen Ferien. Unter Abwesenheiten stehen sie deshalb zweimal. Nimm den Haken weg, wenn ein Eintrag bleiben soll.</p>
       </div>
       <ul className="max-h-80 divide-y overflow-y-auto border-y">
         {doppelt.map(({ eintrag, geladen }) => (

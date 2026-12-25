@@ -9,7 +9,7 @@ export const BUNDESLAENDER = [
   { code: "SN", name: "Sachsen" }, { code: "ST", name: "Sachsen-Anhalt" }, { code: "SH", name: "Schleswig-Holstein" }, { code: "TH", name: "Thüringen" },
 ];
 export const landName = (code: string | null | undefined) => BUNDESLAENDER.find((b) => b.code === code)?.name;
-/** Neben dem Hauptland; mehr Zeilen waeren in der Jahresuebersicht nicht mehr lesbar. */
+/** Neben dem Hauptland; mehr Zeilen waeren im Kalender der Abwesenheiten nicht mehr lesbar. */
 export const MAX_WEITERE = 4;
 
 export type Ferien = { id: string; region: string | null; name: string; from: string; to: string };

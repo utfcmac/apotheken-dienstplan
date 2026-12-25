@@ -50,7 +50,7 @@ export function SchoolHolidaySettings() {
     <Card className="space-y-4 p-6">
       <div className="max-w-xl">
         <h3 className="font-semibold">Schulferien</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Erscheinen je Bundesland als Zeile in der Jahresübersicht der Abwesenheiten. Feiertage und Sollstunden richten sich weiter nur nach dem Hauptland.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Erscheinen je Bundesland als eigene Zeile unter Abwesenheiten. Feiertage und Sollstunden richten sich weiter nur nach dem Hauptland.</p>
       </div>
       <ErrorMessage error={query.error} />
       {d && shown && (
