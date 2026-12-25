@@ -99,7 +99,7 @@ function TimeEditor({
     queryKey: ["time-categories"],
     queryFn: async () => {
       const res = await fetch("/api/time/categories");
-      if (!res.ok) throw new Error("Failed to fetch categories");
+      if (!res.ok) throw new Error("Kategorien konnten nicht geladen werden.");
       return res.json();
     },
   });
@@ -222,11 +222,11 @@ function TimeEditor({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {isEdit ? "Erfassung bearbeiten" : "Zeit erfassen"}
+              {isEdit ? "Zeitkorrektur beantragen" : "Zeit erfassen"}
             </DialogTitle>
             <DialogDescription>
               {isEdit
-                ? "Bearbeite die Zeiterfassung."
+                ? "Trage die richtigen Zeiten ein und begründe die Änderung."
                 : "Erfasse Arbeitszeit manuell."}
             </DialogDescription>
           </DialogHeader>
@@ -257,6 +257,7 @@ function TimeEditor({
               <Input
                 id="record-date"
                 type="date"
+                max={berlinDate()}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 required
@@ -405,7 +406,7 @@ function TimeEditor({
               </Button>
               <Button type="submit" disabled={isPending}>
                 {isPending && <Loader2 className="size-4 animate-spin" />}
-                {isEdit ? "Speichern" : "Erfassen"}
+                {isEdit ? "Korrektur einreichen" : "Erfassen"}
               </Button>
             </div>
           </DialogFooter>

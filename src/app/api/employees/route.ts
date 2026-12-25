@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
         ] } } : {}),
       },
       include: { user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true } } },
-      orderBy: { joinedAt: "asc" },
+      orderBy: [{ user: { lastName: "asc" } }, { user: { firstName: "asc" } }],
     });
     const all = await db.organizationMember.findMany({ where: { organizationId: a.orgId, ...(staff ? { userId: { in: staff } } : {}) }, select: { role: true, isActive: true, isActivated: true } });
     const counts = {
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
 }
 
 const createEmployeeSchema = z.object({
-  employees: z.array(z.object({ firstName: z.string().min(1), lastName: z.string().min(1), email: z.string().email(), role: z.enum(["ADMIN", "MANAGER", "EMPLOYEE"]) })),
+  employees: z.array(z.object({ firstName: z.string().trim().min(1), lastName: z.string().trim().min(1), email: z.string().email(), role: z.enum(["ADMIN", "MANAGER", "EMPLOYEE"]) })),
 });
 
 // POST /api/employees - Konten anlegen (nur Admins)
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       const memberships = await db.organizationMember.findMany({ where: { organizationId: a.orgId, userId: { in: existingUsers.map((u) => u.id) } }, select: { userId: true } });
       const already = new Set(memberships.map((m) => m.userId));
       const duplicates = existingUsers.filter((u) => already.has(u.id)).map((u) => u.email);
-      if (duplicates.length) return NextResponse.json({ error: "Some employees are already members", emails: duplicates }, { status: 409 });
+      if (duplicates.length) return NextResponse.json({ error: (duplicates.length === 1 ? "Diese E-Mail-Adresse gehört schon zum Team: " : "Diese E-Mail-Adressen gehören schon zum Team: ") + duplicates.join(", "), emails: duplicates }, { status: 409 });
     }
 
     const createdMembers = await db.$transaction(async (tx) => {

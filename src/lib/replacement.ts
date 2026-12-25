@@ -7,13 +7,11 @@ import { branchIds, canStaff, type Access } from "./access";
 import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
 import { personIssues } from "./checks";
 import { shiftsAround, toCheckShift, weekDays } from "./plan-checks";
-import { assign, assignableUserIds, assignmentProblems, checkAssignment, ineffectiveBookings, loadAssignmentData, notify, publicUser, shiftInclude, type ShiftWithRelations } from "./planning";
+import { assign, assignableUserIds, assignmentProblems, checkAssignment, ineffectiveBookings, loadAssignmentData, notify, publicUser, shiftInclude, shiftText, type ShiftWithRelations } from "./planning";
 
 type Tx = Prisma.TransactionClient;
 
 export const nowMinutes = () => Date.parse(berlinDate()) / 60000 + minuteOfDay(berlinTime());
-export const shiftText = (s: { shiftFrom: string; shiftTo: string; dayOfWeek: number; schedule: { year: number; weekNumber: number; branch?: { name: string } | null } }) =>
-  new Date(shiftRange(s).date + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }) + ", " + s.shiftFrom + "–" + s.shiftTo + (s.schedule.branch ? " · " + s.schedule.branch.name : "");
 
 /** Schichten der naechsten vier Wochen, deren eingeteilte Person ausfaellt. */
 export async function outages(a: Access) {

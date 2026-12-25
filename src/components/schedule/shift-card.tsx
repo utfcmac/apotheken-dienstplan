@@ -51,6 +51,9 @@ export function ShiftCard({
   const [replacing, setReplacing] = useState(false);
   const bookedCount = shift.occupiedCount ?? shift.bookings.length;
   const isFull = bookedCount >= shift.maxEmployees;
+  // Wer ausfällt, steht noch in der Schicht, füllt sie aber nicht.
+  const absentCount = shift.bookings.filter((b) => b.unavailable).length;
+  const isCovered = isFull && absentCount === 0;
   const emptySlots = Math.max(0, shift.maxEmployees - bookedCount);
   const divisionColor = shift.division?.color ?? "#94a3b8";
 
@@ -68,6 +71,7 @@ export function ShiftCard({
 
   // Die Karte steht im Wochenplan und im Fenster des Monatsplans.
   function refreshPlans() {
+    queryClient.invalidateQueries({ queryKey: ["mod-requests"] });
     queryClient.invalidateQueries({ queryKey: ["schedule"] });
     queryClient.invalidateQueries({ queryKey: ["branch-month"] });
   }
@@ -153,6 +157,7 @@ export function ShiftCard({
     !!shift.can?.request &&
     currentUserId &&
     !bookedUserIds.includes(currentUserId) &&
+    userWishRequest?.state !== "OPEN" &&
     !isFull;
 
   const isLayout1 = layout === "LAYOUT_1";
@@ -164,8 +169,8 @@ export function ShiftCard({
         "group overflow-hidden rounded-[var(--radius)] border bg-card transition-colors",
         // Rangfolge: unbesetzt faellt auf, fehlende Bestätigung bleibt
         // dezent, vollstaendig besetzte Schichten bleiben ruhig.
-        !isFull && "border-warn/50",
-        isFull && offeneBestätigungen > 0 && "border-dashed",
+        !isCovered && "border-warn/50",
+        isCovered && offeneBestätigungen > 0 && "border-dashed",
         canEdit && "hover:border-primary/50",
         isPending && "opacity-70 pointer-events-none",
         isDimmed && "opacity-40",
@@ -199,18 +204,18 @@ export function ShiftCard({
           <span
             className={cn(
               "tabular inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] leading-none font-medium",
-              isFull
+              isCovered
                 ? "bg-muted text-muted-foreground"
                 : "bg-warn/10 text-warn"
             )}
             title={
-              isFull
-                ? "Schicht vollstaendig besetzt"
-                : `${emptySlots} Platz/Plätze noch offen`
+              isCovered
+                ? "Schicht vollständig besetzt"
+                : emptySlots + absentCount === 1 ? "1 Platz unbesetzt" : `${emptySlots + absentCount} Plätze unbesetzt`
             }
           >
             <Users className="size-3" />
-            {bookedCount}/{shift.maxEmployees}
+            {Math.max(0, bookedCount - absentCount)}/{shift.maxEmployees}
           </span>
         </div>
 
@@ -245,9 +250,9 @@ export function ShiftCard({
         ) : null}
 
         {/* Nur der Hinweis, der eine Handlung ausloest. */}
-        {canEdit && isFull && offeneBestätigungen > 0 && (
+        {canEdit && isCovered && offeneBestätigungen > 0 && (
           <div className="text-[11px] text-muted-foreground">
-            {offeneBestätigungen} Bestätigung(en) offen
+            {shift.bookings.length === 1 ? "Noch nicht bestätigt" : `${offeneBestätigungen} noch nicht bestätigt`}
           </div>
         )}
         {showPauses && hasPause && (
@@ -256,13 +261,14 @@ export function ShiftCard({
             {pauseLabel}
           </div>
         )}
+      </button>
 
-        {/* Wish plan indicators */}
-        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {/* Anfragen: neben dem Kopf, nicht darin - Schaltflächen in einer Schaltfläche reagieren nicht überall. */}
+        <div className="flex items-center gap-1.5 px-2.5 empty:hidden [&:not(:empty)]:pb-1.5">
           {shift.can?.handle && (
             <WishCountBadge shiftId={shift.id} scheduleId={shift.scheduleId} />
           )}
-          {!canEdit && shift.can?.request && currentUserId && !bookedUserIds.includes(currentUserId) && (
+          {!canEdit && shift.can?.request && currentUserId && !bookedUserIds.includes(currentUserId) && (!isFull || userWishRequest) && (
             <WishRequestButton
               shiftId={shift.id}
               currentUserId={currentUserId}
@@ -270,7 +276,6 @@ export function ShiftCard({
             />
           )}
         </div>
-      </button>
 
       {/* Content - employee slots */}
       <div className="space-y-0.5 px-2.5 pb-2">
@@ -281,7 +286,7 @@ export function ShiftCard({
             <div
               key={booking.id}
               className={cn(
-                "flex items-center gap-2 py-0.5 group/slot rounded-sm px-0.5 -mx-0.5",
+                "relative flex items-center gap-2 py-0.5 group/slot rounded-sm px-0.5 -mx-0.5",
                 highlightUserId && booking.userId === highlightUserId && "bg-primary/10"
               )}
             >
@@ -290,13 +295,13 @@ export function ShiftCard({
                   {getInitials(booking.user.firstName, booking.user.lastName)}
                 </AvatarFallback>
               </Avatar>
-              <span className="min-w-0 flex-1 truncate text-[12px]">
-                {booking.user.firstName} {booking.user.lastName}
+              <span className="min-w-0 flex-1 text-[12px] leading-tight">
+                <span className="block truncate" title={`${booking.user.firstName} ${booking.user.lastName}`}>{booking.user.firstName} {booking.user.lastName}</span>
                 {/* Nur für die Planung: zaehlt nicht als wirksame Besetzung. */}
                 {booking.unavailable && (
                   canEdit
-                    ? <button type="button" className="ml-1 text-[11px] font-medium text-destructive underline underline-offset-2" onClick={() => setReplacing(true)}>· nicht verfügbar, Ersatz</button>
-                    : <span className="ml-1 text-[11px] font-medium text-destructive">· nicht verfügbar</span>
+                    ? <button type="button" className="relative text-left text-[11px] font-medium text-destructive underline underline-offset-2 after:absolute after:-inset-1.5" onClick={() => setReplacing(true)}>Fällt aus – Ersatz suchen</button>
+                    : <span className="text-[11px] font-medium text-destructive">Nicht verfügbar</span>
                 )}
               </span>
               {canUnbook && (
@@ -308,7 +313,7 @@ export function ShiftCard({
                 >
                 <button
                   type="button"
-                  className="opacity-0 group-hover/slot:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                  className="absolute top-1 right-0 rounded-sm bg-card p-1 opacity-0 group-hover/slot:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
                   title="Abbuchen"
                   aria-label={`${booking.user.firstName} ${booking.user.lastName} aus der Schicht entfernen`}
                 >

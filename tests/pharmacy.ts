@@ -44,9 +44,11 @@ export async function pharmacyTests(t: TestContext) {
   const mon = await make({}), eve = await make({ shiftFrom: "18:30", shiftTo: "23:59", pauseValue: 0 }), tue = await make({ dayOfWeek: 2, shiftFrom: "05:00", shiftTo: "08:30", pauseValue: 0 });
   const book = (shiftId: string, userId: string, expected = 200) => admin.request("/api/bookings", "POST", { shiftId, userId }, expected);
   check((await book(mon.id, ap.id)).warnings.length === 0, "normal assignment has no warnings");
-  await book(eve.id, ap.id);
+  const late = await book(eve.id, ap.id);
+  check(late.warnings.some((w: string) => w.includes("Arbeitszeit an einem Tag")), "assignment succeeds and warns about the daily limit");
   const early = await book(tue.id, ap.id);
-  check(early.warnings.some((w: string) => w.includes("Ruhe")) && early.warnings.some((w: string) => w.includes("Arbeitszeit an einem Tag")), "assignment succeeds and warns about rest and daily limit");
+  check(early.warnings.some((w: string) => w.includes("Ruhe")), "assignment succeeds and warns about rest");
+  check(!early.warnings.some((w: string) => w.includes("Arbeitszeit an einem Tag")), "warnings of another day are not repeated");
   check((await issues()).filter((i) => i.kind === "coverage").length === 4, "pharmacist closes the gap on Monday");
   const extra = await make({ requiredQualifications: ["Apotheker"], dayOfWeek: 3 });
   await book(extra.id, pta.id, 409);

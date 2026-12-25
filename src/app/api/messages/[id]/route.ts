@@ -14,7 +14,7 @@ export async function GET(_request: Request, context: Context) {
     const { id } = await context.params;
     const involved = { OR: [{ senderId: a.userId }, { recipients: { some: { userId: a.userId } } }] };
     const where = { id, organizationId: a.orgId, ...involved };
-    if (!await db.message.count({ where })) throw new ApiError("Not found", 404);
+    if (!await db.message.count({ where })) throw new ApiError("Nicht gefunden.", 404);
     // Der Verlauf zeigt auch die Antworten, sie gelten damit ebenfalls als gelesen.
     await db.messageRecipient.updateMany({
       where: { userId: a.userId, isRead: false, message: { organizationId: a.orgId, OR: [{ id }, { parentId: id }] } },
@@ -29,7 +29,7 @@ export async function GET(_request: Request, context: Context) {
         replies: { where: involved, include: { sender: person }, orderBy: { createdAt: "asc" } },
       },
     });
-    if (!message) throw new ApiError("Not found", 404);
+    if (!message) throw new ApiError("Nicht gefunden.", 404);
     return { message: { ...message, ...recipientsFor(message.recipients, await visiblePeople(a), a.userId) } };
   });
 }
@@ -43,7 +43,7 @@ export async function PATCH(request: Request, context: Context) {
     const { id } = await context.params;
     const data = await body(request, patchSchema);
     const updated = await db.messageRecipient.updateMany({ where: { messageId: id, userId: a.userId, message: { organizationId: a.orgId } }, data });
-    if (!updated.count) throw new ApiError("Not found", 404);
+    if (!updated.count) throw new ApiError("Nicht gefunden.", 404);
     return { success: true };
   });
 }
@@ -54,7 +54,7 @@ export async function DELETE(_request: Request, context: Context) {
     const a = await requireAccess();
     const { id } = await context.params;
     const message = await db.message.findFirst({ where: { id, organizationId: a.orgId, OR: [{ senderId: a.userId }, { recipients: { some: { userId: a.userId } } }] } });
-    if (!message) throw new ApiError("Not found", 404);
+    if (!message) throw new ApiError("Nicht gefunden.", 404);
     if (message.senderId === a.userId) await db.message.delete({ where: { id } });
     else await db.messageRecipient.deleteMany({ where: { messageId: id, userId: a.userId } });
     return { success: true };

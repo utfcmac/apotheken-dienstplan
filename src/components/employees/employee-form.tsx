@@ -115,9 +115,9 @@ export function EmployeeForm() {
       <DialogContent className="sm:max-w-2xl">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle>Neue Mitarbeiter anlegen</DialogTitle>
+            <DialogTitle>Person anlegen</DialogTitle>
             <DialogDescription>
-              Lege einen oder mehrere Mitarbeiter gleichzeitig an.
+              Eine oder mehrere Personen auf einmal. Den Einladungslink erstellst du danach im Profil der Person.
             </DialogDescription>
           </DialogHeader>
 
@@ -128,8 +128,10 @@ export function EmployeeForm() {
                 className="grid grid-cols-2 items-end gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto]"
               >
                 <div className="space-y-1.5">
-                  <Label>Vorname *</Label>
+                  <Label htmlFor={"vorname-" + index}>Vorname *</Label>
                   <Input
+                    id={"vorname-" + index}
+                    required
                     value={row.firstName}
                     onChange={(e) =>
                       updateRow(index, "firstName", e.target.value)
@@ -138,8 +140,10 @@ export function EmployeeForm() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Nachname *</Label>
+                  <Label htmlFor={"nachname-" + index}>Nachname *</Label>
                   <Input
+                    id={"nachname-" + index}
+                    required
                     value={row.lastName}
                     onChange={(e) =>
                       updateRow(index, "lastName", e.target.value)
@@ -148,8 +152,10 @@ export function EmployeeForm() {
                   />
                 </div>
                 <div className="col-span-2 space-y-1.5 sm:col-span-1">
-                  <Label>E-Mail *</Label>
+                  <Label htmlFor={"email-" + index}>E-Mail *</Label>
                   <Input
+                    id={"email-" + index}
+                    required
                     type="email"
                     value={row.email}
                     onChange={(e) =>
@@ -166,7 +172,7 @@ export function EmployeeForm() {
                       updateRow(index, "role", v)
                     }
                   >
-                    <SelectTrigger className="w-[130px]">
+                    <SelectTrigger className="w-[130px]" aria-label="Rolle">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -182,6 +188,7 @@ export function EmployeeForm() {
                   size="icon"
                   onClick={() => removeRow(index)}
                   disabled={rows.length === 1}
+                  aria-label="Zeile entfernen"
                   className="justify-self-end text-muted-foreground hover:text-destructive"
                 >
                   <Trash2 className="size-4" />

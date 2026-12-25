@@ -25,7 +25,7 @@ import {
   getISOWeek,
 } from "date-fns";
 import { de } from "date-fns/locale";
-import { cn } from "@/lib/utils";
+import { cn, stundenText } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -82,29 +82,31 @@ function getInitials(firstName: string, lastName: string) {
   return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 }
 
-function formatHours(hours: number): string {
-  const h = Math.floor(hours);
-  const m = Math.round((hours - h) * 60);
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
-}
-
 function getRecordDisplayTime(record: TimeRecord): string {
   if (
     (record.type === "MANUAL" || record.type === "WATCH") &&
     record.timeFrom
   ) {
     if (record.timeTo) {
-      return `${record.timeFrom} - ${record.timeTo}`;
+      return `${record.timeFrom}–${record.timeTo}`;
     }
-    return `${record.timeFrom} - ...`;
+    return `${record.timeFrom}–…`;
   }
   if (record.type === "MANUAL_DURATION") {
     const h = record.durationHours ?? 0;
     const m = record.durationMinutes ?? 0;
-    return `${h}h ${m}m`;
+    return stundenText(h + m / 60);
   }
   return "-";
+}
+
+/** Arbeitszeit ohne Pause, damit die Monatssumme nachvollziehbar ist. */
+function getRecordNet(record: TimeRecord): string | null {
+  if (!record.timeFrom || !record.timeTo) return null;
+  const minutes = (text: string) => { const [h, m] = text.split(":").map(Number); return h * 60 + m; };
+  const span = (minutes(record.timeTo) - minutes(record.timeFrom) + 1440) % 1440;
+  const pause = Math.round(record.breakSeconds / 60);
+  return stundenText(Math.max(0, span - pause) / 60) + (pause ? ` · ${pause} Min. Pause` : "");
 }
 
 function getRecordTypeIcon(type: TimeRecord["type"]) {
@@ -380,11 +382,12 @@ export function TimeList() {
         filteredEmployees.map((emp) => {
           const isExpanded = expandedUsers.has(emp.userId);
           return (
-            <Card key={emp.userId} className="overflow-hidden">
+            <Card key={emp.userId} className="gap-0 overflow-hidden py-0">
               {/* Employee header */}
               <button
                 type="button"
                 onClick={() => toggleExpand(emp.userId)}
+                aria-expanded={isExpanded}
                 className="flex w-full items-center gap-3 p-4 text-left hover:bg-muted/50 transition-colors"
               >
                 <Avatar>
@@ -405,7 +408,7 @@ export function TimeList() {
                   variant="secondary"
                   className="tabular text-sm"
                 >
-                  {formatHours(emp.totalHours)}
+                  {stundenText(emp.totalHours)}
                 </Badge>
                 {isExpanded ? (
                   <ChevronUp className="size-5 text-muted-foreground shrink-0" />
@@ -483,6 +486,7 @@ export function TimeList() {
                                         <span className="text-sm tabular">
                                           {getRecordDisplayTime(record)}
                                         </span>
+                                        {getRecordNet(record) && <span className="tabular text-xs text-muted-foreground">{getRecordNet(record)}</span>}
                                         {record.category && (
                                           <Badge
                                             variant="outline"
@@ -559,11 +563,12 @@ export function TimeList() {
                                 key={record.id}
                                 className="flex items-center justify-between gap-2"
                               >
-                                <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                                   {getRecordTypeIcon(record.type)}
                                   <span className="text-sm tabular">
                                     {getRecordDisplayTime(record)}
                                   </span>
+                                  {getRecordNet(record) && <span className="tabular text-xs text-muted-foreground">{getRecordNet(record)}</span>}
                                   {record.category && (
                                     <Badge
                                       variant="outline"

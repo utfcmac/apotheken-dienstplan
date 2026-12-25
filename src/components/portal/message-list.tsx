@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import {
@@ -11,14 +11,18 @@ import {
   Trash2,
   RotateCcw,
   MailPlus,
-  CheckSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ErrorMessage, json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { refreshMessageCounts } from "@/lib/hooks/use-unread-count";
 import { ComposeMessage } from "./compose-message";
+
+/** Das Kästchen bleibt klein, reagiert aber auch auf Finger daneben. */
+const TIPPFLAECHE = "relative after:absolute after:-inset-3";
 
 interface Recipient {
   userId: string;
@@ -51,23 +55,28 @@ interface Props {
 }
 
 export function MessageList({ folder }: Props) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [composeOpen, setComposeOpen] = useState(false);
 
-  const { data, isLoading } = useQuery<{ messages: MessageItem[]; unreadCount?: number }>({
+  const { data, isLoading, error } = useQuery<{ messages: MessageItem[]; unreadCount?: number }>({
     queryKey: ["messages", folder],
-    queryFn: () => fetch(`/api/messages?folder=${folder}`).then((r) => r.json()),
+    queryFn: () => json(`/api/messages?folder=${folder}`),
   });
 
   const messages = data?.messages ?? [];
+
+  // Ein Teil kann schon geändert sein: Liste neu laden und den Fehler nennen.
+  function fehlgeschlagen(e: Error) {
+    refreshMessageCounts(queryClient);
+    toast.error(e.message);
+  }
 
   const patchMutation = useMutation({
     mutationFn: async ({ ids, patch }: { ids: string[]; patch: Record<string, boolean> }) => {
       await Promise.all(
         ids.map((id) =>
-          fetch(`/api/messages/${id}`, {
+          json(`/api/messages/${id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(patch),
@@ -75,25 +84,28 @@ export function MessageList({ folder }: Props) {
         )
       );
     },
-    onSuccess: () => {
+    onSuccess: (_result, { patch }) => {
+      if (patch.isDeleted !== undefined) toast.success(patch.isDeleted ? "In den Papierkorb verschoben" : "Wiederhergestellt");
       refreshMessageCounts(queryClient);
       setSelected(new Set());
     },
+    onError: fehlgeschlagen,
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
       await Promise.all(
         ids.map((id) =>
-          fetch(`/api/messages/${id}`, { method: "DELETE" })
+          json(`/api/messages/${id}`, { method: "DELETE" })
         )
       );
     },
     onSuccess: () => {
       refreshMessageCounts(queryClient);
       setSelected(new Set());
-      toast.success("Nachrichten gelöscht");
+      toast.success("Endgültig gelöscht");
     },
+    onError: fehlgeschlagen,
   });
 
   function toggleSelect(id: string) {
@@ -137,7 +149,7 @@ export function MessageList({ folder }: Props) {
 
       {/* Bulk actions */}
       {selected.size > 0 && (
-        <div className="mb-3 flex items-center gap-2 rounded-md bg-muted p-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-muted p-2">
           <span className="text-sm text-muted-foreground">
             {selected.size} ausgewählt
           </span>
@@ -177,22 +189,26 @@ export function MessageList({ folder }: Props) {
                 <RotateCcw className="mr-1 size-4" />
                 Wiederherstellen
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-destructive"
-                onClick={() => deleteMutation.mutate(Array.from(selected))}
+              <ConfirmDialog
+                title="Endgültig löschen?"
+                description={selected.size === 1 ? "Die Nachricht lässt sich danach nicht wiederherstellen." : `${selected.size} Nachrichten lassen sich danach nicht wiederherstellen.`}
+                confirmLabel="Endgültig löschen"
+                onConfirm={() => deleteMutation.mutate(Array.from(selected))}
               >
-                <Trash2 className="mr-1 size-4" />
-                Endgültig löschen
-              </Button>
+                <Button variant="ghost" size="sm" className="text-destructive">
+                  <Trash2 className="mr-1 size-4" />
+                  Endgültig löschen
+                </Button>
+              </ConfirmDialog>
             </>
           )}
         </div>
       )}
 
       {/* Message list */}
-      {isLoading ? (
+      {error ? (
+        <ErrorMessage error={error} />
+      ) : isLoading ? (
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-16 animate-pulse rounded-md bg-muted" />
@@ -210,20 +226,20 @@ export function MessageList({ folder }: Props) {
       ) : (
         <div className="divide-y app-panel">
           {/* Select all */}
-          <div className="flex items-center gap-3 px-4 py-2 bg-muted/50">
+          {folder !== "sent" && <div className="flex items-center gap-3 px-4 py-2 bg-muted/50">
             <Checkbox
+              className={TIPPFLAECHE}
               checked={selected.size === messages.length && messages.length > 0}
               onCheckedChange={toggleAll}
               aria-label="Alle auswählen"
             />
             <button
               onClick={toggleAll}
-              className="text-xs text-muted-foreground hover:text-foreground dark:text-muted-foreground"
+              className="py-1 text-xs text-muted-foreground hover:text-foreground dark:text-muted-foreground"
             >
-              <CheckSquare className="mr-1 inline size-3" />
-              Alle
+              Alle auswählen
             </button>
-          </div>
+          </div>}
 
           {messages.map((msg) => {
             const unread = isUnread(msg);
@@ -231,19 +247,19 @@ export function MessageList({ folder }: Props) {
               <div
                 key={msg.id}
                 className={cn(
-                  "flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50",
+                  "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50",
                   unread && "bg-accent/50"
                 )}
               >
-                <Checkbox
+                {folder !== "sent" && <Checkbox
+                  className={TIPPFLAECHE}
                   checked={selected.has(msg.id)}
                   onCheckedChange={() => toggleSelect(msg.id)}
                   aria-label={"Auswählen: " + msg.subject}
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <div
+                />}
+                <Link
                   className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 md:flex-nowrap"
-                  onClick={() => router.push(`/portal/inbox?id=${msg.id}`)}
+                  href={`/portal/${folder}?id=${msg.id}`}
                 >
                   {/* Unread indicator */}
                   <div className={cn("size-2 shrink-0 rounded-full", unread ? "bg-primary" : "bg-transparent")} />
@@ -276,7 +292,7 @@ export function MessageList({ folder }: Props) {
                   <time className="shrink-0 text-xs text-muted-foreground">
                     {format(new Date(msg.createdAt), "dd. MMM yyyy, HH:mm", { locale: de })}
                   </time>
-                </div>
+                </Link>
               </div>
             );
           })}

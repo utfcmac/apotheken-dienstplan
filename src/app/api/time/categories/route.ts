@@ -1,3 +1,4 @@
+import { validationText } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -7,7 +8,7 @@ import { getCurrentMember, isAdminOrAbove } from "@/lib/auth-helpers";
 export async function GET() {
   const member = await getCurrentMember();
   if (!member) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bitte erneut anmelden." }, { status: 401 });
   }
 
   const categories = await db.timeCategory.findMany({
@@ -19,31 +20,31 @@ export async function GET() {
 }
 
 const createCategorySchema = z.object({
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(100),
 });
 
 // POST /api/time/categories — create category
 export async function POST(request: NextRequest) {
   const member = await getCurrentMember();
   if (!member) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bitte erneut anmelden." }, { status: 401 });
   }
 
   if (!isAdminOrAbove(member.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "Das darf nur die Administration." }, { status: 403 });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
   }
 
   const parsed = createCategorySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation failed", details: parsed.error.issues },
+      { error: validationText(parsed.error), details: parsed.error.issues },
       { status: 400 }
     );
   }
@@ -61,31 +62,31 @@ export async function POST(request: NextRequest) {
 const updateCategorySchema = z.object({
   id: z.string().min(1),
   enabled: z.boolean().optional(),
-  name: z.string().min(1).max(100).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
 });
 
 // PATCH /api/time/categories — enable/disable or rename category
 export async function PATCH(request: NextRequest) {
   const member = await getCurrentMember();
   if (!member) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bitte erneut anmelden." }, { status: 401 });
   }
 
   if (!isAdminOrAbove(member.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "Das darf nur die Administration." }, { status: 403 });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
   }
 
   const parsed = updateCategorySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation failed", details: parsed.error.issues },
+      { error: validationText(parsed.error), details: parsed.error.issues },
       { status: 400 }
     );
   }
@@ -97,7 +98,7 @@ export async function PATCH(request: NextRequest) {
     where: { id, organizationId: member.organizationId },
   });
   if (!existing) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ error: "Nicht gefunden." }, { status: 404 });
   }
 
   const updated = await db.timeCategory.update({
@@ -112,11 +113,11 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const member = await getCurrentMember();
   if (!member) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bitte erneut anmelden." }, { status: 401 });
   }
 
   if (!isAdminOrAbove(member.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "Das darf nur die Administration." }, { status: 403 });
   }
 
   const { searchParams } = request.nextUrl;
@@ -130,7 +131,7 @@ export async function DELETE(request: NextRequest) {
     where: { id, organizationId: member.organizationId },
   });
   if (!existing) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ error: "Nicht gefunden." }, { status: 404 });
   }
 
   // Nullify categoryId on related records instead of cascading

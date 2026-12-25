@@ -11,7 +11,7 @@ import {
   ArrowUpDown,
   BarChart3,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, stundenText } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -69,25 +69,10 @@ type ReportingResponse = {
 
 // ---------- Helpers ----------
 
-const MONTH_NAMES = [
-  "JANUAR",
-  "FEBRUAR",
-  "MAERZ",
-  "APRIL",
-  "MAI",
-  "JUNI",
-  "JULI",
-  "AUGUST",
-  "SEPTEMBER",
-  "OKTOBER",
-  "NOVEMBER",
-  "DEZEMBER",
-];
-
 const MONTH_NAMES_DISPLAY = [
   "Januar",
   "Februar",
-  "Maerz",
+  "März",
   "April",
   "Mai",
   "Juni",
@@ -99,25 +84,10 @@ const MONTH_NAMES_DISPLAY = [
   "Dezember",
 ];
 
-function formatMinutes(totalMinutes: number): string {
-  totalMinutes = Math.round(totalMinutes);
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  return `${h}H${m > 0 ? ` ${m}M` : ""}`;
-}
-
-function formatMinutesCompact(totalMinutes: number): string {
-  totalMinutes = Math.round(totalMinutes);
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  if (m === 0) return `${h}H`;
-  return `${h}H${String(m).padStart(2, "0")}M`;
-}
-
 type BranchOption = { id: string; name: string };
 
 function stunden(minutes: number | null): string {
-  return minutes === null ? "–" : (minutes / 60).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " h";
+  return minutes === null ? "–" : stundenText(minutes / 60);
 }
 
 type SortField = "name" | "total";
@@ -261,7 +231,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
           <Button variant="outline" size="icon-sm" onClick={navigatePrev} aria-label="Voriger Monat">
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="text-lg font-semibold min-w-[200px] text-center">
+          <span className="text-lg font-semibold min-w-[150px] text-center">
             {MONTH_NAMES_DISPLAY[month - 1]} {year}
           </span>
           <Button variant="outline" size="icon-sm" onClick={navigateNext} aria-label="Nächster Monat">
@@ -275,12 +245,9 @@ export function HoursTable({ month, year }: HoursTableProps) {
         <Card className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-base font-bold tracking-wide">
-                {MONTH_NAMES[month - 1]} {year}
-              </span>
-              <span className="text-muted-foreground">|</span>
+              <span className="text-sm text-muted-foreground">Erfasst</span>
               <span className="text-base font-semibold tabular-nums">
-                {formatMinutes(totals.totalMinutes)}
+                {stunden(totals.totalMinutes)}
               </span>
               <span className="text-sm text-muted-foreground">
                 ({totals.totalShifts} Schichten)
@@ -298,7 +265,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                     variant="secondary"
                     className="tabular text-xs cursor-default"
                   >
-                    {kw.label} {formatMinutesCompact(minutes)}
+                    {kw.label} {stunden(minutes)}
                   </Badge>
                 );
               })}
@@ -356,8 +323,8 @@ export function HoursTable({ month, year }: HoursTableProps) {
       )}
 
       {/* Table */}
-      {!isLoading && !error && employees.length > 0 && (
-        <Card className="overflow-hidden">
+      {!isLoading && !error && filteredEmployees.length > 0 && (
+        <Card className="gap-0 overflow-hidden py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -382,7 +349,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                   {kwHeaders.map((kw) => (
                     <TableHead
                       key={kw.weekNumber}
-                      className="text-center min-w-[80px] font-semibold"
+                      className="text-center min-w-[64px] font-semibold"
                     >
                       {kw.label}
                     </TableHead>
@@ -425,7 +392,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                         >
                           {minutes > 0 ? (
                             <span className="text-foreground">
-                              {formatMinutesCompact(minutes)}
+                              {stunden(minutes)}
                             </span>
                           ) : (
                             <span className="text-muted-foreground/40">-</span>
@@ -435,7 +402,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                     })}
                     <TableCell className="text-right tabular text-sm font-semibold">
                       {emp.totalMinutes > 0
-                        ? formatMinutesCompact(emp.totalMinutes)
+                        ? stunden(emp.totalMinutes)
                         : "-"}
                     </TableCell>
                     <TableCell className="tabular text-right">{stunden(emp.plannedMinutes)}</TableCell>
@@ -456,12 +423,12 @@ export function HoursTable({ month, year }: HoursTableProps) {
                         key={kw.weekNumber}
                         className="text-center tabular text-sm"
                       >
-                        {minutes > 0 ? formatMinutesCompact(minutes) : "-"}
+                        {minutes > 0 ? stunden(minutes) : "-"}
                       </TableCell>
                     );
                   })}
                   <TableCell className="text-right tabular text-sm">
-                    {formatMinutesCompact(totals.totalMinutes)}
+                    {stunden(totals.totalMinutes)}
                   </TableCell>
                   <TableCell colSpan={4} />
                 </TableRow>
@@ -497,7 +464,7 @@ function ReportingSkeleton() {
   return (
     <div className="space-y-4">
       <Skeleton className="h-16 w-full rounded-lg" />
-      <Card className="overflow-hidden">
+      <Card className="gap-0 overflow-hidden py-0">
         <div className="p-4 space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-4">

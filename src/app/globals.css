@@ -389,6 +389,15 @@
   }
 }
 
+/* Springt der Browser zu einem Feld, darf es nicht unter Kopf- oder Fussleiste liegen. */
+@layer base {
+  input,
+  select,
+  textarea {
+    scroll-margin-block: 7rem;
+  }
+}
+
 /* Mehr Kontrast: kraeftigere Linien und Sekundaertexte. */
 @media (prefers-contrast: more) {
   :root {

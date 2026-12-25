@@ -52,8 +52,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
     unsubs.push(
       subscribe("time:watch", () => {
-        queryClient.invalidateQueries({ queryKey: ["time"] });
-        queryClient.invalidateQueries({ queryKey: ["watch"] });
+        queryClient.invalidateQueries({ queryKey: ["time-records"] });
+        queryClient.invalidateQueries({ queryKey: ["time-watch"] });
       })
     );
 
@@ -68,12 +68,14 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     if (status !== "connected") {
       queryClient.setDefaultOptions({
         queries: {
+          retry: 1,
           refetchInterval: 15000, // 15s polling fallback
         },
       });
     } else {
       queryClient.setDefaultOptions({
         queries: {
+          retry: 1,
           refetchInterval: false, // disable polling when socket is active
         },
       });

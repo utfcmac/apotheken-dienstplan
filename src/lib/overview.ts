@@ -39,7 +39,7 @@ async function shiftsBetween(a: Access, branchIdsToLoad: string[], from: string,
   return db.shift.findMany({
     where: { deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null, OR: scope, AND: [{ OR: weeks.map((w) => ({ year: w.year, weekNumber: w.weekNumber })) }] } },
     include: shiftInclude,
-    orderBy: [{ shiftFrom: "asc" }],
+    orderBy: [{ shiftFrom: "asc" }, { shiftTo: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
 }
 
@@ -115,7 +115,7 @@ export async function branchMonth(a: Access, branchId: string, month: string) {
   const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   const shifts = await shiftsBetween(a, [branch.id], first, last);
   const isPlanner = planner(a, branch.id);
-  const ineffective = isPlanner ? await ineffectiveBookings(db, a.orgId, shifts) : new Set<string>();
+  const ineffective = await ineffectiveBookings(db, a.orgId, shifts);
   const views = shifts.map((s) => shiftView(s, a, ineffective));
   const today = berlinDate();
   const days: { date: string; weekday: number; isToday: boolean; shifts: ShiftView[]; continuations: ShiftView[]; missing: number }[] = [];

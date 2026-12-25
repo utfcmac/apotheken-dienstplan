@@ -5,8 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { isToday } from "date-fns";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
-import { cn } from "@/lib/utils";
+import { cn, stundenText } from "@/lib/utils";
 import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
+import { ErrorMessage } from "@/components/workforce/client";
 import { PrintButton } from "./print-button";
 import { creditedMinutes } from "@/lib/berlin";
 import type { ScheduleData, ShiftData, BookingUser } from "@/types/schedule";
@@ -35,7 +36,7 @@ function getInitials(firstName: string, lastName: string): string {
  * Each cell shows the employee's shift(s) for that day.
  */
 export function EmployeeGrid({ weekNumber, year, weekDates, standort }: EmployeeGridProps) {
-  const { data, isLoading } = useQuery<{ schedule: ScheduleData }>({
+  const { data, isLoading, error } = useQuery<{ schedule: ScheduleData }>({
     queryKey: ["schedule", weekNumber, year, standort ?? "alle"],
     queryFn: async () => {
       const res = await fetch(`/api/schedules?kw=${weekNumber}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
@@ -75,6 +76,8 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
     return <PlanLaden />;
   }
 
+  if (error) return <div className="pt-4"><ErrorMessage error={error} /></div>;
+
   const leiste = (
     <PlanLeiste>
       <div className="flex flex-wrap items-center divide-x divide-border">
@@ -90,7 +93,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
       <>
         {leiste}
         <div className="app-panel flex items-center justify-center py-16 text-muted-foreground">
-          Keine gebuchten Mitarbeiter in dieser Woche
+          {standort ? "In dieser Woche ist noch niemand eingeteilt." : "In dieser Woche gibt es keine Einsätze für dich."}
         </div>
       </>
     );
@@ -163,7 +166,9 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                         <span className="text-[10px] text-muted-foreground/30">-</span>
                       ) : (
                         <div className="space-y-0.5">
-                          {dayShifts.map((shift) => (
+                          {dayShifts.map((shift) => {
+                            const faelltAus = !!shift.bookings.find((b) => b.userId === emp.user.id)?.unavailable;
+                            return (
                             <div
                               key={shift.id}
                               title={shift.branch?.name}
@@ -175,13 +180,15 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                                 color: shift.division?.color ?? "var(--foreground)",
                               }}
                             >
-                              {shift.shiftFrom}–{shift.shiftTo}{shift.kind === "NIGHT_DUTY" && " Notdienst"}
+                              <span className={cn(faelltAus && "line-through")}>{shift.shiftFrom}–{shift.shiftTo}</span>{shift.kind === "NIGHT_DUTY" && " Notdienst"}
+                              {faelltAus && <span className="block font-medium text-destructive">fällt aus</span>}
                               {/* In der zusammengefuehrten Sicht steht der Standort dabei. */}
                               {!standort && shift.branch && (
                                 <span className="block max-w-[110px] truncate text-[10px] text-muted-foreground">{shift.branch.name}</span>
                               )}
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </td>
@@ -191,7 +198,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                 {/* Total hours */}
                 <td className="px-3 py-2 align-middle text-center">
                   <span className="text-xs font-semibold">
-                    {emp.totalHours.toFixed(1)}h
+                    {stundenText(emp.totalHours)}
                   </span>
                 </td>
               </tr>

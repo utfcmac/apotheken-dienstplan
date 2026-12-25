@@ -5,7 +5,7 @@ import { Download, MoreHorizontal, Plus, Printer, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { planPfad, wocheText } from "@/lib/plan-zeitraum";
+import { monatZurWoche, planPfad, wocheText } from "@/lib/plan-zeitraum";
 import type { ScheduleAccess, ScheduleData } from "@/types/schedule";
 import { Kennwert, PlanLeiste } from "./plan-leiste";
 import { AutoPlan, CopyWeek } from "./week-tools";
@@ -45,6 +45,7 @@ export function ScheduleToolbar({
   onAddShift,
 }: ScheduleToolbarProps) {
   const woche = wocheText({ weekNumber, year });
+  const monat = monatZurWoche({ weekNumber, year });
   const shifts = schedule?.shifts ?? [];
   const offenePlätze = shifts.reduce((summe, shift) => summe + (shift.missing ?? Math.max(0, shift.maxEmployees - (shift.occupiedCount ?? shift.bookings.length))), 0);
   const fehlendeBestätigungen = shifts.reduce((summe, shift) => summe + shift.bookings.filter((b) => !b.confirmedAt).length, 0);
@@ -55,7 +56,7 @@ export function ScheduleToolbar({
       <div className="flex flex-wrap items-center divide-x divide-border">
         <span className="flex items-center gap-1.5 pr-3 text-[12.5px] font-medium">
           <span aria-hidden="true" className={cn("size-1.5 rounded-full", schedule?.isPublic ? "bg-[var(--service)]" : "bg-muted-foreground")} />
-          {schedule?.isPublic ? "Veröffentlicht" : "Entwurf"}
+          {schedule?.isPublic ? "Veröffentlicht" : access?.planner ? "Entwurf" : "Noch nicht veröffentlicht"}
         </span>
         <Kennwert zahl={shifts.length} label="Schichten" />
         <Kennwert zahl={offenePlätze} label="unbesetzt" warnung />
@@ -104,10 +105,10 @@ export function ScheduleToolbar({
               <BriefingButton scheduleId={schedule.id} isManager={!!access?.edit} />
               {access?.viewTime && standort !== "ohne" && (
                 <Button variant="outline" size="sm" className="w-full justify-start gap-1.5" asChild>
-                  <Link href={`/api/reporting/export?standort=${encodeURIComponent(standort)}`}>
+                  <a href={`/api/reporting/export?standort=${encodeURIComponent(standort)}&month=${monat.month}&year=${monat.year}`} download>
                     <Download className="size-3.5" />
-                    Stunden als CSV
-                  </Link>
+                    Stunden {String(monat.month).padStart(2, "0")}/{monat.year} als CSV
+                  </a>
                 </Button>
               )}
             </PopoverContent>

@@ -38,7 +38,7 @@ function dayHref(date: string, standort: string) {
   return weekHref(date, standort, date);
 }
 function names(shift: ShiftData) {
-  return shift.bookings.map((b) => b.user.firstName + " " + b.user.lastName.charAt(0) + ".").join(", ");
+  return shift.bookings.map((b) => b.user.firstName + " " + b.user.lastName.charAt(0) + "." + (b.unavailable ? " fällt aus" : "")).join(", ");
 }
 
 /**
@@ -117,7 +117,7 @@ export function MonthGrid({ month, year, standort }: { month: number; year: numb
               <div key={index} className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-t first:border-t-0">
                 <div className="px-2 py-2 text-[11px] leading-tight text-muted-foreground">
                   <Link href={weekHref(firstDate, standort)} className="tabular font-semibold text-foreground hover:underline">{w.weekNumber}</Link>
-                  {plan.access.planner && week?.isPublic === false && <p className="mt-1">Entwurf</p>}
+                  {plan.access.planner && week?.isPublic === false && week.shifts > 0 && <p className="mt-1">Entwurf</p>}
                 </div>
                 {row.map((day, i) => day ? <DayCell key={day.date} day={day} plan={plan} standort={standort} sichtbar={sichtbar} onOpen={setOpenShiftId} /> : <div key={"leer" + i} className="border-l app-vertieft" />)}
               </div>
@@ -161,7 +161,7 @@ function DayCell({ day, plan, standort, sichtbar, onOpen }: { day: MonthDay; pla
   return (
     <div data-tag={day.date} className={cn("min-h-[7.5rem] border-l p-1.5", TAG_ABSTAND, day.isToday ? "bg-[var(--flaeche-heute)]" : "bg-card")}>
       <Link href={dayHref(day.date, standort)} className="flex items-baseline justify-between gap-1 rounded-sm px-0.5 hover:bg-muted" title="Im Wochenplan öffnen">
-        <span className={cn("tabular text-[13px] font-semibold", day.isToday && "text-primary")}>{Number(day.date.slice(8))}</span>
+        <span className={cn("tabular text-[13px] font-semibold", day.isToday && "rounded-full bg-primary px-1.5 text-primary-foreground")}>{Number(day.date.slice(8))}</span>
         {day.missing > 0 && (
           <span className="flex items-center gap-0.5 text-[11px] font-medium text-destructive">
             <AlertTriangle className="size-3" />
@@ -193,7 +193,7 @@ function DayCell({ day, plan, standort, sichtbar, onOpen }: { day: MonthDay; pla
               <div className="flex items-baseline justify-between gap-1">
                 <span className="tabular font-semibold">{s.shiftFrom}–{s.shiftTo}{s.endsNextDay && <span className="font-normal text-muted-foreground"> +1</span>}</span>
                 <span className={cn("tabular", fehlt > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
-                  {(s.occupiedCount ?? s.bookings.length)}/{s.maxEmployees}
+                  {Math.max(0, s.maxEmployees - fehlt)}/{s.maxEmployees}
                 </span>
               </div>
               {s.title && <div className="truncate text-muted-foreground">{s.title}</div>}
@@ -221,7 +221,7 @@ function ShiftLine({ shift, standort, onOpen, planner = false, fortsetzung = fal
       </span>
       {!fortsetzung && (
         <span className={cn("tabular text-[12px]", fehlt > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {(shift.occupiedCount ?? shift.bookings.length)}/{shift.maxEmployees}{fehlt > 0 ? " · " + fehlt + " fehlt" : ""}
+          {Math.max(0, shift.maxEmployees - fehlt)}/{shift.maxEmployees}{fehlt > 0 ? " · " + fehlt + " fehlt" : ""}
         </span>
       )}
       {planner && shift.isPublic === false && !fortsetzung && <span className="text-[12px] text-muted-foreground">Entwurf</span>}

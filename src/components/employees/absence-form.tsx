@@ -149,7 +149,7 @@ function AbsenceEditor({
     queryKey: ["absence-categories"],
     queryFn: async () => {
       const res = await fetch("/api/absences/categories");
-      if (!res.ok) throw new Error("Failed to fetch categories");
+      if (!res.ok) throw new Error("Kategorien konnten nicht geladen werden.");
       return res.json();
     },
   });
@@ -223,7 +223,7 @@ function AbsenceEditor({
       return;
     }
     if (days <= 0) {
-      toast.error("Ungültige Datumsauswahl");
+      toast.error("Das Ende liegt vor dem Beginn.");
       return;
     }
     if (isEdit) {
@@ -258,7 +258,7 @@ function AbsenceEditor({
             </DialogTitle>
             <DialogDescription>
               {isEdit
-                ? "Bearbeite die Abwesenheitsanfrage."
+                ? "Zeitraum, Kategorie oder Notiz ändern."
                 : forOther ? "Gilt sofort, eine Freigabe ist nicht mehr nötig." : "Dein Antrag geht an die Leitung."}
             </DialogDescription>
           </DialogHeader>
@@ -332,7 +332,11 @@ function AbsenceEditor({
                   id="absence-from"
                   type="date"
                   value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
+                  onChange={(e) => {
+                    setDateFrom(e.target.value);
+                    // Das Ende wandert mit, sonst liegt es vor dem Beginn.
+                    if (e.target.value > dateTo) setDateTo(e.target.value);
+                  }}
                   required
                 />
               </div>
@@ -341,6 +345,7 @@ function AbsenceEditor({
                 <Input
                   id="absence-to"
                   type="date"
+                  min={dateFrom}
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
                   required
@@ -351,7 +356,7 @@ function AbsenceEditor({
             {/* Days count */}
             {days > 0 && (
               <p className="text-sm text-muted-foreground">
-                {days} Tag{days !== 1 ? "e" : ""}
+                {days} Kalendertag{days !== 1 ? "e" : ""}
               </p>
             )}
 

@@ -104,7 +104,7 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
         ) : <p className="text-sm text-muted-foreground">Niemand mit passender Qualifikation ist zu dieser Zeit frei.</p>)}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Schließen</Button>
-          {data?.open && data.isPublic && <Button disabled={busy || !chosen.size} onClick={() => send({ mode: "ask", userIds: [...chosen] }, (n) => `${n} ${n === 1 ? "Person" : "Personen"} gefragt`, false)}>{chosen.size || ""} fragen</Button>}
+          {data?.open && data.isPublic && list.length > 0 && <Button disabled={busy || !chosen.size} onClick={() => send({ mode: "ask", userIds: [...chosen] }, (n) => `${n} ${n === 1 ? "Person" : "Personen"} gefragt`, false)}>{chosen.size ? `${chosen.size} fragen` : "Ausgewählte fragen"}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

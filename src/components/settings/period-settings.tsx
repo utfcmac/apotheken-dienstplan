@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { json, selectClass, useAction } from "@/components/workforce/client";
 
 type Period = { id: string; kind: "SCHOOL_HOLIDAY" | "BLOCKED"; name: string; from: string; to: string };
-const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("de-DE");
+const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 /** Schulferien und Urlaubssperren fuer die Jahresuebersicht. */
 export function PeriodSettings() {

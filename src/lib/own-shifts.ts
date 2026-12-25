@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { addDate, berlinTime, minuteOfDay, shiftRange } from "./berlin";
 import type { Access } from "./access";
-import { shiftInclude, shiftView } from "./planning";
+import { ineffectiveBookings, shiftInclude, shiftView } from "./planning";
 
 /** Eigene, veroeffentlichte Schichten ab jetzt (60 Tage). */
 export async function ownShifts(a: Access, today: string) {
@@ -11,5 +11,7 @@ export async function ownShifts(a: Access, today: string) {
     include: shiftInclude,
   });
   const now = Date.parse(today) / 60000 + minuteOfDay(berlinTime());
-  return shifts.map((s) => ({ s, r: shiftRange(s) })).filter(({ r }) => r.end > now && r.date <= addDate(today, 60)).sort((x, y) => x.r.start - y.r.start).map(({ s }) => shiftView(s, a));
+  const own = shifts.map((s) => ({ s, r: shiftRange(s) })).filter(({ r }) => r.end > now && r.date <= addDate(today, 60)).sort((x, y) => x.r.start - y.r.start).map(({ s }) => s);
+  const gone = await ineffectiveBookings(db, a.orgId, own);
+  return own.map((s) => shiftView(s, a, gone));
 }

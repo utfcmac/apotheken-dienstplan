@@ -39,10 +39,10 @@ export function ZeitraumWahl({ woche, monat, heute, zuWoche, zuMonat }: Zeitraum
       }}
     >
       <h1 className="app-kennzahl flex min-w-0 text-[18px] leading-none sm:text-[20px]">
-        <PopoverTrigger className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap" title="Zeitraum wählen">
+        <PopoverTrigger className="relative flex min-w-0 items-baseline gap-1.5 whitespace-nowrap after:absolute after:-inset-3" title="Zeitraum wählen">
           {woche && montag ? (
             <>
-              KW {String(woche.weekNumber).padStart(2, "0")}
+              KW {woche.weekNumber}
               <span className="truncate text-[12px] font-normal tracking-normal text-muted-foreground sm:text-[13px]">
                 {tagMonat(montag)}–{tagMonat(addDate(montag, 6))}
                 <span className="hidden sm:inline">{addDate(montag, 6).slice(0, 4)}</span>

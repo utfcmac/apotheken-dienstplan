@@ -17,7 +17,7 @@ type Account = {
   contracts: { validFrom: string; hoursPerWeek: number; workDays: number[] }[];
 };
 const number = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
-const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("de-DE");
+const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 export const signedHours = (minutes: number) => (minutes > 0 ? "+" : minutes < 0 ? "−" : "") + number(Math.abs(minutes) / 60) + " Std.";
 const days = (list: number[]) => list.map((d) => WEEKDAYS[d - 1]).join(", ");
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });

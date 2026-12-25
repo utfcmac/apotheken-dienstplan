@@ -41,20 +41,20 @@ export function PortalSidebar() {
               const Icon = link.icon;
               const active = pathname === link.href;
               return (
-                <li key={link.key} className="flex-1">
+                <li key={link.key} className="flex-auto">
                   <Link
                     href={link.href}
                     className={cn(
-                      "flex items-center gap-1.5 rounded-md px-2 md:gap-2.5 md:px-3 py-2 text-sm font-medium transition-colors",
+                      "flex items-center justify-center gap-1.5 rounded-md px-2 md:justify-start md:gap-2.5 md:px-3 py-2 text-sm font-medium transition-colors",
                       active
                         ? "bg-accent text-primary dark:text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground dark:hover:bg-card dark:hover:text-muted-foreground"
                     )}
                   >
-                    <Icon className="size-4 shrink-0" />
+                    <Icon className="hidden size-4 shrink-0 sm:block" />
                     <span className="md:flex-1">{link.label}</span>
                     {link.key === "inbox" && unreadCount > 0 && (
-                      <Badge variant="default" className="ml-auto h-5 min-w-5 justify-center rounded-full px-1.5 text-xs">
+                      <Badge variant="default" className="h-5 md:ml-auto min-w-5 justify-center rounded-full px-1.5 text-xs">
                         {unreadCount}
                       </Badge>
                     )}

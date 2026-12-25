@@ -8,6 +8,7 @@ import { de } from "date-fns/locale";
 import {
   ArrowLeft,
   Reply,
+  RotateCcw,
   Trash2,
   Send,
   User,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { json } from "@/components/workforce/client";
 import { toast } from "sonner";
 import { refreshMessageCounts } from "@/lib/hooks/use-unread-count";
 
@@ -52,7 +54,8 @@ interface MessageFull {
   hiddenRecipients?: number;
 }
 
-export function MessageDetail() {
+export function MessageDetail({ folder = "inbox" }: { folder?: "inbox" | "sent" | "trash" }) {
+  const zurueck = `/portal/${folder}`;
   const router = useRouter();
   const searchParams = useSearchParams();
   const messageId = searchParams.get("id");
@@ -62,7 +65,7 @@ export function MessageDetail() {
 
   const { data, isLoading, dataUpdatedAt } = useQuery<{ message: MessageFull }>({
     queryKey: ["messages", "detail", messageId],
-    queryFn: () => fetch(`/api/messages/${messageId}`).then((r) => r.json()),
+    queryFn: () => json(`/api/messages/${messageId}`),
     enabled: !!messageId,
   });
 
@@ -74,14 +77,13 @@ export function MessageDetail() {
 
   const replyMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/messages/${messageId}/reply`, {
+      return json(`/api/messages/${messageId}/reply`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body: replyText }),
       });
-      if (!res.ok) throw new Error("Failed to reply");
-      return res.json();
     },
+    onError: (error: Error) => toast.error(error.message),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["messages"] });
       toast.success("Antwort gesendet");
@@ -92,18 +94,17 @@ export function MessageDetail() {
 
   const trashMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/messages/${messageId}`, {
+      return json(`/api/messages/${messageId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isDeleted: true }),
+        body: JSON.stringify({ isDeleted: folder !== "trash" }),
       });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
     },
+    onError: (error: Error) => toast.error(error.message),
     onSuccess: () => {
       refreshMessageCounts(queryClient);
-      toast.success("In den Papierkorb verschoben");
-      router.push("/portal/inbox");
+      toast.success(folder === "trash" ? "Wiederhergestellt" : "In den Papierkorb verschoben");
+      router.push(zurueck);
     },
   });
 
@@ -122,7 +123,7 @@ export function MessageDetail() {
   if (!msg) {
     return (
       <div className="flex-1">
-        <Button variant="ghost" onClick={() => router.push("/portal/inbox")} className="gap-2 mb-4">
+        <Button variant="ghost" onClick={() => router.push(zurueck)} className="gap-2 mb-4">
           <ArrowLeft className="size-4" />
           Zurück
         </Button>
@@ -138,7 +139,7 @@ export function MessageDetail() {
   return (
     <div className="flex-1">
       {/* Back button */}
-      <Button variant="ghost" onClick={() => router.push("/portal/inbox")} className="gap-2 mb-4">
+      <Button variant="ghost" onClick={() => router.push(zurueck)} className="gap-2 mb-4">
         <ArrowLeft className="size-4" />
         Zurück
       </Button>
@@ -186,7 +187,7 @@ export function MessageDetail() {
             </h3>
             <div className="space-y-4">
               {msg.replies.map((reply) => (
-                <div key={reply.id} className="rounded-md border-l-2 border-primary/30 bg-muted p-4/50">
+                <div key={reply.id} className="rounded-md border-l-2 border-primary/30 bg-muted/50 p-4">
                   <div className="mb-2 flex items-center gap-2">
                     <Avatar className="size-7">
                       <AvatarFallback className="text-xs bg-accent text-primary dark:text-primary">
@@ -216,14 +217,17 @@ export function MessageDetail() {
             <Reply className="size-4" />
             Antworten
           </Button>
-          <Button
-            variant="outline"
-            className="gap-2 text-destructive hover:text-destructive"
-            onClick={() => trashMutation.mutate()}
-          >
-            <Trash2 className="size-4" />
-            Löschen
-          </Button>
+          {folder !== "sent" && (
+            <Button
+              variant="outline"
+              className={folder === "trash" ? "gap-2" : "gap-2 text-destructive hover:text-destructive"}
+              disabled={trashMutation.isPending}
+              onClick={() => trashMutation.mutate()}
+            >
+              {folder === "trash" ? <RotateCcw className="size-4" /> : <Trash2 className="size-4" />}
+              {folder === "trash" ? "Wiederherstellen" : "Löschen"}
+            </Button>
+          )}
         </div>
 
         {/* Reply form */}
@@ -233,6 +237,7 @@ export function MessageDetail() {
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder="Antwort schreiben..."
+              aria-label="Antwort"
               className="min-h-[100px]"
             />
             <div className="flex justify-end gap-2">
