@@ -15,15 +15,19 @@ export function toCheckShift(s: ShiftWithRelations, ineffective: Set<string> = n
   return { id: s.id, ...shiftRange(s), kind: s.kind, shiftFrom: s.shiftFrom, shiftTo: s.shiftTo, pauseOption: s.pauseOption, pauseValue: s.pauseValue, creditMinutes: s.creditMinutes, userIds: s.bookings.filter((b) => !ineffective.has(b.id)).map((b) => b.userId) };
 }
 
-export async function branchNeeds(tx: Tx, plan: WeekPlan) {
-  if (!plan.branchId) return [];
-  const dates = weekDays(plan.year, plan.weekNumber);
+/** Oeffnungszeiten, Feiertage und Bedarf eines Standorts an diesen Tagen (aufsteigend). */
+export async function branchDemand(tx: Tx, organizationId: string, branchId: string, dates: string[]) {
   const [branch, rules, holidays] = await Promise.all([
-    tx.branch.findUniqueOrThrow({ where: { id: plan.branchId }, select: { openingHours: true } }),
-    tx.staffingRule.findMany({ where: { branchId: plan.branchId, organizationId: plan.organizationId } }),
-    tx.holiday.findMany({ where: { organizationId: plan.organizationId, date: { gte: new Date(dates[0]), lte: new Date(dates[6]) } }, select: { date: true } }),
+    tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { openingHours: true } }),
+    tx.staffingRule.findMany({ where: { branchId, organizationId } }),
+    tx.holiday.findMany({ where: { organizationId, date: { gte: new Date(dates[0]), lte: new Date(dates[dates.length - 1]) } }, select: { date: true } }),
   ]);
-  return needs(dates, branch.openingHours as OpeningHours, rules, new Set(holidays.map((h) => h.date.toISOString().slice(0, 10))));
+  const opening = branch.openingHours as OpeningHours, closed = new Set(holidays.map((h) => h.date.toISOString().slice(0, 10)));
+  return { opening, holidays: closed, rules: rules.length, needs: needs(dates, opening, rules, closed) };
+}
+
+export async function branchNeeds(tx: Tx, plan: WeekPlan) {
+  return plan.branchId ? (await branchDemand(tx, plan.organizationId, plan.branchId, weekDays(plan.year, plan.weekNumber))).needs : [];
 }
 
 /** Schichten der Woche und ihrer Nachbarwochen, an denen diese Personen beteiligt sind - ueber alle Standorte. */

@@ -16,9 +16,11 @@ import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
 import { appTests, firebaseEnv, startFirebase } from "./app";
 import { hoursTests } from "./hours";
 import { ruleTests } from "./rules";
+import { staffingRuleTests, staffingTests } from "./staffing";
 
 async function main() {
 await ruleTests();
+staffingRuleTests();
 const sql = new PGlite();
 const migrations = (await readdir("prisma/migrations")).filter(x => /^\d/.test(x)).sort();
 for (const migration of migrations) await sql.exec(await readFile("prisma/migrations/" + migration + "/migration.sql", "utf8"));
@@ -229,6 +231,7 @@ try {
 await replacementTests(context);
 await appTests(context);
 await hoursTests(context);
+await staffingTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);

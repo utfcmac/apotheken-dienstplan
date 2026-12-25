@@ -7,8 +7,10 @@ import { Plus } from "lucide-react";
 import { format, isToday } from "date-fns";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
+import { weekDate } from "@/lib/berlin";
 import { cn } from "@/lib/utils";
 import { json } from "@/components/workforce/client";
+import { BesetzungsKurve, useBesetzung } from "./besetzungskurve";
 import { PlanChecks } from "./plan-checks";
 import { PlanLaden } from "./plan-leiste";
 import { TAG_ABSTAND, usePlanFilter, useSprungZumTag } from "./plan-rahmen";
@@ -49,6 +51,8 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
   const showTitle = schedule?.showTitle ?? true;
   const showPauses = schedule?.showPauses ?? true;
   const canEdit = !!access?.edit;
+  // Wie die Hinweise zum Plan: nur fuer die Planung und erst, wenn etwas geplant ist.
+  const besetzung = useBesetzung({ branchId: branch?.id ?? "", von: weekDate(year, weekNumber), bis: weekDate(year, weekNumber, 7), aktiv: !!access?.planner && !!branch && shifts.length > 0 });
   const canAdd = canEdit && (standort === "ohne" ? false : !!branch?.plannable);
 
   // Antraege zu diesem Plan (die API liefert nur, was sichtbar ist)
@@ -168,6 +172,8 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
 
       {access?.planner && scheduleId && shifts.length > 0 && <PlanChecks scheduleId={scheduleId} />}
 
+      {besetzung.fehler && <p className="mb-4 text-[13px] text-destructive">Die Besetzungskurven konnten nicht geladen werden.</p>}
+
       {/* Employee filter bar */}
       {shifts.some((s) => s.bookings.length) && (
         <div className="mb-4">
@@ -185,6 +191,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
               return (
                 <div key={dayOfWeek} className="flex min-h-[19rem] flex-col">
                   <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} />
+                  <BesetzungsKurve anzeige={besetzung.anzeige} date={weekDate(year, weekNumber, dayOfWeek)} />
                   <div className={cn("flex-1 space-y-2 p-2", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
                     {dayShifts.length === 0 && <p className="py-6 text-center text-[12px] text-muted-foreground">Keine Schichten</p>}
                     {dayShifts.map((shift) => (
@@ -218,6 +225,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
             return (
               <div key={dayOfWeek} data-tag={format(date, "yyyy-MM-dd")} className={cn("app-panel overflow-hidden", TAG_ABSTAND)}>
                 <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} breit />
+                <BesetzungsKurve anzeige={besetzung.anzeige} date={weekDate(year, weekNumber, dayOfWeek)} />
                 <div className={cn("space-y-2 p-3", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
                   {dayShifts.length === 0 && <p className="py-2 text-center text-[12px] text-muted-foreground">Keine Schichten</p>}
                   {dayShifts.map((shift) => (
@@ -240,6 +248,8 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
             );
           })}
         </div>
+
+      {besetzung.dialog}
 
       {/* Shift Form Dialog */}
       {scheduleId && canEdit && (

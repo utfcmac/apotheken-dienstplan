@@ -39,6 +39,7 @@ Ohne Freigabe sehen Mitarbeitende nur ihre eigenen Schichten, Zeiten und Abwesen
 1. Eine typische Woche anlegen. Verlangt eine Schicht eine Qualifikation, gilt sie für alle Plätze dieser Schicht.
 2. **Automatisch besetzen** macht einen Vorschlag für offene Plätze; einzelne Zeilen lassen sich abwählen.
 3. Hinweise über dem Plan prüfen: fehlende Mindestbesetzung, Ruhezeit unter 11 Stunden, mehr als 10 Stunden am Tag oder 48 in der Woche, fehlende Pausen, Überschreitung der Vertragszeit. Hinweise blockieren nichts.
+   - **Personen vor Ort:** Über den Schichten jedes Tages zeigt eine Kurve, wie viele Leute wann da sind. Rot schraffiert heißt: Mindestbesetzung nicht erreicht, die gestrichelte Linie ist die Mindestzahl aller Personen. Ein Klick öffnet den Tag mit einem Balken je Person und dem Weg zu „Wer kann?“. Im Monatsplan steht dieselbe Kurve als flaches Band. Die Linie braucht unter **Standorte** eine Regel mit leerer Qualifikation, zum Beispiel „mindestens 3“. Pausen haben im Plan keine Uhrzeit und sind nicht abgezogen.
 4. **Woche kopieren** übernimmt die Woche in kommende Wochen, auch im Wechsel. Danach **Veröffentlichen**: Alle Eingeteilten bekommen eine Nachricht.
 
 Ein **Notdienst** darf 24 Stunden dauern (gleicher Beginn und gleiches Ende). Wie viele Stunden davon auf das Konto zählen, steht in der Schicht.
