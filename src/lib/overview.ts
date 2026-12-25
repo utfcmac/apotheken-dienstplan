@@ -8,7 +8,7 @@ import { ApiError } from "./errors";
 import { addDate, berlinDate, isoWeek, shiftRange } from "./berlin";
 import { anyBranchIds, assertCan, can, type Access } from "./access";
 import { BRANCH_RIGHTS, type BranchRightKey } from "./access-shared";
-import { ineffectiveBookings, shiftInclude, shiftView, type ShiftView } from "./planning";
+import { ineffectiveBookings, planner, shiftInclude, shiftView, type ShiftView } from "./planning";
 
 /** Wie weit die Startseite nach offenen Plaetzen vorausschaut. */
 export const HORIZON_DAYS = 28;
@@ -20,11 +20,6 @@ function weeksBetween(from: string, to: string) {
     weeks.set(w.year + "-" + w.weekNumber, w);
   }
   return [...weeks.values()];
-}
-
-/** Planung (Admins und Manager mit "Dienstplan ansehen") sieht auch Entwuerfe. */
-function planner(a: Access, branchId: string | null) {
-  return can(a, "VIEW_SCHEDULE", branchId) && (a.isAdmin || a.role === "MANAGER");
 }
 
 async function shiftsBetween(a: Access, branchIdsToLoad: string[], from: string, to: string) {

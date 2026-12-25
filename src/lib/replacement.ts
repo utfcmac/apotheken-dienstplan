@@ -85,18 +85,21 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
   const [konten, offers, ...around] = await Promise.all([
     accounts(a.orgId, mayHours, today.slice(0, 8) + "01", today),
     db.shiftOffer.findMany({ where: { shiftId: { in: shifts.map((s) => s.id) } }, select: { shiftId: true, userId: true, state: true } }),
-    ...[...weeks].map(async ([key, plan]) => ({ key, shifts: people.length ? (await shiftsAround(db, plan, people.map((m) => m.userId))).map((s) => toCheckShift(s)) : [] })),
+    ...[...weeks].map(async ([key, plan]) => {
+      const rows = people.length ? await shiftsAround(db, plan, people.map((m) => m.userId)) : [], gone = await ineffectiveBookings(db, a.orgId, rows);
+      return { key, shifts: rows.map((s) => toCheckShift(s)), effective: rows.map((s) => toCheckShift(s, gone)) };
+    }),
   ]);
-  const checked = new Map(around.map((w) => [w.key, w.shifts]));
+  const checked = new Map(around.map((w) => [w.key, w]));
   return new Map(shifts.map((shift) => {
-    const range = shiftRange(shift), dates = weekDays(shift.schedule.year, shift.schedule.weekNumber), week = checked.get(shift.schedule.year + "-" + shift.schedule.weekNumber)!;
+    const range = shiftRange(shift), dates = weekDays(shift.schedule.year, shift.schedule.weekNumber), { shifts: week, effective } = checked.get(shift.schedule.year + "-" + shift.schedule.weekNumber)!;
     const able = fits.get(shift.id)!.map(({ m, obstacles }) => {
       const own = week.filter((s) => s.userIds.includes(m.userId));
       return {
         userId: m.userId, name: m.user.firstName + " " + m.user.lastName, position: m.position,
         dayOff: !contractAt(contractsOf(m), range.date).workDays.includes(weekdayOf(range.date)),
         warnings: personIssues({ userId: m.userId, name: "", weeklyMinutes: null }, [...own, { ...toCheckShift(shift), userIds: [m.userId] }], dates).filter((i) => i.kind !== "break").map((i) => i.text.replace(/^: /, "")),
-        plannedMinutes: own.filter((s) => dates.includes(s.date)).reduce((sum, s) => sum + creditedMinutes(s), 0),
+        plannedMinutes: effective.filter((s) => s.userIds.includes(m.userId) && dates.includes(s.date)).reduce((sum, s) => sum + creditedMinutes(s), 0),
         balanceMinutes: konten.get(m.userId)?.balance ?? null,
         offer: offers.find((o) => o.shiftId === shift.id && o.userId === m.userId)?.state ?? null,
         away: reasons(obstacles.map((o) => o.short)) || null,
