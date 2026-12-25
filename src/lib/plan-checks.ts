@@ -1,17 +1,15 @@
 /** Laedt einen Wochenplan und wendet die Pruefregeln aus checks.ts an. */
 import type { Prisma } from "@prisma/client";
-import { addDate, isoWeek, shiftRange, weekDate } from "./berlin";
+import { addDate, isoWeek, shiftRange, weekDate, weekDays } from "./berlin";
 import { canStaff, type Access } from "./access";
 import { contractAt, contractInclude, contractsOf } from "./balance";
 import { coverageIssues, needs, personIssues, type CheckShift, type OpeningHours, type PlanIssue } from "./checks";
-import { ineffectiveBookings, shiftInclude, type ShiftWithRelations } from "./planning";
+import { ineffectiveBookings, shiftInclude, withoutHours, type ShiftWithRelations } from "./planning";
 
 type Tx = Prisma.TransactionClient;
 type WeekPlan = { organizationId: string; branchId: string | null; year: number; weekNumber: number };
 
-export const weekDays = (year: number, week: number) => [1, 2, 3, 4, 5, 6, 7].map((d) => weekDate(year, week, d));
-
-export function toCheckShift(s: ShiftWithRelations, ineffective: Set<string> = new Set()): CheckShift {
+export function toCheckShift(s: ShiftWithRelations, ineffective: Pick<ReadonlySet<string>, "has"> = new Set()): CheckShift {
   return { id: s.id, ...shiftRange(s), kind: s.kind, shiftFrom: s.shiftFrom, shiftTo: s.shiftTo, pauseOption: s.pauseOption, pauseValue: s.pauseValue, creditMinutes: s.creditMinutes, userIds: s.bookings.filter((b) => !ineffective.has(b.id)).map((b) => b.userId) };
 }
 
@@ -59,7 +57,7 @@ export async function planIssues(tx: Tx, a: Access, plan: WeekPlan & { id: strin
     onlyUser ? Promise.resolve([]) : branchNeeds(tx, plan),
     ineffectiveBookings(tx, plan.organizationId, local),
   ]);
-  const ineffective = await ineffectiveBookings(tx, plan.organizationId, around);
+  const ineffective = withoutHours(await ineffectiveBookings(tx, plan.organizationId, around));
   const checked = around.map((s) => toCheckShift(s, ineffective));
   const issues = coverageIssues(need, local.map((s) => toCheckShift(s, ineffectiveLocal)), new Map(members.map((m) => [m.userId, m.qualifications])));
   for (const m of members) {

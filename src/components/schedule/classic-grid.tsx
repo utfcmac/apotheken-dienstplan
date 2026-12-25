@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { isToday } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { berlinDate, weekDays } from "@/lib/berlin";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
 import { planPfad, wocheText } from "@/lib/plan-zeitraum";
@@ -16,7 +16,6 @@ import type { ScheduleData, ShiftData } from "@/types/schedule";
 interface ClassicGridProps {
   weekNumber: number;
   year: number;
-  weekDates: Date[];
   /** Standort des Plans; ohne Angabe die zusammengefuehrte Sicht. */
   standort?: string | null;
 }
@@ -26,7 +25,8 @@ interface ClassicGridProps {
  * Rows = time-based shift groups, Columns = Mo-So.
  * Each cell shows booked employees for that shift on that day.
  */
-export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGridProps) {
+export function ClassicGrid({ weekNumber, year, standort }: ClassicGridProps) {
+  const weekDates = weekDays(year, weekNumber), todayDate = berlinDate();
   const { data, isLoading, error } = useQuery<{ schedule: ScheduleData }>({
     queryKey: ["schedule", weekNumber, year, standort ?? "alle"],
     queryFn: async () => {
@@ -118,7 +118,7 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
                 Schicht
               </th>
               {weekDates.map((date, idx) => {
-                const today = isToday(date);
+                const today = date === todayDate;
                 return (
                   <th
                     key={idx}
@@ -170,7 +170,7 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
                   const day = dayIdx + 1;
                   const cellKey = `${slot.key}:${day}`;
                   const cellShifts = grid[cellKey] ?? [];
-                  const today = isToday(weekDates[dayIdx]);
+                  const today = weekDates[dayIdx] === todayDate;
 
                   return (
                     <td

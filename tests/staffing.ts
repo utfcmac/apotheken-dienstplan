@@ -49,9 +49,10 @@ export function staffingRuleTests() {
   ok(JSON.stringify(gemeinsameAchse([late])) === '{"von":480,"bis":1140}' && hoechstwert([late]) === 3, "axis covers full hours");
 
   // Stunden je Person: Ausfaelle getrennt, wie im Stundenkonto.
-  const planned = (unavailable: boolean) => ({ shiftFrom: "08:30", shiftTo: "17:00", pauseOption: "PER_SHIFT", pauseValue: 30, creditMinutes: null, bookings: [{ userId: "ina", unavailable }, { userId: "tom" }] }) as any;
+  const planned = (unavailable: boolean, hoursCount = !unavailable) => ({ shiftFrom: "08:30", shiftTo: "17:00", pauseOption: "PER_SHIFT", pauseValue: 30, creditMinutes: null, bookings: [{ userId: "ina", unavailable, hoursCount }, { userId: "tom" }] }) as any;
   const sums = planStunden([planned(true), planned(false), planned(true)]);
   ok(sums.get("ina")!.stunden === 8 && sums.get("ina")!.ausfall === 16 && sums.get("tom")!.stunden === 24, "hours of shifts someone is absent for are listed separately");
+  ok(planStunden([planned(true, true)]).get("ina")!.stunden === 8, "a duty that began before the absence keeps its hours");
 
   // Kurve und Hinweise ueber dem Plan rechnen gleich.
   const rules = [rule(3), rule(1, "Apotheker"), rule(2, null, { timeFrom: "16:00", timeTo: "20:00" })];

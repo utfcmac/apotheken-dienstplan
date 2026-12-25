@@ -20,6 +20,8 @@ export type ShiftBooking = {
   bookedAt: string;
   /** Nur fuer die Planung: Konto inaktiv oder genehmigte Abwesenheit. */
   unavailable?: boolean;
+  /** Stunden zaehlen trotz Ausfall, weil der Dienst vor der Abwesenheit beginnt. */
+  hoursCount?: boolean;
   /** Nur fuer die Planung und die eigene Person: springt trotz eingetragener Nichtverfuegbarkeit ein. */
   stepsIn?: boolean;
   user: BookingUser;

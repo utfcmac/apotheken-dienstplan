@@ -4,10 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { format, isToday } from "date-fns";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
-import { weekDate } from "@/lib/berlin";
+import { berlinDate, weekDate, weekDays } from "@/lib/berlin";
 import { cn } from "@/lib/utils";
 import { json } from "@/components/workforce/client";
 import { BesetzungsKurve, useBesetzung } from "./besetzungskurve";
@@ -24,12 +23,12 @@ import type { ScheduleResponse, ShiftData } from "@/types/schedule";
 interface ScheduleGridProps {
   weekNumber: number;
   year: number;
-  weekDates: Date[];
   /** Standort-ID oder "ohne" (Altbestand, nur Admins) */
   standort: string;
 }
 
-export function ScheduleGrid({ weekNumber, year, weekDates, standort }: ScheduleGridProps) {
+export function ScheduleGrid({ weekNumber, year, standort }: ScheduleGridProps) {
+  const weekDates = weekDays(year, weekNumber), todayDate = berlinDate();
   const { data: member } = useCurrentMember();
 
   const { filter, setzeFilter } = usePlanFilter();
@@ -76,10 +75,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
   }, [shifts, divisionFilter, onlyRequested, openRequests]);
 
   // Neue Schichten landen auf dem heutigen Wochentag, sonst auf Montag.
-  const ersterTagDerWoche = useMemo(() => {
-    const heute = weekDates.findIndex((d) => isToday(d));
-    return heute >= 0 ? heute + 1 : 1;
-  }, [weekDates]);
+  const ersterTagDerWoche = weekDates.indexOf(todayDate) + 1 || 1;
 
   // Dialog state
   const [formOpen, setFormOpen] = useState(false);
@@ -157,7 +153,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
             {weekDates.map((date, index) => {
               const dayOfWeek = index + 1; // 1=Mo .. 7=So
               const dayShifts = shiftsByDay[dayOfWeek] ?? [];
-              const heute = isToday(date);
+              const heute = date === todayDate;
               return (
                 <div key={dayOfWeek} className={cn("grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid", besetzung.anzeige ? "row-span-3" : "row-span-2")}>
                   <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} />
@@ -190,9 +186,9 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
           {weekDates.map((date, index) => {
             const dayOfWeek = index + 1;
             const dayShifts = shiftsByDay[dayOfWeek] ?? [];
-            const heute = isToday(date);
+            const heute = date === todayDate;
             return (
-              <div key={dayOfWeek} data-tag={format(date, "yyyy-MM-dd")} className={cn("app-panel overflow-hidden", TAG_ABSTAND)}>
+              <div key={dayOfWeek} data-tag={date} className={cn("app-panel overflow-hidden", TAG_ABSTAND)}>
                 <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} breit />
                 <BesetzungsKurve anzeige={besetzung.anzeige} date={weekDate(year, weekNumber, dayOfWeek)} />
                 <div className={cn("space-y-2 p-3", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>

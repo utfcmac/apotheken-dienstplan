@@ -49,6 +49,8 @@ Im Wochenplan entfernt das **×** neben einem leeren Platz diesen Platz wieder. 
 Drucken oder als PDF speichern: Ansicht „Mitarbeiter“ für die Woche oder Ansicht „Monat“ für den **Aushang** → „Drucken / PDF“. Auf dem Aushang stehen nur veröffentlichte Wochen. Wer ausfällt, fehlt dort ohne Hinweis, der Platz erscheint unter „Noch offen“.
 
 ## Ausfall und Ersatz
+Schichten, in denen jemand ausfällt, zählen nicht zu den Stunden der Person. Beginnt ein Nachtdienst am Tag vor der Abwesenheit, zählt er mit. Der Plan zeigt ihn trotzdem als Ausfall. Übernimmt ihn jemand anderes, bekommt diese Person die Stunden.
+
 1. Auf der Startseite **Ausfall eintragen**. Was die Leitung für andere einträgt, gilt sofort.
 2. Unter **Ausfälle** stehen alle betroffenen Schichten der nächsten vier Wochen, bei längerem Ausfall auch die späteren (bis acht Wochen). **Ersatz suchen** zeigt nur Personen mit passender Qualifikation, die frei sind: zuerst ohne Bedenken, dann nach niedrigstem Stundenkonto.
 3. Personen ankreuzen und fragen, oder direkt einteilen. Die erste Zusage wird automatisch eingeteilt, alle anderen Anfragen schließen sich. Gefragt werden kann nur in veröffentlichten Plänen.
