@@ -13,12 +13,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.width
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.apothekendienstplan.app.data.Absence
 import de.apothekendienstplan.app.data.Absences
@@ -39,7 +41,7 @@ import de.apothekendienstplan.app.ui.DienstplanTheme
 import de.apothekendienstplan.app.ui.LoginScreen
 import de.apothekendienstplan.app.ui.HomeScreen
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -289,7 +291,10 @@ class ScreenTest {
         compose.onNodeWithText("Heute, Montag, 4. Januar").assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText("Abwesenheit", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertFalse("Reiter abgeschnitten", layouts.single().hasVisualOverflow)
+        val label = layouts.single()
+        val room = compose.onNodeWithText("Abwesenheit").getUnclippedBoundsInRoot().width
+        val needed = with(compose.density) { label.multiParagraph.maxIntrinsicWidth.toDp() }
+        assertTrue("Reiter abgeschnitten: braucht $needed, hat $room, ${label.lineCount} Zeilen, Bild ${label.size}", needed <= room && label.lineCount == 1)
         picture("grosse-schrift")
     }
 }
