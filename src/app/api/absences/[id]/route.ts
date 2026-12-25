@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { api, body, ApiError } from "@/lib/api";
-import { db } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
+import { api, body, serial, ApiError } from "@/lib/api";
 import { canStaff, requireAccess, type Access } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
 import { notify } from "@/lib/planning";
-import { affectedShifts, germanSpan } from "@/lib/absence-impact";
+import { affectedShifts, germanSpan, requireSpan } from "@/lib/absence-impact";
 
 type Context = { params: Promise<{ id: string }> };
 const include = {
@@ -13,13 +13,13 @@ const include = {
 } as const;
 
 /** Eigene Abwesenheit oder eine, die die angemeldete Person entscheiden darf - sonst 404. */
-async function absenceFor(a: Access, id: string) {
-  const absence = await db.absence.findFirst({ where: { id, category: { organizationId: a.orgId } } });
+async function absenceFor(tx: Prisma.TransactionClient, a: Access, id: string) {
+  const absence = await tx.absence.findFirst({ where: { id, category: { organizationId: a.orgId } } });
   if (!absence) throw new ApiError("Nicht gefunden.", 404);
   const self = absence.userId === a.userId;
   const manages = canStaff(a, "MANAGE_ABSENCES", absence.userId) && (a.isAdmin || !self);
   if (!self && !manages) throw new ApiError("Nicht gefunden.", 404);
-  if (!await db.organizationMember.findFirst({ where: { organizationId: a.orgId, userId: absence.userId, isActive: true } })) throw new ApiError("Nicht gefunden.", 404);
+  if (!await tx.organizationMember.findFirst({ where: { organizationId: a.orgId, userId: absence.userId, isActive: true } })) throw new ApiError("Nicht gefunden.", 404);
   return { absence, manages };
 }
 
@@ -29,18 +29,22 @@ const updateAbsenceSchema = z.object({
   dateTo: z.string().refine(validDate).optional(),
   note: z.string().max(2000).nullable().optional(),
   categoryId: z.string().optional(),
+  /** Stand, den die Leitung vor sich hat. Genehmigt wird nur genau dieser. */
+  updatedAt: z.string().optional(),
 });
 
 export async function PATCH(request: Request, context: Context) {
   return api(async () => {
     const a = await requireAccess();
-    const { absence, manages } = await absenceFor(a, (await context.params).id);
-    const data = await body(request, updateAbsenceSchema);
-    if ((data.dateFrom || absence.dateFrom.toISOString().slice(0, 10)) > (data.dateTo || absence.dateTo.toISOString().slice(0, 10))) throw new ApiError("Enddatum liegt vor dem Beginn.");
-    if ((data.status === "APPROVED" || data.status === "DECLINED") && !manages) throw new ApiError("Diese Abwesenheit darfst du nicht entscheiden.", 403);
-    if (!manages && absence.status !== "PENDING") throw new ApiError("Nur offene Anträge lassen sich ändern.");
-    if (data.categoryId && !await db.absenceCategory.findFirst({ where: { id: data.categoryId, organizationId: a.orgId } })) throw new ApiError("Kategorie nicht gefunden.", 404);
-    const updated = await db.$transaction(async (tx) => {
+    const { id } = await context.params, data = await body(request, updateAbsenceSchema);
+    // Pruefen und Aendern in einem Schritt: Sonst liesse sich ein Antrag noch waehrend der Genehmigung verlaengern.
+    const updated = await serial(async (tx) => {
+      const { absence, manages } = await absenceFor(tx, a, id);
+      if (data.updatedAt && data.updatedAt !== absence.updatedAt.toISOString()) throw new ApiError("Der Antrag wurde inzwischen geändert. Bitte neu laden und noch einmal prüfen.", 409);
+      if (data.dateFrom || data.dateTo) requireSpan(data.dateFrom || absence.dateFrom.toISOString().slice(0, 10), data.dateTo || absence.dateTo.toISOString().slice(0, 10));
+      if ((data.status === "APPROVED" || data.status === "DECLINED") && !manages) throw new ApiError("Diese Abwesenheit darfst du nicht entscheiden.", 403);
+      if (!manages && absence.status !== "PENDING") throw new ApiError("Nur offene Anträge lassen sich ändern.");
+      if (data.categoryId && !await tx.absenceCategory.findFirst({ where: { id: data.categoryId, organizationId: a.orgId } })) throw new ApiError("Kategorie nicht gefunden.", 404);
       const result = await tx.absence.update({
         where: { id: absence.id },
         data: {
@@ -62,9 +66,12 @@ export async function PATCH(request: Request, context: Context) {
 export async function DELETE(_request: Request, context: Context) {
   return api(async () => {
     const a = await requireAccess();
-    const { absence, manages } = await absenceFor(a, (await context.params).id);
-    if (!manages && absence.status !== "PENDING") throw new ApiError("Nur offene Anträge lassen sich löschen.");
-    await db.absence.delete({ where: { id: absence.id } });
+    const { id } = await context.params;
+    await serial(async (tx) => {
+      const { absence, manages } = await absenceFor(tx, a, id);
+      if (!manages && absence.status !== "PENDING") throw new ApiError("Nur offene Anträge lassen sich löschen.");
+      await tx.absence.delete({ where: { id: absence.id } });
+    });
     return { success: true };
   });
 }

@@ -51,8 +51,8 @@ export async function GET() {
 // PATCH /api/settings — update settings
 const updateSettingsSchema = z.object({
   // Organization fields
-  name: z.string().trim().min(1).optional(),
-  address: z.string().optional(),
+  name: z.string().trim().min(1).max(200).optional(),
+  address: z.string().max(500).optional(),
 
   // Time settings
   timeSettings: z

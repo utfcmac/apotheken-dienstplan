@@ -13,6 +13,7 @@ import {
 import { TimeSettings } from "@/components/settings/time-settings";
 import { PeriodSettings } from "@/components/settings/period-settings";
 import { AbsenceSettings } from "@/components/settings/absence-settings";
+import { AuditLog } from "@/components/settings/audit-log";
 import { AccountSettings } from "@/components/settings/account-settings";
 
 // ---------- Types ----------
@@ -157,7 +158,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Einstellungen</h1>
         <p className="text-sm text-muted-foreground">
-          Betrieb, Stundenkonto und Abwesenheiten
+          Betrieb, Stundenkonto, Abwesenheiten und Protokoll
         </p>
       </div>
 
@@ -183,6 +184,7 @@ export default function SettingsPage() {
             <option value="time">Stundenkonto</option>
             <option value="absences">Abwesenheiten</option>
             <option value="account">Betrieb</option>
+            <option value="audit">Protokoll</option>
           </select>
         </div>
 
@@ -208,6 +210,8 @@ export default function SettingsPage() {
             <PeriodSettings />
             </div>
           )}
+
+          {activeSection === "audit" && <AuditLog />}
 
           {activeSection === "account" && (
             <AccountSettings

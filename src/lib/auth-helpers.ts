@@ -1,13 +1,15 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
+import { isLoginValid } from "@/lib/access-end";
 import { appUser, bearerToken } from "@/lib/app-session";
 
 export async function getCurrentMember() {
   // Die App weist sich mit ihrem Schluessel aus. Liegt einer vor, zaehlt nur er.
   const token = bearerToken((await headers()).get("authorization"));
-  const who = token !== null ? await appUser(token) : (await auth())?.user;
-  if (!who?.id) return null;
+  const browser = token === null ? (await auth())?.user : undefined;
+  const who = token !== null ? await appUser(token) : browser;
+  if (!who?.id || (browser && !await isLoginValid(browser.loginId))) return null;
 
   return db.organizationMember.findFirst({
     where: { userId: who.id, user: { sessionVersion: who.sessionVersion }, isActive: true, isActivated: true, organization: { deletedAt: null } },

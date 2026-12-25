@@ -160,14 +160,22 @@ export async function permissionTests(t: TestContext) {
   check(aInbox.messages.some((m: any) => m.subject === "Neuer Abwesenheitsantrag") && !bInbox.messages.some((m: any) => m.subject === "Neuer Abwesenheitsantrag"), "absence requests notify only responsible managers");
 
   // --- Stunden: Standortrecht UND Personalrecht ---------------------------
-  const month = day.slice(0, 7), period = "month=" + Number(month.slice(5)) + "&year=" + month.slice(0, 4);
-  const tA = (await sA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffA.id, date: day, timeFrom: "08:00", timeTo: "16:00" }, 201)).record;
-  const tB = (await sB.request("/api/time", "POST", { type: "MANUAL", userId: users.staffB.id, date: day, timeFrom: "08:00", timeTo: "16:00" }, 201)).record;
-  const tLoose = (await sA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffA.id, date: addDate(day, 1), timeFrom: "08:00", timeTo: "09:00" }, 201)).record;
+  // Geleistete Zeit liegt nie in der Zukunft, deshalb hier Schichten von gestern.
+  const worked = addDate(berlinDate(), -1), workedWeek = isoWeek(worked), workedDow = ((new Date(worked).getUTCDay() + 6) % 7) + 1;
+  for (const [place, person] of [[b1, users.staffA], [b2, users.staffB]]) {
+    const past = (await admin.request("/api/schedules?kw=" + workedWeek.weekNumber + "&year=" + workedWeek.year + "&standort=" + place.id)).schedule;
+    const done = (await admin.request("/api/shifts", "POST", { scheduleId: past.id, dayOfWeek: workedDow, shiftFrom: "08:00", shiftTo: "16:00", maxEmployees: 1, title: "Tagdienst" })).shifts[0];
+    await admin.request("/api/bookings", "POST", { shiftId: done.id, userId: person.id });
+    if (!past.isPublic) await admin.request("/api/schedules/" + past.id, "PATCH", { isPublic: true });
+  }
+  const month = worked.slice(0, 7), period = "month=" + Number(month.slice(5)) + "&year=" + month.slice(0, 4);
+  const tA = (await sA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffA.id, date: worked, timeFrom: "08:00", timeTo: "16:00" }, 201)).record;
+  const tB = (await sB.request("/api/time", "POST", { type: "MANUAL", userId: users.staffB.id, date: worked, timeFrom: "08:00", timeTo: "16:00" }, 201)).record;
+  const tLoose = (await sA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffA.id, date: worked, timeFrom: "18:00", timeTo: "19:00" }, 201)).record;
   check(tA.branchId === b1.id && tB.branchId === b2.id, "time records get the location of the overlapping published shift");
   check(tLoose.branchId === null, "record without matching shift stays unassigned");
-  await sA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffA.id, date: day, timeFrom: "08:00", timeTo: "09:00", branchId: b2.id }, 400);
-  await mA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffB.id, date: day, timeFrom: "08:00", timeTo: "09:00" }, 404);
+  await sA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffA.id, date: worked, timeFrom: "20:00", timeTo: "21:00", branchId: b2.id }, 400);
+  await mA.request("/api/time", "POST", { type: "MANUAL", userId: users.staffB.id, date: worked, timeFrom: "20:00", timeTo: "21:00" }, 404);
   const aRecords = (await mA.request("/api/time?month=" + month)).employees.flatMap((e: any) => e.records.map((r: any) => r.id));
   check(aRecords.includes(tA.id) && !aRecords.includes(tB.id) && !aRecords.includes(tLoose.id), "manager A sees hours only at the granted location for assigned staff");
   check((await admin.request("/api/time?month=" + month)).employees.some((e: any) => e.records.some((r: any) => r.id === tLoose.id)), "unassigned records stay visible to the administration");
