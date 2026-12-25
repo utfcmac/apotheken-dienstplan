@@ -23,7 +23,8 @@ export function isoWeek(date: string): { year: number; weekNumber: number } {
   return { year, weekNumber: 1 + Math.round((d.getTime() - new Date(weekDate(year, 1, 4) + "T12:00:00Z").getTime()) / 604800000) };
 }
 export function validDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  // Jahre ausserhalb davon sind Tippfehler und wuerden Auswertungen aufblaehen.
+  return /^20\d{2}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 export function minuteOfDay(value: string): number {
   const [h, m] = value.split(":").map(Number);

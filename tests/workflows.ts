@@ -16,6 +16,7 @@ import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
 import { appTests, firebaseEnv, startFirebase } from "./app";
 import { hoursTests } from "./hours";
 import { ruleTests } from "./rules";
+import { securityTests } from "./security";
 import { staffingRuleTests, staffingTests } from "./staffing";
 
 async function main() {
@@ -33,6 +34,7 @@ const password = "ApoTest2026!Only";
 const passwordHash = await bcrypt.hash(password, 10);
 const org = await client.organization.create({ data: { name: "Integrationstest" } });
 const other = await client.organization.create({ data: { name: "Andere Organisation" } });
+const secured = await client.organization.create({ data: { name: "Sicherheitstest" } });
 const users: Record<string, TestPerson> = {};
 const people = [
   ["admin", "ADMIN", org.id, "Alex", "Test"], ["employee", "EMPLOYEE", org.id, "Mara", "Test"], ["replacement", "EMPLOYEE", org.id, "Jonas", "Test"], ["foreign", "ADMIN", other.id, "Extern", "Test"],
@@ -41,6 +43,9 @@ const people = [
   ["staffA", "EMPLOYEE", org.id, "Emil", "Einser"], ["staffB", "EMPLOYEE", org.id, "Elke", "Zweier"], ["loner", "EMPLOYEE", org.id, "Edda", "Dreier"],
   // Fuer die Ersatzsuche (tests/replacement.ts)
   ["apoA", "EMPLOYEE", other.id, "Aylin", "Rose"], ["apoB", "EMPLOYEE", other.id, "Bodo", "Tulpe"], ["apoC", "EMPLOYEE", other.id, "Clara", "Nelke"], ["pkaD", "EMPLOYEE", other.id, "Dirk", "Lilie"],
+  // Fuer die Sicherheitsreihe (tests/security.ts)
+  ["secOwner", "OWNER", secured.id, "Olga", "Inhaber"], ["secAdmin", "ADMIN", secured.id, "Arno", "Erst"], ["secAdmin2", "ADMIN", secured.id, "Berta", "Zweit"],
+  ["secManager", "MANAGER", secured.id, "Mia", "Leitung"], ["secStaff", "EMPLOYEE", secured.id, "Stefan", "Ziel"], ["secMobile", "EMPLOYEE", secured.id, "Moni", "Mobil"],
 ] as const;
 for (const [name, role, organizationId, firstName, lastName] of people) {
   const user = await client.user.create({ data: { firstName, lastName, email: name.toLowerCase() + "@dienstplan-test.invalid", passwordHash } });
@@ -234,6 +239,7 @@ await replacementTests(context);
 await appTests(context);
 await hoursTests(context);
 await staffingTests(context);
+await securityTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);

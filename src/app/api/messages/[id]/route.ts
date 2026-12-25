@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, body, ApiError } from "@/lib/api";
+import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { requireAccess, visiblePeople } from "@/lib/access";
 import { recipientsFor } from "@/lib/messages";
@@ -12,7 +12,7 @@ export async function GET(_request: Request, context: Context) {
   return api(async () => {
     const a = await requireAccess();
     const { id } = await context.params;
-    const involved = { OR: [{ senderId: a.userId }, { recipients: { some: { userId: a.userId } } }] };
+    const involved = { OR: [{ senderId: a.userId, senderDeleted: false }, { recipients: { some: { userId: a.userId } } }] };
     const where = { id, organizationId: a.orgId, ...involved };
     if (!await db.message.count({ where })) throw new ApiError("Nicht gefunden.", 404);
     // Der Verlauf zeigt auch die Antworten, sie gelten damit ebenfalls als gelesen.
@@ -48,15 +48,19 @@ export async function PATCH(request: Request, context: Context) {
   });
 }
 
-// DELETE /api/messages/[id] - Absender loescht die Nachricht, Empfaenger ihre Kopie
+// DELETE /api/messages/[id] - jede Person loescht nur ihre eigene Kopie; ohne Kopien verschwindet die Nachricht
 export async function DELETE(_request: Request, context: Context) {
   return api(async () => {
     const a = await requireAccess();
     const { id } = await context.params;
-    const message = await db.message.findFirst({ where: { id, organizationId: a.orgId, OR: [{ senderId: a.userId }, { recipients: { some: { userId: a.userId } } }] } });
-    if (!message) throw new ApiError("Nicht gefunden.", 404);
-    if (message.senderId === a.userId) await db.message.delete({ where: { id } });
-    else await db.messageRecipient.deleteMany({ where: { messageId: id, userId: a.userId } });
+    await serial(async (tx) => {
+      const message = await tx.message.findFirst({ where: { id, organizationId: a.orgId, OR: [{ senderId: a.userId, senderDeleted: false }, { recipients: { some: { userId: a.userId } } }] } });
+      if (!message) throw new ApiError("Nicht gefunden.", 404);
+      await tx.messageRecipient.deleteMany({ where: { messageId: id, userId: a.userId } });
+      const senderDeleted = message.senderDeleted || message.senderId === a.userId;
+      if (senderDeleted && !await tx.messageRecipient.count({ where: { messageId: id } })) await tx.message.delete({ where: { id } });
+      else await tx.message.update({ where: { id }, data: { senderDeleted } });
+    });
     return { success: true };
   });
 }

@@ -11,14 +11,17 @@ localhost, {$DOMAIN:localhost} {
     # Compression
     encode gzip zstd
 
-    # Security headers
-    header {
-        X-Content-Type-Options nosniff
-        X-Frame-Options DENY
-        X-XSS-Protection "1; mode=block"
-        Referrer-Policy strict-origin-when-cross-origin
-        -Server
+    # Groesser ist keine Anfrage der Anwendung
+    request_body {
+        max_size 2MB
     }
+
+    # Weitere Schutz-Kopfzeilen setzt die Anwendung selbst
+    header -Server
+
+    # Browser sollen die echte Adresse nur noch verschluesselt aufrufen
+    @domain not host localhost
+    header @domain Strict-Transport-Security "max-age=31536000"
 
     # Logging
     log {

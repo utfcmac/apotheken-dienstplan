@@ -2,6 +2,7 @@ import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { requireAccess, requireAdmin } from "@/lib/access";
+import { audit, fullName } from "@/lib/audit";
 import {
   allowedBranchRights,
   allowedStaffRights,
@@ -53,6 +54,7 @@ export async function GET(_request: Request, context: Context) {
 
 const branchRight = z.enum(BRANCH_RIGHTS.map((r) => r.key) as [BranchRightKey, ...BranchRightKey[]]);
 const staffRight = z.enum(STAFF_RIGHTS.map((r) => r.key) as [StaffRightKey, ...StaffRightKey[]]);
+const labels = (all: readonly { key: string; label: string }[], keys: string[]) => all.filter((r) => keys.includes(r.key)).map((r) => r.label).join(", ");
 const change = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("branch"), branchId: z.string().min(1), rights: z.array(branchRight).max(20) }),
   z.object({ kind: z.literal("staff"), memberId: z.string().min(1), rights: z.array(staffRight).max(20) }),
@@ -72,10 +74,11 @@ export async function PUT(request: Request, context: Context) {
     const result = await serial(async (tx) => {
       if (data.kind === "branch") {
         if (!allowedBranchRights(target.role).length) throw new ApiError("Für diese Rolle gibt es keine Standortfreigaben; sie hat organisationsweiten Zugriff.", 400);
-        const branch = await tx.branch.findFirst({ where: { id: data.branchId, organizationId: a.orgId }, select: { id: true } });
+        const branch = await tx.branch.findFirst({ where: { id: data.branchId, organizationId: a.orgId }, select: { id: true, name: true } });
         if (!branch) throw new ApiError("Standort nicht gefunden.", 404);
         const rights = normalizeBranchRights(data.rights, target.role);
         if (data.rights.some((r) => !allowedBranchRights(target.role).includes(r))) throw new ApiError("Diese Rolle kann einzelne der gewählten Rechte nicht erhalten.", 400);
+        await audit(tx, a, rights.length ? `Rechte am Standort ${branch.name}: ${labels(BRANCH_RIGHTS, rights)}` : `Rechte am Standort ${branch.name} entzogen`, target.user);
         if (!rights.length) {
           await tx.branchAccess.deleteMany({ where: { memberId: target.id, branchId: branch.id } });
           return { rights };
@@ -88,11 +91,12 @@ export async function PUT(request: Request, context: Context) {
         return { rights };
       }
       if (target.role !== "MANAGER") throw new ApiError("Mitarbeitende können nur Managern zugeordnet werden.", 400);
-      const employee = await tx.organizationMember.findFirst({ where: { id: data.memberId, organizationId: a.orgId }, select: { id: true, role: true } });
+      const employee = await tx.organizationMember.findFirst({ where: { id: data.memberId, organizationId: a.orgId }, select: { id: true, role: true, user: { select: { firstName: true, lastName: true } } } });
       if (!employee) throw new ApiError("Person nicht gefunden.", 404);
       if (employee.id === target.id) throw new ApiError("Eine Person kann sich nicht selbst zugeordnet werden.", 400);
       if (employee.role !== "EMPLOYEE" && employee.role !== "MANAGER") throw new ApiError("Administration und Inhaber werden nicht zugeordnet.", 400);
       const rights = normalizeStaffRights(data.rights, target.role);
+      await audit(tx, a, rights.length ? `Rechte für ${fullName(employee.user)}: ${labels(STAFF_RIGHTS, rights)}` : `Rechte für ${fullName(employee.user)} entzogen`, target.user);
       if (!rights.length) {
         await tx.staffAssignment.deleteMany({ where: { managerMemberId: target.id, employeeMemberId: employee.id } });
         return { rights };

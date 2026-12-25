@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     if (folder === "sent") {
       const [messages, people] = await Promise.all([
         db.message.findMany({
-          where: { organizationId: a.orgId, senderId: a.userId },
+          where: { organizationId: a.orgId, senderId: a.userId, senderDeleted: false },
           include: { sender, recipients: { include: { user: { select: { id: true, firstName: true, lastName: true } } } } },
           orderBy: { createdAt: "desc" },
         }),
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     const people = await visiblePeople(a);
     if (ids.some((id) => !canSee(people, id))) throw new ApiError("Du kannst diesen Personen nicht schreiben.", 403);
     const valid = await db.organizationMember.findMany({ where: { organizationId: a.orgId, userId: { in: ids }, isActive: true }, select: { userId: true } });
-    if (!valid.length) throw new ApiError("No valid recipients found");
+    if (!valid.length) throw new ApiError("Keine erreichbaren Empfänger.");
     const message = await db.message.create({
       data: {
         organizationId: a.orgId, senderId: a.userId, shiftId: data.shiftId, subject: data.subject, body: data.body,

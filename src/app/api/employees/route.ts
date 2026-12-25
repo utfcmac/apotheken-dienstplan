@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import bcrypt from "bcryptjs";
 import { api, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { requireAccess, requireAdmin } from "@/lib/access";
+import { linkHash } from "@/lib/access-end";
+import { audit } from "@/lib/audit";
 
 /**
  * Personalliste. Admins sehen alle, Manager nur ihnen ausdruecklich
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
           ...(a.isAdmin ? [{ email: { contains: search, mode: "insensitive" as const } }] : []),
         ] } } : {}),
       },
-      include: { user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true } } },
+      include: { user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true, _count: { select: { memberships: true } } } } },
       orderBy: [{ user: { lastName: "asc" } }, { user: { firstName: "asc" } }],
     });
     const all = await db.organizationMember.findMany({ where: { organizationId: a.orgId, ...(staff ? { userId: { in: staff } } : {}) }, select: { role: true, isActive: true, isActivated: true } });
@@ -51,7 +52,9 @@ export async function GET(request: NextRequest) {
     return {
       members: members.map((m) => {
         const profile = a.isAdmin || (a.staff.get(m.userId)?.rights.has("VIEW_PROFILE") ?? false);
-        const { email, phone, nickname, ...name } = m.user;
+        const { email, phone: number, nickname, _count, ...name } = m.user;
+        // Vor der Zusage an diesen Betrieb bleibt die Telefonnummer aus einem anderen Betrieb verborgen.
+        const phone = !m.isActivated && _count.memberships > 1 ? null : number;
         return {
           id: m.id, role: m.role, isActive: m.isActive, isActivated: m.isActivated, joinedAt: m.joinedAt,
           user: profile ? { ...name, email, phone, nickname } : { ...name, email: null, phone: null, nickname: null },
@@ -64,7 +67,7 @@ export async function GET(request: NextRequest) {
 }
 
 const createEmployeeSchema = z.object({
-  employees: z.array(z.object({ firstName: z.string().trim().min(1), lastName: z.string().trim().min(1), email: z.string().email(), role: z.enum(["ADMIN", "MANAGER", "EMPLOYEE"]) })),
+  employees: z.array(z.object({ firstName: z.string().trim().min(1).max(100), lastName: z.string().trim().min(1).max(100), email: z.string().max(254).email(), role: z.enum(["ADMIN", "MANAGER", "EMPLOYEE"]) })).min(1).max(200),
 });
 
 // POST /api/employees - Konten anlegen (nur Admins)
@@ -78,7 +81,7 @@ export async function POST(request: NextRequest) {
 
     const emails = employees.map((e) => e.email.toLowerCase());
     if (new Set(emails).size !== emails.length) throw new ApiError("E-Mail-Adressen sind doppelt angegeben.");
-    const existingUsers = await db.user.findMany({ where: { email: { in: emails } }, select: { id: true, email: true } });
+    const existingUsers = await db.user.findMany({ where: { email: { in: emails } }, select: { id: true, email: true, firstName: true, lastName: true } });
     const existingEmails = new Set(existingUsers.map((u) => u.email.toLowerCase()));
     if (existingUsers.length > 0) {
       const memberships = await db.organizationMember.findMany({ where: { organizationId: a.orgId, userId: { in: existingUsers.map((u) => u.id) } }, select: { userId: true } });
@@ -92,14 +95,15 @@ export async function POST(request: NextRequest) {
       for (const emp of employees) {
         const user = existingEmails.has(emp.email.toLowerCase())
           ? existingUsers.find((u) => u.email.toLowerCase() === emp.email.toLowerCase())!
-          : await tx.user.create({ data: { email: emp.email.toLowerCase(), firstName: emp.firstName, lastName: emp.lastName, passwordHash: await bcrypt.hash(crypto.randomUUID(), 10) } });
+          : await tx.user.create({ data: { email: emp.email.toLowerCase(), firstName: emp.firstName, lastName: emp.lastName } });
         results.push(await tx.organizationMember.create({
-          data: { organizationId: a.orgId, userId: user.id, role: emp.role, isActivated: false, activationToken: crypto.randomUUID(), activationExpiresAt: new Date(Date.now() + 7 * 86400000) },
+          data: { organizationId: a.orgId, userId: user.id, role: emp.role, isActivated: false, activationToken: linkHash(crypto.randomUUID()), activationExpiresAt: new Date(Date.now() + 7 * 86400000) },
           include: { user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true } } },
         }));
+        await audit(tx, a, `Konto angelegt (${emp.role === "ADMIN" ? "Administration" : emp.role === "MANAGER" ? "Manager" : "Mitarbeiter"})`, emp);
       }
       return results;
     });
-    return NextResponse.json({ members: createdMembers.map(({ activationToken: _t, activationExpiresAt: _e, ...m }) => { void _t; void _e; return m; }) }, { status: 201 });
+    return NextResponse.json({ members: createdMembers.map(({ activationToken: _t, activationExpiresAt: _e, ...m }) => { void _t; void _e; return { ...m, user: { ...m.user, phone: null } }; }) }, { status: 201 });
   });
 }

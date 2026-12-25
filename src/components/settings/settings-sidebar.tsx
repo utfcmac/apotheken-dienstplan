@@ -1,12 +1,13 @@
 "use client";
 
-import { Building2, Clock, Umbrella } from "lucide-react";
+import { Building2, Clock, ScrollText, Umbrella } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const sections = [
   { key: "account", label: "Betrieb", icon: Building2 },
   { key: "time", label: "Stundenkonto", icon: Clock },
   { key: "absences", label: "Abwesenheiten", icon: Umbrella },
+  { key: "audit", label: "Protokoll", icon: ScrollText },
 ] as const;
 
 export type SettingsSection = (typeof sections)[number]["key"];

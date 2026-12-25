@@ -1,8 +1,8 @@
 "use client";
 
-import { signOut } from "next-auth/react";
 import { useState } from "react";
 import { useTheme } from "next-themes";
+import { leave } from "./leave";
 import { PasswordDialog } from "./password-dialog";
 import { PhonesDialog } from "./phones-dialog";
 import { NotificationsDialog } from "./notifications-dialog";
@@ -136,7 +136,7 @@ export function UserMenu({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={() => signOut({ callbackUrl: "/login" })}
+          onClick={() => void leave()}
           variant="destructive"
         >
           <LogOut className="mr-2 size-4" />

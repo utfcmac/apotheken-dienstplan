@@ -78,6 +78,15 @@ export function requireAdmin(a: Access) {
   if (!a.isAdmin) throw new ApiError("Keine Berechtigung.", 403);
 }
 
+/** Konten von Administration und Inhaber aendert nur der Inhaber, das eigene Konto ausgenommen. */
+export function canManageAccount(a: Access, target: { userId: string; role: string }): boolean {
+  return a.isAdmin && (target.userId === a.userId || !isAdminRole(target.role) || (a.role === "OWNER" && target.role !== "OWNER"));
+}
+
+export function requireManageAccount(a: Access, target: { userId: string; role: string }) {
+  if (!canManageAccount(a, target)) throw new ApiError("Konten der Administration ändert nur der Inhaber.", 403);
+}
+
 // --- Standortrechte --------------------------------------------------------
 
 export function can(a: Access, right: BranchRightKey, branchId: string | null | undefined): boolean {

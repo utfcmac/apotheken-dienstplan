@@ -84,6 +84,8 @@ model Organization {
   holidays          Holiday[]
   timeRecords       TimeRecord[]
   timeCorrections   TimeCorrection[]
+  employeeNotes     EmployeeNote[]
+  auditEntries      AuditEntry[]
 
   @@map("organizations")
 }
@@ -95,6 +97,7 @@ model OrganizationMember {
   role                OrgRole        @default(EMPLOYEE)
   isActive            Boolean        @default(true)
   isActivated         Boolean        @default(false)
+  /// SHA-256 des Geheimnisses im Einladungs- oder Ruecksetzlink; der Link selbst wird nur einmal angezeigt.
   activationToken     String?        @unique
   activationExpiresAt DateTime?
   position            String?
@@ -454,6 +457,8 @@ model Absence {
   note       String?
   status     AbsenceStatus @default(PENDING)
   createdAt  DateTime      @default(now())
+  /// Stand, den die Leitung vor der Entscheidung gesehen hat.
+  updatedAt  DateTime      @default(now()) @updatedAt
 
   user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   category AbsenceCategory @relation(fields: [categoryId], references: [id])
@@ -511,6 +516,8 @@ model Message {
   shiftId        String?
   shift          Shift?   @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   createdAt      DateTime @default(now())
+  /// Der Absender hat seine Kopie geloescht; die Empfaenger behalten ihre.
+  senderDeleted  Boolean  @default(false)
 
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   sender       User               @relation("sender", fields: [senderId], references: [id])
@@ -538,15 +545,18 @@ model MessageRecipient {
 }
 
 model EmployeeNote {
-  id        String   @id @default(cuid())
-  subjectId String
-  authorId  String
-  text      String
-  createdAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  organizationId String
+  subjectId      String
+  authorId       String
+  text           String
+  createdAt      DateTime @default(now())
 
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   subject User @relation("subject", fields: [subjectId], references: [id], onDelete: Cascade)
   author  User @relation("author", fields: [authorId], references: [id])
 
+  @@index([organizationId, subjectId])
   @@map("employee_notes")
 }
 
@@ -755,4 +765,28 @@ model CalendarPeriod {
 enum PeriodKind {
   SCHOOL_HOLIDAY
   BLOCKED
+}
+
+/// Abgemeldete Browser-Anmeldungen bis zu ihrem regulaeren Ablauf.
+model RevokedLogin {
+  id        String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("revoked_logins")
+}
+
+/// Protokoll: wer Konten, Rollen und Rechte geaendert hat. Namen stehen als Text darin, damit Eintraege auch spaeter lesbar bleiben.
+model AuditEntry {
+  id             String   @id @default(cuid())
+  organizationId String
+  actor          String
+  subject        String?
+  action         String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@map("audit_entries")
 }

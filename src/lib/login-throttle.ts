@@ -1,47 +1,73 @@
 /**
- * Schutz gegen Passwort-Raten (Brute Force) beim Login.
+ * Schutz gegen Passwort-Raten und gegen Ueberlastung durch teure Anfragen.
  *
- * Pro E-Mail-Adresse sind 5 Fehlversuche in 15 Minuten erlaubt. Danach ist
- * die Anmeldung fuer diese Adresse 15 Minuten gesperrt, auch mit richtigem
- * Passwort. Ein erfolgreicher Login setzt den Zaehler zurueck.
+ * Jeder Versuch zaehlt, bevor das Passwort geprueft wird. So hilft es nicht,
+ * viele Versuche gleichzeitig zu schicken. Erfolgreiche Versuche werden wieder
+ * abgezogen.
  *
  * Bewusst im Arbeitsspeicher: Beim Neustart der App ist alles zurueckgesetzt.
  * Das reicht fuer eine selbst gehostete Installation mit einem App-Container.
  */
 
-const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60_000; // 15 Minuten
+/** Obergrenze fuer gemerkte Schluessel, damit erfundene Adressen den Speicher nicht fuellen. */
+const MAX_KEYS = 20_000;
 
-/** E-Mail (klein geschrieben) -> Zeitpunkte der Fehlversuche (epoch ms). */
-const failures = new Map<string, number[]>();
+/** Schluessel -> Zeitpunkte der Versuche (epoch ms), zuletzt benutzte hinten. */
+const attempts = new Map<string, number[]>();
 
-function recentFailures(key: string, now: number): number[] {
-  const cutoff = now - WINDOW_MS;
-  const pruned = (failures.get(key) ?? []).filter((t) => t > cutoff);
-  if (pruned.length > 0) {
-    failures.set(key, pruned);
-  } else {
-    failures.delete(key);
-  }
-  return pruned;
+function recent(key: string, now: number): number[] {
+  return (attempts.get(key) ?? []).filter((t) => t > now - WINDOW_MS);
 }
 
-/** true, wenn fuer diese Adresse aktuell zu viele Fehlversuche vorliegen. */
-export function isLoginBlocked(email: string): boolean {
-  const key = email.toLowerCase();
-  return recentFailures(key, Date.now()).length >= MAX_ATTEMPTS;
-}
+export type Limit = { key: string; max: number };
 
-/** Fehlversuch merken. */
-export function recordLoginFailure(email: string): void {
-  const key = email.toLowerCase();
+/** true, wenn fuer einen der Schluessel aktuell zu viele Versuche vorliegen. */
+export function isBlocked(limits: Limit[]): boolean {
   const now = Date.now();
-  const attempts = recentFailures(key, now);
-  attempts.push(now);
-  failures.set(key, attempts);
+  return limits.some(({ key, max }) => recent(key, now).length >= max);
 }
 
-/** Nach erfolgreicher Anmeldung den Zaehler leeren. */
-export function clearLoginFailures(email: string): void {
-  failures.delete(email.toLowerCase());
+/** Versuch anmelden. false: eine Grenze ist erreicht, der Versuch darf nicht stattfinden. */
+export function startAttempt(limits: Limit[]): boolean {
+  if (isBlocked(limits)) return false;
+  const now = Date.now();
+  for (const { key } of limits) {
+    const list = recent(key, now);
+    list.push(now);
+    attempts.delete(key);
+    attempts.set(key, list);
+  }
+  for (const key of attempts.keys()) {
+    if (attempts.size <= MAX_KEYS) break;
+    attempts.delete(key);
+  }
+  return true;
 }
+
+/** Nach einem erfolgreichen Versuch: der erste Schluessel wird geleert, bei den uebrigen zaehlt nur dieser Versuch nicht mit. */
+export function attemptSucceeded([own, ...shared]: Limit[]): void {
+  attempts.delete(own.key);
+  for (const { key } of shared) {
+    const list = attempts.get(key);
+    list?.pop();
+    if (!list?.length) attempts.delete(key);
+  }
+}
+
+/**
+ * Grenzen fuer die Anmeldung. Von einem Anschluss aus sind je Konto fuenf
+ * Versuche moeglich. Die Grenze fuer das Konto insgesamt liegt hoeher, damit
+ * Fremde es nicht mit wenigen falschen Versuchen sperren koennen.
+ */
+export const loginLimits = (email: string, address: string): Limit[] => [
+  { key: `konto:${email.toLowerCase()}|${address}`, max: 5 },
+  { key: `konto:${email.toLowerCase()}`, max: 25 },
+  { key: `anschluss:${address}`, max: 40 },
+];
+
+/** Eigenes Passwort zur Bestaetigung. */
+export const passwordLimits = (userId: string): Limit[] => [{ key: `passwort:${userId}`, max: 5 }];
+
+/** Seiten ohne Anmeldung, die viel Rechenzeit kosten. */
+export const publicLimits = (what: string, address: string): Limit[] => [{ key: `${what}:${address}`, max: 20 }];
