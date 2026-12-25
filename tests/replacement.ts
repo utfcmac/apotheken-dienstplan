@@ -170,6 +170,11 @@ export async function replacementTests(t: TestContext) {
     const all = await admin.request(path);
     check(all.shifts.length === 4 && all.shifts.filter((s: any) => !s.isPublic).length === 1 && all.people.map((p: any) => p.name + p.shifts.length).join() === "Clara Nelke4,Bodo Tulpe3", "one search shows who can take which of the shifts");
     check(!JSON.stringify(all).includes("Krank"), "the search never tells the reason of the absence");
+    const hoursB = async () => (await admin.request("/api/shifts/" + ids[0] + "/replacements")).candidates.find((p: any) => p.userId === users.apoB.id).plannedMinutes;
+    check(await hoursB() === 450, "candidates show their planned hours of the week");
+    const offB = (await admin.request("/api/absences", "POST", { userId: users.apoB.id, categoryId: sick.id, dateFrom: addDate(near.monday, 3), dateTo: addDate(near.monday, 3), status: "APPROVED" }, 201)).absence;
+    check(await hoursB() === 0, "hours of candidates leave out shifts they are absent for");
+    await admin.request("/api/absences/" + offB.id, "DELETE");
     const askAll = (s: typeof admin, shiftIds: string[], names: string[], expected = 200) => s.request("/api/replacements", "POST", { shiftIds, userIds: names.map((n) => users[n].id) }, expected);
     await askAll(stranger, ids, ["apoB"], 404);
     await askAll(admin, [ids[2]], ["apoB"], 409);
