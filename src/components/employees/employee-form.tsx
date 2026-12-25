@@ -125,7 +125,7 @@ export function EmployeeForm() {
             {rows.map((row, index) => (
               <div
                 key={index}
-                className="grid grid-cols-[1fr_1fr_1fr_auto_auto] items-end gap-2 rounded-md border p-3"
+                className="grid grid-cols-2 items-end gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto]"
               >
                 <div className="space-y-1.5">
                   <Label>Vorname *</Label>
@@ -147,7 +147,7 @@ export function EmployeeForm() {
                     placeholder="Mustermann"
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="col-span-2 space-y-1.5 sm:col-span-1">
                   <Label>E-Mail *</Label>
                   <Input
                     type="email"
@@ -182,7 +182,7 @@ export function EmployeeForm() {
                   size="icon"
                   onClick={() => removeRow(index)}
                   disabled={rows.length === 1}
-                  className="text-muted-foreground hover:text-destructive"
+                  className="justify-self-end text-muted-foreground hover:text-destructive"
                 >
                   <Trash2 className="size-4" />
                 </Button>

@@ -250,7 +250,7 @@ function AbsenceEditor({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
@@ -372,7 +372,7 @@ function AbsenceEditor({
           </div>
 
           <DialogFooter className="mt-6">
-            <div className="flex items-center gap-2 w-full">
+            <div className="flex w-full flex-wrap items-center gap-2">
               {/* Genehmigen/Ablehnen nur mit dem Recht für genau diese Person */}
               {isEdit && absence?.canDecide && absence.status === "PENDING" && (
                 <div className="flex gap-2 mr-auto">
