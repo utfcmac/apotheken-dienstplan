@@ -268,6 +268,8 @@ export async function permissionTests(t: TestContext) {
   check((await sB.request("/api/branches/" + b3.id + "/month?monat=2026-12")).totals.shifts === 0, "employees do not see drafts");
   await admin.request("/api/schedules/" + planDec.id, "PATCH", { isPublic: true });
   const pub = await sB.request("/api/branches/" + b3.id + "/month?monat=2026-12");
+  const pubShifts = pub.days.flatMap((d: any) => d.shifts);
+  check(pubShifts.length > 0 && pubShifts.every((x: any) => x.can.edit === false), "employees cannot edit shifts from the month plan");
   const pubNight = pub.days.find((d: any) => d.date === "2026-12-31").shifts[0];
   check(pub.totals.shifts === 1 && pubNight.missing === 1 && pubNight.isPublic && !("unavailable" in pubNight.bookings[0]), "published plan visible to granted employee without planning details");
   const empty = await admin.request("/api/branches/" + b3.id + "/month?monat=2027-03");
