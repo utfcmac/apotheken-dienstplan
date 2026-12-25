@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { branchHolders, branchIds, can, requireAccess, type Access } from "@/lib/access";
-import { checkAssignment, notify, shiftInclude, shiftText, shiftView, type ShiftWithRelations } from "@/lib/planning";
+import { assignmentProblems, checkAssignment, loadAssignmentData, notify, shiftInclude, shiftText, shiftView, type ShiftWithRelations } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
 import { shiftRange } from "@/lib/berlin";
 import { nowMinutes } from "@/lib/replacement";
@@ -29,6 +29,14 @@ function requestView(r: RequestRow, a: Access, canVolunteer: boolean, target: Na
     shift: shiftView(r.shift as ShiftWithRelations, a),
     can: { decide: handler && r.state === "OPEN", volunteer: canVolunteer, withdraw: own && r.state === "OPEN" },
   };
+}
+
+/** Wer ein Tauschangebot sieht und die Schicht uebernehmen kann - dieselbe Regel wie in der Liste unten. */
+async function swapTakers(tx: Prisma.TransactionClient, a: Access, shift: ShiftWithRelations) {
+  const ids = (await branchHolders(tx, a.orgId, shift.schedule.branchId, ["REQUEST_SHIFTS"])).filter((id) => id !== a.userId && !shift.bookings.some((b) => b.userId === id));
+  if (!ids.length) return [];
+  const known = await loadAssignmentData(tx, a.orgId, [shift], ids);
+  return ids.filter((id) => !assignmentProblems(known, shift, id).length);
 }
 
 export async function GET(request: Request) {
@@ -88,10 +96,14 @@ export async function POST(request: Request) {
       const old = await tx.modRequest.findUnique({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } } });
       if (old?.state === "OPEN") throw new ApiError("Es besteht bereits ein offener Antrag.", 409);
       const record = await tx.modRequest.upsert({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } }, create: { ...data, userId: a.userId }, update: { kind: data.kind, note: data.note, state: "OPEN", targetUserId: null, sentAt: new Date() } });
-      await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Neuer Schichtantrag", data.kind === "SWAP" ? "Zum Tausch angeboten: " + shiftText(shift) + "." : "Angefragt wurde die offene Schicht " + shiftText(shift) + ".", shift.id);
-      return { record, branchId };
+      const deciders = await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]);
+      await notify(tx, a.orgId, a.userId, deciders, "Neuer Schichtantrag", data.kind === "SWAP" ? "Zum Tausch angeboten: " + shiftText(shift) + "." : "Angefragt wurde die offene Schicht " + shiftText(shift) + ".", shift.id);
+      if (data.kind !== "SWAP") return { record, branchId };
+      const able = await swapTakers(tx, a, shift);
+      await notify(tx, a.orgId, a.userId, able.filter((id) => !deciders.includes(id)), "Schicht zu übernehmen", "Zum Tausch angeboten: " + shiftText(shift) + ". Wenn du sie übernehmen möchtest: im Browser auf der Startseite unter „Anträge und Schichttausch“.", shift.id);
+      return { record, branchId, informed: able.length };
     });
     emitToBranch(a.orgId, result.branchId, "booking:changed", [a.userId]);
-    return { request: { id: result.record.id, kind: result.record.kind, state: result.record.state, shiftId: result.record.shiftId } };
+    return { request: { id: result.record.id, kind: result.record.kind, state: result.record.state, shiftId: result.record.shiftId }, ...(result.informed !== undefined ? { informed: result.informed } : {}) };
   });
 }

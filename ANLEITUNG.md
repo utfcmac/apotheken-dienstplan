@@ -60,7 +60,7 @@ Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
 ## Schichten anfragen und tauschen
 Offene Schichten lassen sich auf der Startseite und im Wochenplan mit **Übernahme anfragen** anfragen, auf Wunsch mit einer Nachricht an die Leitung. Die Leitung entscheidet auf der Startseite oder direkt in der Schicht; **Nur Anfragen** zeigt im Wochenplan nur diese Schichten.
 
-Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Übernehmen können Personen mit passender Qualifikation und der Freigabe für offene Schichten an diesem Standort, im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt.
+Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Wer passend qualifiziert und frei ist und die Freigabe „Offene Schichten sehen und anfragen“ für diesen Standort hat, bekommt eine Nachricht ohne Namen und Grund. Kann niemand übernehmen, steht das nach dem Anbieten dabei. Übernommen wird im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt.
 
 ## Urlaub
 - Beim Eintragen und Genehmigen steht, ob die Mindestbesetzung noch reicht, welche Schichten betroffen sind, wer gleichzeitig fehlt und wie viel Urlaub übrig bleibt. Es wird gewarnt, nicht blockiert.
@@ -79,7 +79,7 @@ Gründe von Abwesenheiten und Inhalte persönlicher Nachrichten verlassen den Di
 Mitarbeitende können in der App:
 - ihre veröffentlichten Schichten der nächsten 60 Tage sehen (auch ohne Netz) und bestätigen,
 - auf „Kannst du einspringen?“ antworten; eine Zusage teilt sofort ein,
-- Urlaub und andere Abwesenheiten beantragen, offene Anträge zurückziehen und den Resturlaub sehen,
+- unter **Abwesenheit** Urlaub, Krankheit und anderes melden, offene Einträge zurückziehen und den Resturlaub sehen,
 - Überstunden und Minusstunden melden, wenn der Dienstplan als geleistet gilt (siehe „Überstunden ohne Stempeln“),
 - ein- und ausstempeln, mit Pausen. Das braucht Internet, es zählt die Uhrzeit des Servers. Vergessene Stempel korrigiert man im Browser.
 

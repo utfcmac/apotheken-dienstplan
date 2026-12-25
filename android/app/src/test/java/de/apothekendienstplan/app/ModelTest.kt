@@ -117,9 +117,10 @@ class ModelTest {
     @Test fun swapIsOfferedAndWithdrawn() = runBlocking {
         val model = signedIn()
         repeat(2) { web.takeRequest() }
-        answer("""{"request":{}}"""); answer(plan.replace("\"confirmed\":false", "\"confirmed\":false,\"swap\":{\"id\":\"t1\",\"taken\":false}"))
+        answer("""{"request":{},"informed":0}"""); answer(plan.replace("\"confirmed\":false", "\"confirmed\":false,\"swap\":{\"id\":\"t1\",\"taken\":false}"))
         model.offerSwap("s1")
         assertEquals("t1", model.await<UiState.SignedIn> { it.start!!.shifts.single().swap != null && it.busy.isEmpty() && !it.loading }.start!!.shifts.single().swap!!.id)
+        model.await<UiState.SignedIn> { it.notice == "Angeboten, aber zurzeit kann niemand übernehmen. Sprich bitte die Leitung an." }
         val request = web.takeRequest()
         assertEquals("POST /api/mod-requests", request.method + " " + request.target)
         assertEquals("""{"shiftId":"s1","kind":"SWAP"}""", request.body!!.utf8())
@@ -264,10 +265,10 @@ class ModelTest {
         model.await<UiState.SignedIn> { it.form?.problem != null && !it.form!!.sending }
         refuse = null
         model.sendForm(from, from.plusDays(4), "k1", " Familie ")
-        model.await<UiState.SignedIn> { it.form == null && it.notice == "Antrag gesendet" }
+        model.await<UiState.SignedIn> { it.form == null && it.notice == "An die Leitung gesendet" }
         assertTrue(seen.contains("""POST /api/absences {"userId":"u1","categoryId":"k1","dateFrom":"2099-03-02","dateTo":"2099-03-06","note":"Familie"}"""))
         model.withdraw("a1")
-        model.await<UiState.SignedIn> { it.notice == "Antrag zurückgezogen" }
+        model.await<UiState.SignedIn> { it.notice == "Eintrag zurückgezogen" }
         assertTrue(seen.any { it.startsWith("DELETE /api/absences/a1") })
     }
 

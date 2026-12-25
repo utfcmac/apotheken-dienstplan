@@ -216,11 +216,24 @@ export async function replacementTests(t: TestContext) {
     const ownOf = async (id: string) => (await c.request("/api/dashboard")).own.find((s: any) => s.id === id);
     check((await pka.request("/api/dashboard")).own.find((s: any) => s.id === running.id).canSwap === false, "a running shift cannot be swapped");
     check((await c.request("/api/dashboard")).own[0].id !== wide.id && (await ownOf(wide.id)).canSwap, "later shifts can be swapped, too");
-    const swap = (await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP" })).request;
+    const unseen = await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP" });
+    check(unseen.informed === 0, "says so when nobody can see a swap offer");
+    await c.request("/api/mod-requests/" + unseen.request.id, "DELETE");
+    const access = (name: string, rights: string[]) => admin.request("/api/employees/" + users[name].memberId + "/access", "PUT", { kind: "branch", branchId: branch.id, rights });
+    for (const name of ["apoB", "pkaD"]) await access(name, ["REQUEST_SHIFTS"]);
+    const { request: swap, informed } = await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP", note: "Privater Grund" });
+    const news = async (s: typeof admin) => (await s.request("/api/messages")).messages.filter((m: any) => m.subject === "Schicht zu übernehmen");
+    const told = await news(b);
+    check(informed === 1 && told.length === 1 && !(await news(pka)).length && !(await news(c)).length, "everybody who can take a swap is told, nobody else");
+    check(!/Privater Grund|Clara|Nelke/.test(told[0].body), "the message names neither the person nor the reason");
     const offered = await ownOf(wide.id);
     check(offered.swap.id === swap.id && !offered.swap.taken && !offered.canSwap, "the own plan shows the open swap offer");
     await c.request("/api/mod-requests/" + swap.id, "DELETE");
     check((await ownOf(wide.id)).swap === null, "a swap offer can be withdrawn");
+    const late2 = (await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP" })).request;
+    await admin.request("/api/mod-requests/" + late2.id, "PATCH", { state: "DECLINED" });
+    check(/schon entschieden/.test((await c.request("/api/mod-requests/" + late2.id, "DELETE", undefined, 409)).error), "a decided offer says that it is decided");
+    for (const name of ["apoB", "pkaD"]) await access(name, []);
 
     // Aufraeumen fuer die folgenden Tests
     for (const id of [...ids, busy.id, wide.id, running.id]) await admin.request("/api/shifts/" + id, "DELETE");

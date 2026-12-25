@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { AlertTriangle, ArrowRight, Building2, Clock, MapPin, MessageSquareWarning } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -259,6 +260,13 @@ function StandortZeile({ branch }: { branch: BranchCard }) {
 
 type Action = ReturnType<typeof useAction>;
 
+/** Sagt nach dem Anbieten ehrlich, ob das Angebot jemanden erreicht. */
+function tauschMeldung(result: unknown) {
+  const { informed } = result as { informed: number };
+  if (informed) toast.success("Schicht zum Tausch angeboten", { description: informed === 1 ? "1 Person kann sie übernehmen und hat eine Nachricht bekommen." : `${informed} Personen können sie übernehmen und haben eine Nachricht bekommen.` });
+  else toast.warning("Angeboten, aber zurzeit kann niemand übernehmen", { description: "Niemand ist dafür frei und freigegeben. Sprich bitte die Leitung an.", duration: 12000 });
+}
+
 /** Eigene Schicht zum Tausch anbieten oder das Angebot zurückziehen. Bis zur Genehmigung bleibt sie die eigene. */
 function Tausch({ shift, action, size = "xs" }: { shift: OwnShift; action: Action; size?: "xs" | "sm" }) {
   if (shift.swap) {
@@ -271,7 +279,7 @@ function Tausch({ shift, action, size = "xs" }: { shift: OwnShift; action: Actio
     );
   }
   if (!shift.canSwap) return null;
-  return <Button size={size} variant="ghost" title="Zum Tausch anbieten" disabled={action.isPending} onClick={() => action.mutate({ url: "/api/mod-requests", data: { shiftId: shift.id, kind: "SWAP" }, message: "Schicht zum Tausch angeboten" })}>{size === "xs" ? "Tauschen" : "Zum Tausch anbieten"}</Button>;
+  return <Button size={size} variant="ghost" title="Zum Tausch anbieten" disabled={action.isPending} onClick={() => action.mutate({ url: "/api/mod-requests", data: { shiftId: shift.id, kind: "SWAP" }, message: tauschMeldung })}>{size === "xs" ? "Tauschen" : "Zum Tausch anbieten"}</Button>;
 }
 
 function EigeneZeile({ shift, userId, action }: { shift: OwnShift; userId: string; action: Action }) {

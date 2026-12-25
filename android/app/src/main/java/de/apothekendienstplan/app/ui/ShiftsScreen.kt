@@ -121,12 +121,12 @@ private fun ShiftCard(shift: Shift, now: LocalDateTime, confirming: Boolean, swa
 private fun SwapLine(shift: Shift, busy: Boolean, actions: Actions) {
     var asking by remember { mutableStateOf(false) }
     if (asking) Ask(
-        "Zum Tausch anbieten?", "Andere mit passender Qualifikation sehen das Angebot im Browser. Die Schicht bleibt deine, bis jemand übernimmt und die Leitung zustimmt.",
+        "Zum Tausch anbieten?", "Wer die Schicht übernehmen kann, bekommt eine Nachricht. Die Schicht bleibt deine, bis jemand übernimmt und die Leitung zustimmt.",
         "Anbieten", { asking = false },
     ) { actions.offerSwap(shift.id) }
     val swap = shift.swap
     if (swap == null) TextButton({ asking = true }, enabled = !busy) { Text(if (busy) "Wird gesendet …" else "Zum Tausch anbieten") }
-    else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    else FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Detail(if (swap.taken) "Übernahme gefunden, die Leitung entscheidet noch" else "Zum Tausch angeboten")
         TextButton({ actions.withdrawSwap(shift.id) }, enabled = !busy) { Text(if (busy) "Wird gesendet …" else "Zurückziehen") }
     }
