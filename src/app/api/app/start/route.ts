@@ -36,7 +36,7 @@ export async function GET() {
         /** An dem Tag abwesend gemeldet, die Planung sucht Ersatz. */
         unavailable: s.bookings.some((b) => b.userId === a.userId && !!b.unavailable),
       })),
-      offers: offers.map((o) => ({ id: o.id, date: o.date, from: o.shiftFrom, to: o.shiftTo, endsNextDay: o.endsNextDay, nightDuty: o.kind === "NIGHT_DUTY", title: o.title, branch: o.branch })),
+      offers: offers.map((o) => ({ id: o.id, date: o.date, from: o.shiftFrom, to: o.shiftTo, endsNextDay: o.endsNextDay, nightDuty: o.kind === "NIGHT_DUTY", title: o.title, branch: o.branch, hint: o.hint })),
       clock: running,
       /** Stundenkonto mit Ueber- und Minusstunden; null, wenn erfasste Zeiten zaehlen. */
       hours,
