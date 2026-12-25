@@ -171,7 +171,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                       ) : (
                         <div className="space-y-0.5">
                           {dayShifts.map((shift) => {
-                            const faelltAus = !!shift.bookings.find((b) => b.userId === emp.user.id)?.unavailable;
+                            const buchung = shift.bookings.find((b) => b.userId === emp.user.id), faelltAus = !!buchung?.unavailable;
                             return (
                             <div
                               key={shift.id}
@@ -186,6 +186,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                             >
                               <span className={cn(faelltAus && "line-through")}>{shift.shiftFrom}–{shift.shiftTo}</span>{shift.kind === "NIGHT_DUTY" && " Notdienst"}
                               {faelltAus && <span className="block font-medium text-destructive">fällt aus</span>}
+                              {buchung?.stepsIn && !faelltAus && <span className="block text-muted-foreground">springt ein</span>}
                               {/* In der zusammengefuehrten Sicht steht der Standort dabei. */}
                               {!standort && shift.branch && (
                                 <span className="block max-w-[110px] truncate text-[10px] text-muted-foreground">{shift.branch.name}</span>

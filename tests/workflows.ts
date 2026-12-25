@@ -16,6 +16,7 @@ import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
 import { appTests, firebaseEnv, startFirebase } from "./app";
 import { hoursTests } from "./hours";
 import { ruleTests } from "./rules";
+import { steppingInTests } from "./stepping-in";
 import { securityTests } from "./security";
 import { staffingRuleTests, staffingTests } from "./staffing";
 
@@ -236,6 +237,7 @@ try {
   await permissionTests(context);
   await pharmacyTests(context);
 await replacementTests(context);
+await steppingInTests(context);
 await appTests(context);
 await hoursTests(context);
 await staffingTests(context);

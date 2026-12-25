@@ -42,7 +42,7 @@ function dayHref(date: string, standort: string) {
   return weekHref(date, standort, date);
 }
 function names(shift: ShiftData) {
-  return shift.bookings.map((b) => b.user.firstName + " " + b.user.lastName.charAt(0) + "." + (b.unavailable ? " fällt aus" : "")).join(", ");
+  return shift.bookings.map((b) => b.user.firstName + " " + b.user.lastName.charAt(0) + "." + (b.unavailable ? " fällt aus" : b.stepsIn ? " springt ein" : "")).join(", ");
 }
 
 /**

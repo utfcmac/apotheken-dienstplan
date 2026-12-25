@@ -14,12 +14,12 @@ export async function GET(request: Request) {
   });
 }
 
-/** Fragt jede Person fuer alle ausgewaehlten Schichten, die sie uebernehmen kann. */
+/** Fragt jede Person fuer alle ausgewaehlten Schichten, die sie uebernehmen kann; mit away auch, wenn sie eigentlich nicht da ist. */
 export async function POST(request: Request) {
   return api(async () => {
     const a = await requireAccess();
-    const data = await body(request, z.object({ shiftIds: ids, userIds: ids }));
-    const result = await serial((tx) => askForAll(tx, a, data.shiftIds, data.userIds));
+    const data = await body(request, z.object({ shiftIds: ids, userIds: ids, away: z.boolean().default(false) }));
+    const result = await serial((tx) => askForAll(tx, a, data.shiftIds, data.userIds, data.away));
     for (const branchId of result.branchIds) emitToBranch(a.orgId, branchId, "booking:changed", result.people);
     return { people: result.people.length, shifts: result.shifts };
   });

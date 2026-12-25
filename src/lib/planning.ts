@@ -1,8 +1,9 @@
 import type { Prisma, Shift, Schedule } from "@prisma/client";
 import { ApiError } from "./errors";
 import { addDate, isoWeek, minuteOfDay, overlaps, rangeMinutes, shiftMinutes, shiftRange } from "./berlin";
-import { norm, satisfies } from "./checks";
+import { clock, norm, satisfies } from "./checks";
 import { can, type Access } from "./access";
+import { audit, fullName } from "./audit";
 
 type Tx = Prisma.TransactionClient;
 
@@ -31,7 +32,7 @@ export type AssignmentData = {
   members: Map<string, { isActive: boolean; position: string | null; qualifications: string[] }>;
   branches: Map<string, { isActive: boolean; positions: string[] }>;
   divisions: Map<string, { isSystem: boolean; members: { userId: string }[] }>;
-  absences: { userId: string; from: string; to: string }[];
+  absences: { userId: string; from: string; to: string; category: string }[];
   bookings: (Range & { userId: string; shiftId: string })[];
   windows: (Range & { userId: string; available: boolean })[];
 };
@@ -45,7 +46,7 @@ export async function loadAssignmentData(tx: Tx, orgId: string, shifts: PlannedS
     tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: userIds } }, select: { userId: true, isActive: true, position: true, qualifications: true } }),
     tx.branch.findMany({ where: { organizationId: orgId, id: { in: [...new Set(shifts.map((s) => s.schedule.branchId).filter((x): x is string => !!x))] } }, select: { id: true, isActive: true, positions: true } }),
     tx.division.findMany({ where: { organizationId: orgId, id: { in: [...new Set(shifts.map((s) => s.divisionId).filter((x): x is string => !!x))] } }, select: { id: true, isSystem: true, members: { select: { userId: true } } } }),
-    tx.absence.findMany({ where: { userId: { in: userIds }, status: "APPROVED", category: { organizationId: orgId }, dateFrom: { lte: new Date(last) }, dateTo: { gte: new Date(first) } }, select: { userId: true, dateFrom: true, dateTo: true } }),
+    tx.absence.findMany({ where: { userId: { in: userIds }, status: "APPROVED", category: { organizationId: orgId }, dateFrom: { lte: new Date(last) }, dateTo: { gte: new Date(first) } }, select: { userId: true, dateFrom: true, dateTo: true, category: { select: { name: true } } } }),
     tx.booking.findMany({ where: { userId: { in: userIds }, shift: { deletedAt: null, schedule: { deletedAt: null, organizationId: orgId, OR: weeks.map((w) => ({ year: w.year, weekNumber: w.weekNumber })) } } }, include: { shift: { include: { schedule: true } } } }),
     tx.availability.findMany({ where: { organizationId: orgId, userId: { in: userIds }, date: { gte: new Date(addDate(first, -1)), lte: new Date(addDate(last, 1)) } } }),
   ]);
@@ -53,34 +54,53 @@ export async function loadAssignmentData(tx: Tx, orgId: string, shifts: PlannedS
     members: new Map(members.map((m) => [m.userId, m])),
     branches: new Map(branches.map((b) => [b.id, b])),
     divisions: new Map(divisions.map((d) => [d.id, d])),
-    absences: absences.map((x) => ({ userId: x.userId, from: x.dateFrom.toISOString().slice(0, 10), to: x.dateTo.toISOString().slice(0, 10) })),
+    absences: absences.map((x) => ({ userId: x.userId, from: x.dateFrom.toISOString().slice(0, 10), to: x.dateTo.toISOString().slice(0, 10), category: x.category.name })),
     bookings: bookings.map((b) => ({ userId: b.userId, shiftId: b.shiftId, ...shiftRange(b.shift) })),
     windows: windows.map((w) => { const start = w.date.getTime() / 60000 + minuteOfDay(w.timeFrom); return { userId: w.userId, available: w.available, start, end: start + rangeMinutes(w.timeFrom, w.timeTo) }; }),
   };
 }
 
-/** Harte Hindernisse fuer eine Einteilung; leer bedeutet: moeglich. */
-export function assignmentProblems(data: AssignmentData, shift: PlannedShift, userId: string, excludeShiftId = shift.id): string[] {
+/**
+ * Was einer Einteilung im Weg steht.
+ * away: Die Person ist zu dieser Zeit laut eigener Angabe nicht da. Sie darf
+ * gefragt werden und nach ihrer Zusage einspringen. Alles andere bleibt gesperrt.
+ */
+export type Obstacle = {
+  kind: "person" | "absent" | "busy" | "away";
+  /** Ganzer Satz fuer Fehlermeldungen, ohne Grund einer Abwesenheit. */
+  text: string;
+  /** Kurz fuer die Auswahlliste, ebenfalls ohne Grund einer Abwesenheit. */
+  short: string;
+  /** Art der Abwesenheit - nur ausgeben, wer Abwesenheiten der Person sehen darf. */
+  category?: string;
+};
+
+const spanText = (w: Range) => (w.end - w.start >= 1439 ? "ganztags" : clock(w.start) + "–" + clock(w.end));
+
+/** Alle Hindernisse fuer eine Einteilung; leer bedeutet: moeglich. */
+export function assignmentObstacles(data: AssignmentData, shift: PlannedShift, userId: string): Obstacle[] {
   const member = data.members.get(userId);
-  if (!member?.isActive) return ["Mitarbeiter ist nicht aktiv."];
-  const problems: string[] = [];
+  if (!member?.isActive) return [{ kind: "person", text: "Mitarbeiter ist nicht aktiv.", short: "nicht aktiv" }];
+  const problems: Obstacle[] = [];
   if (shift.schedule.branchId) {
     const branch = data.branches.get(shift.schedule.branchId);
-    if (!branch?.isActive) problems.push("Standort ist nicht aktiv.");
-    if (branch?.positions.length && !branch.positions.some((p) => norm(p) === norm(member.position ?? ""))) problems.push("Tätigkeit passt nicht zum Standort.");
+    if (!branch?.isActive) problems.push({ kind: "person", text: "Standort ist nicht aktiv.", short: "Standort ist nicht aktiv" });
+    if (branch?.positions.length && !branch.positions.some((p) => norm(p) === norm(member.position ?? ""))) problems.push({ kind: "person", text: "Tätigkeit passt nicht zum Standort.", short: "Tätigkeit passt nicht zum Standort" });
   }
   if (shift.divisionId) {
     const division = data.divisions.get(shift.divisionId);
-    if (division && !division.isSystem && division.members.length && !division.members.some((m) => m.userId === userId)) problems.push("Mitarbeiter gehört nicht zum Arbeitsbereich.");
+    if (division && !division.isSystem && division.members.length && !division.members.some((m) => m.userId === userId)) problems.push({ kind: "person", text: "Mitarbeiter gehört nicht zum Arbeitsbereich.", short: "gehört nicht zum Arbeitsbereich" });
   }
   const missing = shift.requiredQualifications.filter((q) => !satisfies(q, member.qualifications));
-  if (missing.length) problems.push(`Erforderliche Qualifikation fehlt: ${missing.join(", ")}.`);
+  if (missing.length) problems.push({ kind: "person", text: `Erforderliche Qualifikation fehlt: ${missing.join(", ")}.`, short: `Qualifikation fehlt: ${missing.join(", ")}` });
   const range = shiftRange(shift), lastDate = lastShiftDate(shift);
   // Der Grund bleibt Personaldaten; fuer die Planung genuegt "nicht verfuegbar".
-  if (data.absences.some((x) => x.userId === userId && x.from <= lastDate && x.to >= range.date)) problems.push("Mitarbeiter ist zu diesem Zeitpunkt nicht verfügbar.");
-  if (data.bookings.some((b) => b.userId === userId && b.shiftId !== excludeShiftId && overlaps(range, b))) problems.push("Zeitliche Überschneidung mit einer anderen Schicht.");
+  const absence = data.absences.find((x) => x.userId === userId && x.from <= lastDate && x.to >= range.date);
+  if (absence) problems.push({ kind: "absent", text: "Mitarbeiter ist zu diesem Zeitpunkt nicht verfügbar.", short: "abwesend", category: absence.category });
+  if (data.bookings.some((b) => b.userId === userId && b.shiftId !== shift.id && overlaps(range, b))) problems.push({ kind: "busy", text: "Zeitliche Überschneidung mit einer anderen Schicht.", short: "hat zur selben Zeit eine andere Schicht" });
   const windows = data.windows.filter((w) => w.userId === userId);
-  if (windows.some((w) => !w.available && overlaps(range, w))) problems.push("Als nicht verfügbar eingetragen.");
+  const off = windows.filter((w) => !w.available && overlaps(range, w)).sort((a, b) => a.start - b.start);
+  if (off.length) problems.push({ kind: "away", text: "Als nicht verfügbar eingetragen.", short: `nicht verfügbar (${off.map(spanText).join(", ")})` });
   for (const day of [range.date, ...(lastDate !== range.date ? [lastDate] : [])]) {
     const start = Date.parse(day) / 60000, end = start + 1440;
     const segment = { start: Math.max(start, range.start), end: Math.min(end, range.end) };
@@ -88,14 +108,23 @@ export function assignmentProblems(data: AssignmentData, shift: PlannedShift, us
     if (available.length) {
       let covered = segment.start;
       for (const w of available) if (w.start <= covered) covered = Math.max(covered, w.end);
-      if (covered < segment.end) problems.push("Schicht liegt außerhalb der eingetragenen Verfügbarkeit.");
+      if (covered < segment.end) problems.push({ kind: "away", text: "Schicht liegt außerhalb der eingetragenen Verfügbarkeit.", short: `nur ${available.map(spanText).join(", ")} verfügbar` });
     }
   }
   return problems;
 }
 
-export async function checkAssignment(tx: Tx, shift: PlannedShift, userId: string, excludeShiftId = shift.id): Promise<string[]> {
-  return assignmentProblems(await loadAssignmentData(tx, shift.schedule.organizationId, [shift], [userId]), shift, userId, excludeShiftId);
+/** Hindernisse ohne Ruecksicht auf eine Zusage - fuer alles, was ohne Rueckfrage einteilt. */
+export function assignmentProblems(data: AssignmentData, shift: PlannedShift, userId: string): string[] {
+  return assignmentObstacles(data, shift, userId).map((o) => o.text);
+}
+
+/** Mit agreed (die Person hat zugesagt) zaehlt ihre eingetragene Verfuegbarkeit nicht als Hindernis. */
+export async function checkAssignment(tx: Tx, shift: PlannedShift, userId: string, agreed = false): Promise<string[]> {
+  return (await loadObstacles(tx, shift, userId)).filter((o) => !agreed || o.kind !== "away").map((o) => o.text);
+}
+export async function loadObstacles(tx: Tx, shift: PlannedShift, userId: string) {
+  return assignmentObstacles(await loadAssignmentData(tx, shift.schedule.organizationId, [shift], [userId]), shift, userId);
 }
 
 /**
@@ -115,16 +144,25 @@ export function assignableUserIds(a: Access): string[] | null {
   return [...a.staff].filter(([, s]) => s.rights.has("ASSIGN_SHIFTS")).map(([userId]) => userId);
 }
 
-export async function assign(tx: Tx, a: Access, shiftId: string, userId: string) {
+/**
+ * Teilt eine Person ein. agreed nur setzen, wenn sie selbst zugesagt hat - im
+ * Dienstplan oder gegenueber der Planung. Traegt jemand anderes die Zusage ein,
+ * steht das im Protokoll und in der Nachricht an die Person.
+ */
+export async function assign(tx: Tx, a: Access, shiftId: string, userId: string, agreed = false) {
   const shift = await tx.shift.findFirst({ where: { id: shiftId, deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null } }, include: shiftInclude });
   if (!shift) throw new ApiError("Schicht nicht gefunden.", 404);
   if (shift.bookings.some(b => b.userId === userId)) throw new ApiError("Bereits zugewiesen.", 409);
   if (shift.bookings.length >= shift.maxEmployees) throw new ApiError("Schicht ist bereits besetzt.", 409);
-  const warnings = await checkAssignment(tx, shift, userId);
-  if (warnings.length) throw new ApiError(warnings.join(" "), 409);
-  await tx.shiftOffer.updateMany({ where: { shiftId, userId, state: "OPEN" }, data: { state: "CLOSED" } });
-  const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId }, include: { user: { select: publicUser } } });
-  if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftText(shift) + ". Bitte bestätigen.", shiftId);
+  const obstacles = await loadObstacles(tx, shift, userId), hard = obstacles.filter((o) => !agreed || o.kind !== "away");
+  if (hard.length) throw new ApiError(hard.map((o) => o.text).join(" "), 409);
+  const stepsIn = obstacles.length > 0;
+  if (stepsIn) await tx.shiftOffer.updateMany({ where: { shiftId, userId }, data: { state: "ACCEPTED", answeredAt: new Date() } });
+  else await tx.shiftOffer.updateMany({ where: { shiftId, userId, state: "OPEN" }, data: { state: "CLOSED" } });
+  const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId, stepsIn }, include: { user: { select: publicUser } } });
+  if (stepsIn && userId !== a.userId) await audit(tx, a, "Zusage zum Einspringen eingetragen (" + shiftText(shift) + ")", booking.user);
+  if (shift.schedule.isPublic && stepsIn) await notify(tx, a.orgId, a.userId, [userId], "Du springst ein", shiftText(shift) + ". " + fullName(a.member.user) + " hat deine Zusage eingetragen. Bitte bestätigen.", shiftId);
+  else if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftText(shift) + ". Bitte bestätigen.", shiftId);
   return { booking, shift };
 }
 
@@ -177,7 +215,7 @@ export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set
     bookings: shift.bookings.filter(b => fullPlan || b.userId === a.userId).map(b => ({
       id: b.id, shiftId: b.shiftId, userId: b.userId, bookedAt: b.bookedAt, user: b.user,
       confirmedAt: planner || b.userId === a.userId ? b.confirmedAt : null,
-      ...(planner || b.userId === a.userId ? { unavailable: ineffective.has(b.id) } : {}),
+      ...(planner || b.userId === a.userId ? { unavailable: ineffective.has(b.id), stepsIn: b.stepsIn } : {}),
     })),
     occupiedCount: shift.bookings.length,
     missing: Math.max(0, shift.maxEmployees - (planner ? effective : shift.bookings.length)),

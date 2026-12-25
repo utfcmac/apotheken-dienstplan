@@ -78,11 +78,11 @@ export function ShiftCard({
 
   // Book mutation
   const bookMutation = useMutation({
-    mutationFn: async (userId: string) => {
+    mutationFn: async ({ userId, agreed }: { userId: string; agreed: boolean }) => {
       const res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shiftId: shift.id, userId }),
+        body: JSON.stringify({ shiftId: shift.id, userId, agreed }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -90,8 +90,8 @@ export function ShiftCard({
       }
       return res.json();
     },
-    onSuccess: (result: { warnings?: string[] }) => {
-      toast.success("Mitarbeiter zugewiesen");
+    onSuccess: (result: { warnings?: string[] }, { agreed }) => {
+      toast.success(agreed ? "Eingeteilt, springt ein" : "Mitarbeiter zugewiesen");
       if (result.warnings?.length) toast.warning("Bitte prüfen", { description: result.warnings.join(" · "), duration: 10000 });
       refreshPlans();
     },
@@ -156,8 +156,8 @@ export function ShiftCard({
     },
   });
 
-  function handleBook(userId: string) {
-    bookMutation.mutate(userId);
+  function handleBook(userId: string, agreed: boolean) {
+    bookMutation.mutate({ userId, agreed });
   }
 
   const isPending = bookMutation.isPending || unbookMutation.isPending || addPlaceMutation.isPending || removePlaceMutation.isPending;
@@ -300,6 +300,7 @@ export function ShiftCard({
               </Avatar>
               <span className="min-w-0 flex-1 text-[12px] leading-tight">
                 <span className="block truncate" title={`${booking.user.firstName} ${booking.user.lastName}`}>{booking.user.firstName} {booking.user.lastName}</span>
+                {booking.stepsIn && !booking.unavailable && <span className="block text-[11px] text-muted-foreground">springt ein</span>}
                 {/* Nur für die Planung: zaehlt nicht als wirksame Besetzung. */}
                 {booking.unavailable && (
                   canEdit
