@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { PrismaClient, type OrgRole } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
+import { grantOwnBranch } from "../src/lib/own-branch";
 import { DEFAULT_ABSENCE_CATEGORIES, DEFAULT_OPENING_HOURS } from "../src/lib/defaults";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
@@ -37,16 +38,14 @@ async function main() {
   const branch = await db.branch.create({ data: { organizationId: org.id, name: "Hauptapotheke", openingHours: DEFAULT_OPENING_HOURS } });
   await db.staffingRule.create({ data: { organizationId: org.id, branchId: branch.id, qualification: "Apotheker", minCount: 1 } });
   for (const p of PEOPLE) {
-    const user = await db.user.create({
+    await db.user.create({
       data: {
         firstName: p.first, lastName: p.last, email: p.first.toLowerCase() + "@example.org", passwordHash,
         memberships: { create: { organizationId: org.id, role: p.role, isActivated: true, position: p.job, qualifications: [p.job], targetHoursPerWeek: p.hours, workDays: p.days, vacationDays: 30 } },
       },
-      include: { memberships: { select: { id: true } } },
     });
-    // Ohne diese Freigabe saehe im Team niemand offene Schichten und Tauschangebote der anderen.
-    if (p.role === "EMPLOYEE") await db.branchAccess.create({ data: { organizationId: org.id, memberId: user.memberships[0].id, branchId: branch.id, rights: ["REQUEST_SHIFTS"] } });
   }
+  await grantOwnBranch(db, org.id);
   console.log("Beispielapotheke angelegt. Anmeldung: ina@example.org / " + password);
 }
 

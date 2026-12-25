@@ -241,7 +241,25 @@ export async function permissionTests(t: TestContext) {
   const resolved = (await mA.request("/api/issues/" + issue.id, "PATCH", { status: "RESOLVED" })).issue;
   check(resolved.status === "RESOLVED" && resolved.resolvedAt, "resolving an issue records the time");
 
+  // --- Eigener Standort bei mehreren Standorten ----------------------------
+  const grantsOf = async (id: string) => (await admin.request("/api/employees/" + id + "/access")).grants.map((g: any) => g.branchId + ":" + g.rights.join());
+  const joined = (await admin.request("/api/employees", "POST", { employees: [{ firstName: "Nora", lastName: "Neuling", email: "nora@dienstplan-test.invalid", role: "EMPLOYEE" }] }, 201)).members[0];
+  check((await grantsOf(joined.id)).length === 0, "with several locations nobody is given one by guesswork");
+  const place = async (at: any, dayOfWeek: number) => {
+    const { schedule } = await admin.request(plan(at));
+    const extra = (await admin.request("/api/shifts", "POST", { scheduleId: schedule.id, branchId: at.id, title: "Probetag", dayOfWeek, shiftFrom: "09:00", shiftTo: "12:00", maxEmployees: 1 })).shifts[0];
+    await admin.request("/api/bookings", "POST", { shiftId: extra.id, userId: joined.userId });
+    return extra.id;
+  };
+  const trial = [await place(b2, 6)];
+  check((await grantsOf(joined.id)).join() === b2.id + ":REQUEST_SHIFTS", "the first assignment opens this location for requests, without names");
+  trial.push(await place(b3, 7));
+  check((await grantsOf(joined.id)).length === 1, "helping out elsewhere opens no further location");
+  for (const id of trial) await admin.request("/api/shifts/" + id, "DELETE");
+  await admin.request("/api/employees/" + joined.id, "PATCH", { isActive: false });
+
   // --- Mitarbeitende ohne Freigabe ----------------------------------------
+  for (const own of await grantsOf(users.loner.memberId)) await grant(users.loner.memberId, own.split(":")[0], []);
   check((await loner.request(weekPath)).schedule.shifts.length === 0, "employee without grant sees no foreign shifts");
   await loner.request(plan(b1), "GET", undefined, 404);
   await loner.request("/api/branches/" + b1.id + "/month", "GET", undefined, 404);

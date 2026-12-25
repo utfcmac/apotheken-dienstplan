@@ -2,6 +2,7 @@ import { z } from "zod";
 import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { anyBranchIds, branchIds, requireAccess, requireAdmin } from "@/lib/access";
+import { grantOwnBranch } from "@/lib/own-branch";
 import { branchInput, branchPatch } from "@/lib/org-structure";
 import { BRANCH_RIGHTS, type BranchRightKey } from "@/lib/access-shared";
 
@@ -27,7 +28,11 @@ export async function POST(request: Request) {
     const a = await requireAccess();
     requireAdmin(a);
     const { rules, ...data } = await body(request, branchInput);
-    return { branch: await db.branch.create({ data: { ...data, organizationId: a.orgId, staffingRules: { create: rules ?? [] } } }) };
+    return db.$transaction(async (tx) => {
+      const branch = await tx.branch.create({ data: { ...data, organizationId: a.orgId, staffingRules: { create: rules ?? [] } } });
+      await grantOwnBranch(tx, a.orgId);
+      return { branch };
+    });
   });
 }
 
