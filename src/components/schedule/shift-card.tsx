@@ -7,6 +7,7 @@ import { Loader2, Pause, Plus, UserRoundSearch, Users, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
+import { json } from "@/components/workforce/client";
 import { ReplacementDialog } from "@/components/workforce/replacement";
 import { EmployeePicker } from "./employee-picker";
 import { WishRequestButton, WishCountBadge } from "./wish-plan";
@@ -144,11 +145,23 @@ export function ShiftCard({
     },
   });
 
+  // Leeren Platz entfernen; der letzte Platz einer Schicht bleibt.
+  const removePlaceMutation = useMutation({
+    mutationFn: () => json(`/api/shifts/${shift.id}/places`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.success("Platz entfernt");
+      refreshPlans();
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+
   function handleBook(userId: string) {
     bookMutation.mutate(userId);
   }
 
-  const isPending = bookMutation.isPending || unbookMutation.isPending || addPlaceMutation.isPending;
+  const isPending = bookMutation.isPending || unbookMutation.isPending || addPlaceMutation.isPending || removePlaceMutation.isPending;
   const bookedUserIds = shift.bookings.map((b) => b.userId);
 
   // Can the current user book themselves into an empty slot?
@@ -331,7 +344,7 @@ export function ShiftCard({
 
         {/* Empty slots */}
         {Array.from({ length: emptySlots }).map((_, i) => (
-          <div key={`empty-${i}`}>
+          <div key={`empty-${i}`} className="flex items-center gap-1">
             {canEdit ? (
               <EmployeePicker
                 bookedUserIds={bookedUserIds}
@@ -372,6 +385,17 @@ export function ShiftCard({
                 </span>
                 <span className="text-[12px] text-muted-foreground">Frei</span>
               </div>
+            )}
+            {canEdit && shift.maxEmployees > 1 && (
+              <button
+                type="button"
+                className="-my-1 -mr-1.5 shrink-0 rounded-sm p-1.5 text-muted-foreground transition-colors hover:text-destructive"
+                title="Leeren Platz entfernen"
+                aria-label="Leeren Platz entfernen"
+                onClick={() => removePlaceMutation.mutate()}
+              >
+                <X className="size-3" />
+              </button>
             )}
           </div>
         ))}

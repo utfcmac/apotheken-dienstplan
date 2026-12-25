@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, UserRoundSearch, X } from "lucide-react";
+import { AlertTriangle, CalendarRange, Check, UserRoundSearch, X } from "lucide-react";
 import { toast } from "sonner";
 import { AbsenceForm, type EmployeeOption } from "@/components/employees/absence-form";
 import { Badge } from "@/components/ui/badge";
@@ -11,18 +11,26 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from "@/lib/utils";
 import { signedHours } from "./account";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
+import { ReplacementForAll } from "./replacement-all";
 
 type Offer = { id: string; state: "OPEN" | "ACCEPTED" | "DECLINED" | "CLOSED"; name: string };
-type Outage = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; isPublic: boolean; branch: { name: string }; requiredQualifications: string[]; absent: string[]; offers: Offer[] };
+type Outage = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; isPublic: boolean; branch: { name: string }; requiredQualifications: string[]; absent: string[]; absentIds: string[]; offers: Offer[] };
 type Candidate = { userId: string; name: string; position: string | null; dayOff: boolean; warnings: string[]; plannedMinutes: number; balanceMinutes: number | null; offer: Offer["state"] | null };
 
 const STATES: Record<Offer["state"], string> = { OPEN: "gefragt", ACCEPTED: "zugesagt", DECLINED: "abgesagt", CLOSED: "nicht mehr nötig" };
+
+/** Ausfälle nach Person, in der Reihenfolge der ersten betroffenen Schicht. */
+function byPerson(list: Outage[]) {
+  const groups = new Map<string, Outage[]>();
+  for (const o of list) { const key = o.absentIds.join(); groups.set(key, [...(groups.get(key) ?? []), o]); }
+  return [...groups];
+}
 
 /** Ausfaelle der naechsten vier Wochen - erscheint nur, wer planen darf. */
 export function Outages() {
   const query = useQuery({ queryKey: ["dashboard", "outages"], queryFn: () => json<{ outages: Outage[] }>("/api/outages") });
   const people = useQuery({ queryKey: ["absences", "people"], queryFn: () => json<{ canManage: boolean; people: EmployeeOption[] }>("/api/absences?status=PENDING") });
-  const [shiftId, setShiftId] = useState(""), [form, setForm] = useState(false);
+  const [shiftId, setShiftId] = useState(""), [many, setMany] = useState<Outage[] | null>(null), [form, setForm] = useState(false);
   const list = query.data?.outages ?? [], canReport = (people.data?.people.length ?? 0) > 1;
   if (query.error) return <ErrorMessage error={query.error} />;
   if (!list.length && !canReport) return null;
@@ -33,22 +41,35 @@ export function Outages() {
         {canReport && <Button size="sm" variant="outline" onClick={() => setForm(true)}>Ausfall eintragen</Button>}
       </div>
       {list.length ? (
-        <ul className="app-panel divide-y divide-[var(--linie-fein)] overflow-hidden">
-          {list.map((o) => {
-            const waiting = o.offers.filter((x) => x.state === "OPEN").length, no = o.offers.filter((x) => x.state === "DECLINED").length;
-            return (
-              <li key={o.shiftId} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <AlertTriangle className="size-4 shrink-0 text-destructive" />
-                <div className="min-w-0 flex-1">
-                  <p className="tabular text-[14px] font-medium">{dateLabel(o.date)} · {o.shiftFrom}–{o.shiftTo} · {o.branch.name}{o.title ? " · " + o.title : ""}</p>
-                  <p className="text-[13px] text-muted-foreground">{o.absent.join(", ")} fällt aus{o.requiredQualifications.length ? " · verlangt: " + o.requiredQualifications.join(", ") : ""}{waiting ? ` · ${waiting} gefragt` : ""}{no ? ` · ${no} abgesagt` : ""}</p>
+        <div className="space-y-3">
+          {byPerson(list).map(([key, shifts]) => (
+            <div key={key} className="app-panel overflow-hidden">
+              {shifts.length > 1 && (
+                <div className="app-panel-kopf flex flex-wrap items-center gap-3 border-b px-4 py-2.5">
+                  <p className="min-w-0 flex-1 text-[14px] font-semibold">{shifts[0].absent.join(", ")} <span className="tabular font-normal text-muted-foreground">· {shifts.length} Schichten, {dateLabel(shifts[0].date)} bis {dateLabel(shifts[shifts.length - 1].date)}</span></p>
+                  <Button size="sm" onClick={() => setMany(shifts)}><CalendarRange className="size-3.5" />Ersatz für alle suchen</Button>
                 </div>
-                <Button size="sm" onClick={() => setShiftId(o.shiftId)}><UserRoundSearch className="size-3.5" />Ersatz suchen</Button>
-              </li>
-            );
-          })}
-        </ul>
+              )}
+              <ul className="divide-y divide-[var(--linie-fein)]">
+                {shifts.map((o) => {
+                  const waiting = o.offers.filter((x) => x.state === "OPEN").length, no = o.offers.filter((x) => x.state === "DECLINED").length;
+                  return (
+                    <li key={o.shiftId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                      <AlertTriangle className="size-4 shrink-0 text-destructive" />
+                      <div className="min-w-0 flex-1">
+                        <p className="tabular text-[14px] font-medium">{dateLabel(o.date)} · {o.shiftFrom}–{o.shiftTo} · {o.branch.name}{o.title ? " · " + o.title : ""}</p>
+                        <p className="text-[13px] text-muted-foreground">{[o.absent.join(", ") + (o.absent.length > 1 ? " fallen aus" : " fällt aus"), o.requiredQualifications.length && "verlangt: " + o.requiredQualifications.join(", "), !o.isPublic && "Entwurf", waiting && `${waiting} gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      <Button size="sm" variant={shifts.length > 1 ? "outline" : "default"} onClick={() => setShiftId(o.shiftId)}><UserRoundSearch className="size-3.5" />Ersatz suchen</Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
       ) : <p className="text-[13px] text-muted-foreground">In den nächsten vier Wochen fällt niemand aus, der eingeteilt ist.</p>}
+      {many && <ReplacementForAll shiftIds={many.map((o) => o.shiftId)} name={many[0].absent.join(", ")} onClose={() => setMany(null)} />}
       {shiftId && <ReplacementDialog shiftId={shiftId} onClose={() => setShiftId("")} />}
       <AbsenceForm open={form} onOpenChange={setForm} employees={people.data?.people} title="Ausfall eintragen" />
     </section>

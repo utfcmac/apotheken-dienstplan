@@ -55,7 +55,7 @@ sealed interface UiState {
         /** Warum der angezeigte Plan nicht frisch ist. */
         val problem: String? = null,
         val tab: Tab = Tab.SHIFTS,
-        /** Laufende Aktionen: Kennung der Schicht, der Anfrage oder des Antrags, [CLOCK] oder [PUSH]. */
+        /** Laufende Aktionen: Kennung der Schicht, der Anfrage oder des Antrags, [swap], [CLOCK] oder [PUSH]. */
         val busy: Set<String> = emptySet(),
         val absences: Absences? = null,
         val absencesProblem: String? = null,
@@ -71,6 +71,8 @@ sealed interface UiState {
     companion object {
         const val CLOCK = "stempeln"
         const val PUSH = "push"
+        /** Eigene Kennung, damit nicht der Knopf zum Bestaetigen mitlaeuft. */
+        fun swap(shiftId: String) = "tausch-$shiftId"
     }
 }
 
@@ -217,6 +219,16 @@ class MainViewModel(
         shiftId, "Schicht bestätigt", reload = false,
         done = { state -> state.copy(start = state.start?.copy(shifts = state.start.shifts.map { if (it.id == shiftId) it.copy(confirmed = true) else it })) },
     ) { server.confirm(it, shiftId) }
+
+    fun offerSwap(shiftId: String) = act(UiState.swap(shiftId), "Schicht zum Tausch angeboten", reload = true) { server.offerSwap(it, shiftId) }
+
+    fun withdrawSwap(shiftId: String) {
+        val swap = (mutable.value as? UiState.SignedIn)?.start?.shifts?.find { it.id == shiftId }?.swap ?: return
+        act(
+            UiState.swap(shiftId), "Tauschangebot zurückgezogen", reload = true,
+            done = { state -> state.copy(start = state.start?.copy(shifts = state.start.shifts.map { if (it.id == shiftId) it.copy(swap = null) else it })) },
+        ) { server.withdrawSwap(it, swap.id) }
+    }
 
     fun answer(offerId: String, accept: Boolean) = act(
         offerId, if (accept) "Danke! Die Schicht steht jetzt in deinem Plan." else "Absage gesendet", reload = true,

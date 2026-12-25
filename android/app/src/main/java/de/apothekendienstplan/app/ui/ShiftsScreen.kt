@@ -45,7 +45,7 @@ fun ShiftsTab(state: UiState.SignedIn, actions: Actions, now: LocalDateTime, inn
         if (state.start != null && shifts.isEmpty()) item("leer") { Empty("Keine kommenden Schichten", "Sobald ein Plan veröffentlicht ist, steht er hier.") }
         shifts.groupBy { weekLabel(it.day, today) }.forEach { (week, list) ->
             item("woche-$week") { Heading(week) }
-            items(list, { it.id }) { shift -> ShiftCard(shift, today, shift.id in state.busy) { actions.confirm(shift.id) } }
+            items(list, { it.id }) { shift -> ShiftCard(shift, now, shift.id in state.busy, UiState.swap(shift.id) in state.busy, actions) }
         }
     }
 }
@@ -89,8 +89,9 @@ private fun OfferCard(offer: Offer, today: LocalDate, busy: Boolean, onAnswer: (
 }
 
 @Composable
-private fun ShiftCard(shift: Shift, today: LocalDate, confirming: Boolean, onConfirm: () -> Unit) {
+private fun ShiftCard(shift: Shift, now: LocalDateTime, confirming: Boolean, swapping: Boolean, actions: Actions) {
     val context = LocalContext.current
+    val today = now.toLocalDate()
     Panel(if (shift.day == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant) {
         Detail(dayLabel(shift.day, today))
         Times(shift.from, shift.to, shift.endsNextDay)
@@ -99,7 +100,7 @@ private fun ShiftCard(shift: Shift, today: LocalDate, confirming: Boolean, onCon
         shift.notes?.ifBlank { null }?.let { Detail(it) }
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (shift.confirmed) Text("✓ Bestätigt", Modifier.weight(1f), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge)
-            else Button(onConfirm, Modifier.heightIn(min = 48.dp), enabled = !confirming, shape = MaterialTheme.shapes.small) { Text(if (confirming) "Wird bestätigt …" else "Bestätigen") }
+            else Button({ actions.confirm(shift.id) }, Modifier.heightIn(min = 48.dp), enabled = !confirming, shape = MaterialTheme.shapes.small) { Text(if (confirming) "Wird bestätigt …" else "Bestätigen") }
             shift.branch?.address?.ifBlank { null }?.let { address ->
                 TextButton({
                     try {
@@ -110,5 +111,22 @@ private fun ShiftCard(shift: Shift, today: LocalDate, confirming: Boolean, onCon
                 }) { Text("Karte") }
             }
         }
+        if (shift.swap != null || shift.start.isAfter(now)) SwapLine(shift, swapping, actions)
+    }
+}
+
+/** Eigene Schicht zum Tausch anbieten oder das Angebot zurueckziehen. */
+@Composable
+private fun SwapLine(shift: Shift, busy: Boolean, actions: Actions) {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) Ask(
+        "Zum Tausch anbieten?", "Andere mit passender Qualifikation sehen das Angebot im Browser. Die Schicht bleibt deine, bis jemand übernimmt und die Leitung zustimmt.",
+        "Anbieten", { asking = false },
+    ) { actions.offerSwap(shift.id) }
+    val swap = shift.swap
+    if (swap == null) TextButton({ asking = true }, enabled = !busy) { Text(if (busy) "Wird gesendet …" else "Zum Tausch anbieten") }
+    else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Detail(if (swap.taken) "Übernahme gefunden, die Leitung entscheidet noch" else "Zum Tausch angeboten")
+        TextButton({ actions.withdrawSwap(shift.id) }, enabled = !busy) { Text(if (busy) "Wird gesendet …" else "Zurückziehen") }
     }
 }

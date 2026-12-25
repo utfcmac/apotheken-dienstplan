@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val actions = remember {
                     Actions(
-                        refresh = model::refresh, show = model::show, confirm = model::confirm, answer = model::answer, stamp = model::stamp,
+                        refresh = model::refresh, show = model::show, confirm = model::confirm, offerSwap = model::offerSwap, withdrawSwap = model::withdrawSwap, answer = model::answer, stamp = model::stamp,
                         openForm = model::openForm, closeForm = model::closeForm, checkForm = model::checkForm, sendForm = model::sendForm, withdraw = model::withdraw,
                         openHours = model::openHours, closeHours = model::closeHours, sendHours = model::sendHours, withdrawHours = model::withdrawHours,
                         enablePush = { if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else model.enablePush() },

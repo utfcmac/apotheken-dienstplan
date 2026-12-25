@@ -12,12 +12,14 @@ import { dayNames } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
 import type { ShiftData } from "@/types/schedule";
 import { BranchIssues } from "./branch-issues";
+import { MonthPrint } from "./month-print";
 import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
 import { TAG_ABSTAND, usePlanFilter, useSprungZumTag } from "./plan-rahmen";
+import { PrintButton } from "./print-button";
 import { ShiftDialog } from "./shift-dialog";
 
 type MonthDay = { date: string; weekday: number; isToday: boolean; shifts: ShiftData[]; continuations: ShiftData[]; missing: number };
-type MonthPlan = {
+export type MonthPlan = {
   branch: { id: string; name: string; address: string | null; meetingPoint: string | null; isActive: boolean };
   month: string;
   first: string;
@@ -87,9 +89,11 @@ export function MonthGrid({ month, year, standort }: { month: number; year: numb
         <Button size="sm" variant={nurOffen ? "default" : "outline"} className="ml-auto" aria-pressed={nurOffen} onClick={() => setzeFilter({ nurOffen: !nurOffen })} disabled={!offeneTage.length && !nurOffen}>
           Nur offene Plätze
         </Button>
+        <PrintButton disabled={plan.totals.shifts === plan.totals.draftShifts} title={plan.totals.draftShifts ? "Gedruckt werden nur veröffentlichte Wochen" : undefined} />
       </PlanLeiste>
 
-      <div className="space-y-4">
+      <MonthPrint plan={plan} />
+      <div className="space-y-4 print:hidden">
         {plan.totals.shifts === 0 && !plan.days[0].continuations.length ? (
           <div className="app-panel p-6 text-[14px] text-muted-foreground">
             {plan.access.planner ? "In diesem Monat sind keine Schichten geplant." : "Für diesen Monat ist noch kein Dienstplan veröffentlicht."}
