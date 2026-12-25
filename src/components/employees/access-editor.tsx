@@ -90,7 +90,9 @@ export function AccessEditor({ memberId }: { memberId: string }) {
               presets={branchPresets}
               normalize={normalizeBranch}
               pending={action.isPending}
-              entziehenText={`Die Freigabe für ${b?.name ?? "diesen Standort"} wird entfernt. ${data.member.name} verliert sofort den Zugriff auf Plan, Anträge, Zeiten und Meldungen dieses Standorts.`}
+              entziehenText={`Die Freigabe für ${b?.name ?? "diesen Standort"} wird entfernt. ${manager
+                ? `${data.member.name} verliert sofort den Zugriff auf Plan, Anträge, Zeiten und Meldungen dieses Standorts.`
+                : `${data.member.name} sieht dort sofort nur noch die eigenen Schichten. Das bleibt so, bis hier wieder etwas freigegeben wird.`}`}
               onSave={(rights) => put({ kind: "branch", branchId: g.branchId, rights }, "Freigabe geändert")}
               onRevoke={() => put({ kind: "branch", branchId: g.branchId, rights: [] }, "Freigabe entzogen")}
             />
@@ -195,7 +197,7 @@ function RechteZeile<K extends string>({
   return (
     <div className="space-y-2 border-t py-3">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-start gap-2">
+        <div className="flex min-w-48 flex-1 items-start gap-2">
           {icon}
           <div className="min-w-0">
             {titelHref ? (
