@@ -162,11 +162,25 @@ try {
   await admin.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" }, 409);
   const swapped = (await admin.request(schedulePath)).schedule.shifts.find((s:any) => s.id === shift.id);
   check(swapped.bookings.length === 1 && swapped.bookings[0].userId === users.replacement.id, "swap replaces assignment atomically");
+  // Wer selbst angefragt hat, bekommt eine Nachricht und muss nicht noch einmal bestaetigen.
+  const newsAbout = async (s: any, shiftId: string) => (await s.request("/api/messages")).messages.filter((m: any) => m.shiftId === shiftId && /genehmigt|Neue Schicht/.test(m.subject)).map((m: any) => m.subject + ": " + m.body);
+  const taken = await newsAbout(replacement, shift.id), given = await newsAbout(employee, shift.id).then((all) => all.filter((m: string) => m.startsWith("Schichtantrag")));
+  check(!!swapped.bookings[0].confirmedAt && taken.length === 1 && /genehmigt: Du übernimmst/.test(taken[0]), "taking over a swap needs no second confirmation and sends one message");
+  check(given.length === 1 && /übernimmt jemand anderes/.test(given[0]) && !/Bitte/.test(given[0]), "the person giving the shift away is told once");
   check((await accessOf(users.employee.memberId)).length === 0, "a withdrawn right stays withdrawn after an assignment");
   await employee.request("/api/mod-requests", "POST", { shiftId: conflict.id }, 404);
   await admin.request("/api/employees/" + users.employee.memberId + "/access", "PUT", { kind: "branch", branchId: branch.id, rights: ["REQUEST_SHIFTS"] });
   const takeover = (await employee.request("/api/mod-requests", "POST", { shiftId: conflict.id })).request;
+  await admin.request("/api/shifts/" + conflict.id, "PATCH", { shiftTo: "04:30" });
   await admin.request("/api/mod-requests/" + takeover.id, "PATCH", { state: "ACCEPTED" });
+  const bookingOf = async (shiftId: string) => (await admin.request(schedulePath)).schedule.shifts.find((s: any) => s.id === shiftId).bookings[0];
+  const late = await newsAbout(employee, conflict.id);
+  check(!(await bookingOf(conflict.id)).confirmedAt && late.length === 1 && /bitte bestätigen: Du übernimmst/.test(late[0]), "a shift changed after the request still needs a confirmation");
+  await admin.request("/api/bookings", "DELETE", { shiftId: conflict.id, userId: users.employee.id });
+  const again = (await employee.request("/api/mod-requests", "POST", { shiftId: conflict.id })).request;
+  await admin.request("/api/shifts/" + conflict.id, "PATCH", { description: "Schlüssel liegt am Empfang" });
+  await admin.request("/api/mod-requests/" + again.id, "PATCH", { state: "ACCEPTED" });
+  check(!!(await bookingOf(conflict.id)).confirmedAt, "a note added after the request needs no new confirmation");
   await foreign.request("/api/mod-requests/" + takeover.id, "PATCH", { state: "DECLINED" }, 404);
   check((await foreign.request("/api/mod-requests?scheduleId=" + schedule.id)).requests.length === 0, "requests isolated by organization");
   const absence = (await employee.request("/api/absences", "POST", { userId: users.employee.id, categoryId: category.id, dateFrom: addDate(day,1), dateTo: addDate(day,2) }, 201)).absence;

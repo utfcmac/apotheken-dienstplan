@@ -97,6 +97,8 @@ export async function updateShift(tx: Tx, a: Access, id: string, data: z.output<
   if (regular.length) await tx.booking.updateMany({ where: { id: { in: regular } }, data: { stepsIn: false } });
   const shift = await tx.shift.update({ where: { id }, data: { ...fields, scheduleId: schedule.id }, include: shiftInclude });
   await tx.booking.updateMany({ where: { shiftId: id }, data: { confirmedAt: null } });
+  // Anfragen gelten nur fuer die angefragte Zeit und den Ort; sonst nach der Genehmigung bestaetigen lassen.
+  if (after.start !== before.start || after.end !== before.end || schedule.branchId !== existing.schedule.branchId) await tx.modRequest.updateMany({ where: { shiftId: id, state: "OPEN" }, data: { agreed: false } });
   if (existing.schedule.isPublic || schedule.isPublic) await notify(tx, a.orgId, a.userId, existing.bookings.map(b => b.userId), "Schicht geändert – bitte bestätigen", shiftText(shift) + ". Bitte prüfe Zeit und Einsatzort.", id);
   return { shift, previousBranchId: existing.schedule.branchId };
 }
