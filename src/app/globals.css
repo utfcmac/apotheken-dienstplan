@@ -156,9 +156,17 @@
   /* Hoehe der Kopfschiene (56px Zeile und Linie).
      Klebende Unterkoepfe setzen darauf auf. */
   --kopf-hoehe: 57px;
+  /* Hoehe des Dienstplan-Kopfs (plan-kopf.tsx): zwei Zeilen, ab 1024px eine. */
+  --plan-kopf-hoehe: 101px;
 
   /* Heutiger Tag im Plan - eine Spur dunkler, kein Farbkasten. */
   --flaeche-heute: color-mix(in oklab, var(--ink) 5%, var(--card));
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --plan-kopf-hoehe: 57px;
+  }
 }
 
 /* Dunkelmodus */
@@ -197,6 +205,17 @@
 @layer base {
   * {
     @apply border-border;
+  }
+
+  /* Platz fuer den Rollbalken bleibt immer frei: kurze und lange Seiten
+     sind gleich breit, beim Wechsel rutscht nichts zur Seite. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  /* Dialoge sperren das Scrollen und gleichen den Rollbalken selbst aus. */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
   }
 
   body {

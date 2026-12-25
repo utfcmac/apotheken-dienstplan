@@ -1,49 +1,28 @@
 import { redirect } from "next/navigation";
-import {
-  parseKW,
-  getCurrentKW,
-  formatKW,
-  getWeekDates,
-} from "@/lib/utils/calendar";
-import { PrintButton } from "@/components/schedule/print-button";
-import { WeekNav } from "@/components/schedule/week-nav";
-import { ViewSwitcher } from "@/components/schedule/view-switcher";
 import { EmployeeGridWrapper } from "@/components/schedule/employee-grid-wrapper";
+import { berlinDate } from "@/lib/berlin";
+import { leseWoche, planPfad, wocheAm, wocheText } from "@/lib/plan-zeitraum";
+import { getWeekDates } from "@/lib/utils/calendar";
 
 interface EmployeeKWPageProps {
   params: Promise<{ kw: string }>;
   searchParams: Promise<{ standort?: string }>;
 }
 
+/** Mit Standort: nur dieser Plan; ohne: eigene Schichten und freigegebene Plaene. */
 export default async function EmployeeKWPage({ params, searchParams }: EmployeeKWPageProps) {
   const { kw } = await params;
-  // Mit Standort: nur dieser Plan; ohne: eigene Schichten und freigegebene Plaene.
   const { standort } = await searchParams;
-  const parsed = parseKW(kw);
+  const woche = leseWoche(kw);
+  if (!woche) redirect(planPfad("employee", wocheText(wocheAm(berlinDate())), { standort }));
 
-  if (!parsed) {
-    const current = getCurrentKW();
-    redirect(`/schedule/employee/${formatKW(current.weekNumber, current.year)}${standort ? "?standort=" + encodeURIComponent(standort) : ""}`);
-  }
-
-  const { weekNumber, year } = parsed;
-  const weekDates = getWeekDates(weekNumber, year);
-  const weekDateStrings = weekDates.map((d) => d.toISOString());
+  const { weekNumber, year } = woche;
+  const weekDateStrings = getWeekDates(weekNumber, year).map((d) => d.toISOString());
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4 print:hidden">
-        <ViewSwitcher kw={kw} standort={standort ?? null} />
-        <PrintButton />
-      </div>
-      <div className="print:hidden"><WeekNav weekNumber={weekNumber} year={year} baseUrl="/schedule/employee" standort={standort ?? null} /></div>
+    <>
       <h1 className="hidden text-[18px] print:block">Dienstplan KW {weekNumber}/{year}</h1>
-      <EmployeeGridWrapper
-        weekNumber={weekNumber}
-        year={year}
-        weekDateStrings={weekDateStrings}
-        standort={standort ?? null}
-      />
-    </div>
+      <EmployeeGridWrapper weekNumber={weekNumber} year={year} weekDateStrings={weekDateStrings} standort={standort ?? null} />
+    </>
   );
 }

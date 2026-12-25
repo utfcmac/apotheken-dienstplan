@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { formatKW } from "@/lib/utils/calendar";
+import { planPfad, wocheText } from "@/lib/plan-zeitraum";
 import { BranchPicker } from "./branch-picker";
 import { ScheduleGrid } from "./schedule-grid";
 
@@ -21,7 +21,7 @@ interface ScheduleGridWrapperProps {
 export function ScheduleGridWrapper({ weekNumber, year, weekDateStrings, standort }: ScheduleGridWrapperProps) {
   const weekDates = useMemo(() => weekDateStrings.map((s) => new Date(s)), [weekDateStrings]);
   if (!standort) {
-    return <BranchPicker title="Wochenplan" href={(id) => `/schedule/flexible/${formatKW(weekNumber, year)}?standort=${id}`} />;
+    return <BranchPicker title="Wochenplan" href={(id) => planPfad("flexible", wocheText({ weekNumber, year }), { standort: id })} />;
   }
   return <ScheduleGrid weekNumber={weekNumber} year={year} weekDates={weekDates} standort={standort} />;
 }

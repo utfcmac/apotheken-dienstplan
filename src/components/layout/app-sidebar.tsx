@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { APP_NAME, Wortmarke } from "./wortmarke";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
@@ -55,6 +55,7 @@ function eintragKlassen(active: boolean, collapsed: boolean) {
  */
 export function AppSidebar() {
   const pathname = usePathname();
+  const standort = useSearchParams().get("standort");
   const { data: me } = useCurrentMember();
   const unread = useUnreadCount();
   const collapsed = useSyncExternalStore(
@@ -124,7 +125,7 @@ export function AppSidebar() {
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = isNavActive(item, pathname);
+                const active = isNavActive(item, pathname, standort);
                 const count = item.badge === "unread" ? unread : 0;
                 return (
                   <li key={item.key}>
@@ -171,7 +172,7 @@ export function AppSidebar() {
       >
         {footer.map((item) => {
           const Icon = item.icon;
-          const active = isNavActive(item, pathname);
+          const active = isNavActive(item, pathname, standort);
           return (
             <Link
               key={item.key}

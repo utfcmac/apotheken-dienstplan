@@ -8,6 +8,7 @@ import { berlinInstant, calendar, parsePeriods } from "../src/lib/ics";
 import { isPushEndpoint, noticeFor } from "../src/lib/delivery";
 import { shortages, type Staffer } from "../src/lib/absence-impact";
 import { solvePlan, type PlanInput, type PlanPerson } from "../src/lib/auto-plan";
+import { leseWoche, monatVersetzt, monatZurWoche, planPfad, wochenImMonat, wocheText, wocheVersetzt, wocheZumMonat } from "../src/lib/plan-zeitraum";
 import { staffingRuleInput, openingHoursInput } from "../src/lib/org-structure";
 
 let n = 0;
@@ -111,5 +112,16 @@ export async function ruleTests() {
   ok(left([mk("a"), mk("b"), mk("c")], [market, market])[0].need === 2, "requirements of several locations add up");
   ok(left([mk("a"), mk("b", [1, 2])]).some((s) => s.left === 0 && s.from === "2027-01-13" && s.days === 3), "part-time days of others are considered");
   ok(left([mk("a")], [market], undefined, new Set(WEEK)).length === 0 && left([mk("a", [1])])[0].days === 1, "holidays and own days off are ignored");
+
+  // --- Wechsel zwischen Wochen- und Monatsansicht ---
+  const w = (text: string) => leseWoche(text)!, today = "2026-12-25";
+  ok(leseWoche("53-2026") !== null && !leseWoche("53-2025") && !leseWoche("0-2026") && !leseWoche("abc"), "only existing calendar weeks are accepted");
+  ok(wocheText(wocheVersetzt(w("53-2026"), 1)) === "01-2027" && wocheText(wocheVersetzt(w("01-2027"), -1)) === "53-2026", "paging weeks crosses the year");
+  ok(monatVersetzt({ month: 12, year: 2026 }, 1).year === 2027 && monatVersetzt({ month: 1, year: 2027 }, -1).month === 12, "paging months crosses the year");
+  ok(monatZurWoche(w("49-2026"), today).month === 12 && monatZurWoche(w("53-2026"), "2027-01-02").month === 1, "a week belongs to one month, the current week to the month of today");
+  ok(wocheText(wocheZumMonat({ month: 11, year: 2026 }, w("49-2026"), today)) === "49-2026" && wocheText(wocheZumMonat({ month: 12, year: 2026 }, null, today)) === "52-2026", "month to week: last viewed week, otherwise the current one");
+  ok(Array.from({ length: 60 }, (_, i) => monatVersetzt({ month: 1, year: 2025 }, i)).every((m) => JSON.stringify(monatZurWoche(wocheZumMonat(m, null, today), today)) === JSON.stringify(m)), "month to week and back leads to the same month");
+  ok(wochenImMonat({ month: 1, year: 2027 }).map(wocheText).join() === "53-2026,01-2027,02-2027,03-2027,04-2027", "calendar lists every week touching the month");
+  ok(planPfad("month", "12-2026", { standort: "a b", woche: w("49-2026") }) === "/schedule/month/12-2026?standort=a+b&woche=49-2026" && planPfad("employee", "49-2026", { woche: w("49-2026") }) === "/schedule/employee/49-2026", "view addresses keep location and week");
   console.log("RULES: " + n + " checks passed.");
 }

@@ -1,11 +1,8 @@
 import { redirect } from "next/navigation";
-import {
-  parseKW,
-  getCurrentKW,
-  formatKW,
-  getWeekDates,
-} from "@/lib/utils/calendar";
 import { ScheduleGridWrapper } from "@/components/schedule/schedule-grid-wrapper";
+import { berlinDate } from "@/lib/berlin";
+import { leseWoche, planPfad, wocheAm, wocheText } from "@/lib/plan-zeitraum";
+import { getWeekDates } from "@/lib/utils/calendar";
 
 interface ScheduleKWPageProps {
   params: Promise<{ kw: string }>;
@@ -16,20 +13,11 @@ interface ScheduleKWPageProps {
 export default async function ScheduleKWPage({ params, searchParams }: ScheduleKWPageProps) {
   const { kw } = await params;
   const { standort } = await searchParams;
-  const parsed = parseKW(kw);
+  const woche = leseWoche(kw);
+  if (!woche) redirect(planPfad("flexible", wocheText(wocheAm(berlinDate())), { standort }));
 
-  if (!parsed) {
-    const current = getCurrentKW();
-    redirect(`/schedule/flexible/${formatKW(current.weekNumber, current.year)}${standort ? "?standort=" + encodeURIComponent(standort) : ""}`);
-  }
-
-  const { weekNumber, year } = parsed;
+  const { weekNumber, year } = woche;
   const weekDateStrings = getWeekDates(weekNumber, year).map((d) => d.toISOString());
 
-  return (
-    <div>
-      {/* Kopfleiste, Status und Werkzeuge stecken in der Rasterkomponente. */}
-      <ScheduleGridWrapper weekNumber={weekNumber} year={year} weekDateStrings={weekDateStrings} standort={standort ?? null} />
-    </div>
-  );
+  return <ScheduleGridWrapper weekNumber={weekNumber} year={year} weekDateStrings={weekDateStrings} standort={standort ?? null} />;
 }

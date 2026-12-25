@@ -3,15 +3,17 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronLeft, ChevronRight, Moon, CalendarRange } from "lucide-react";
+import { AlertTriangle, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorMessage, json } from "@/components/workforce/client";
 import { berlinDate, isoWeek } from "@/lib/berlin";
-import { dayNames, formatKW, monthNames } from "@/lib/utils/calendar";
+import { monatAm, monatText, planPfad, wocheAm, wocheText } from "@/lib/plan-zeitraum";
+import { dayNames } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
 import type { ShiftData } from "@/types/schedule";
 import { BranchIssues } from "./branch-issues";
+import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
+import { TAG_ABSTAND, usePlanFilter, useSprungZumTag } from "./plan-rahmen";
 import { ShiftDialog } from "./shift-dialog";
 
 type MonthDay = { date: string; weekday: number; isToday: boolean; shifts: ShiftData[]; continuations: ShiftData[]; missing: number };
@@ -28,26 +30,12 @@ type MonthPlan = {
   issuesOpen: number | null;
 };
 
-/** "10-2026" <-> "2026-10" */
-function toApiMonth(month: number, year: number) {
-  return year + "-" + String(month).padStart(2, "0");
-}
-function monthPath(apiMonth: string, standort: string, offen = false) {
-  const [y, m] = apiMonth.split("-");
-  return `/schedule/month/${m}-${y}?standort=${standort}${offen ? "&offen=1" : ""}`;
-}
-function shiftMonth(apiMonth: string, offset: number) {
-  const [y, m] = apiMonth.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + offset, 1));
-  return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
-}
-function weekHref(date: string, standort: string) {
-  const w = isoWeek(date);
-  return `/schedule/flexible/${formatKW(w.weekNumber, w.year)}?standort=${standort}`;
+function weekHref(date: string, standort: string, tag?: string) {
+  return planPfad("flexible", wocheText(wocheAm(date)), { standort, tag });
 }
 /** Wochenplan mit Sprung zum Tag; auf dem Handy stehen die Tage untereinander. */
 function dayHref(date: string, standort: string) {
-  return `${weekHref(date, standort)}#tag-${date}`;
+  return weekHref(date, standort, date);
 }
 function names(shift: ShiftData) {
   return shift.bookings.map((b) => b.user.firstName + " " + b.user.lastName.charAt(0) + ".").join(", ");
@@ -58,15 +46,17 @@ function names(shift: ShiftData) {
  * Nachtschichten stehen an ihrem Beginn und reichen sichtbar in den
  * Folgetag. Fehlende Plaetze zaehlen wirksame Zuweisungen.
  */
-export function MonthGrid({ month, year, standort, offen = false }: { month: number; year: number; standort: string; offen?: boolean }) {
-  const apiMonth = toApiMonth(month, year);
-  const [nurOffen, setNurOffen] = useState(offen);
+export function MonthGrid({ month, year, standort }: { month: number; year: number; standort: string }) {
+  const apiMonth = year + "-" + String(month).padStart(2, "0");
+  const { filter, setzeFilter } = usePlanFilter();
+  const nurOffen = filter.nurOffen;
   const [openShiftId, setOpenShiftId] = useState<string | null>(null);
   const query = useQuery({
     queryKey: ["branch-month", standort, apiMonth],
     queryFn: () => json<MonthPlan>(`/api/branches/${standort}/month?monat=${apiMonth}`),
   });
   const plan = query.data;
+  useSprungZumTag(!!plan);
 
   const rows = useMemo(() => {
     if (!plan) return [];
@@ -77,124 +67,84 @@ export function MonthGrid({ month, year, standort, offen = false }: { month: num
     return result;
   }, [plan]);
 
-  if (query.error) return <ErrorMessage error={query.error} />;
-  if (!plan) return <MonthSkeleton />;
+  if (query.error) return <div className="pt-4"><ErrorMessage error={query.error} /></div>;
+  if (!plan) return <PlanLaden />;
 
-  const heuteMonat = berlinDate().slice(0, 7);
   const sichtbar = (s: ShiftData) => !nurOffen || (s.missing ?? 0) > 0;
   const openShift = plan.days.flatMap((d) => [...d.continuations, ...d.shifts]).find((s) => s.id === openShiftId);
   const offeneTage = plan.days.filter((d) => d.missing > 0);
 
   return (
-    <div className="space-y-5">
-      {/* Kopf: Standort, Monat */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="app-label">Monatsplan</p>
-          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.03em]">
-            {plan.branch.name}
-            {!plan.branch.isActive && <span className="ml-2 text-[13px] font-normal text-muted-foreground">(inaktiv)</span>}
-          </h1>
-          {plan.branch.address && <p className="text-[13px] text-muted-foreground">{plan.branch.address}</p>}
+    <>
+      <PlanLeiste>
+        <div className="flex flex-wrap items-center gap-y-1 divide-x divide-border">
+          <Kennwert zahl={plan.totals.shifts} label="Schichten" />
+          <Kennwert zahl={plan.totals.missing} label="unbesetzt" warnung />
+          {plan.access.planner && <Kennwert zahl={plan.totals.draftShifts} label="im Entwurf" />}
+          {plan.issuesOpen !== null && <Kennwert zahl={plan.issuesOpen} label={plan.issuesOpen === 1 ? "offene Meldung" : "offene Meldungen"} />}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center overflow-hidden rounded-[var(--radius)] border bg-card">
-            <Link href={monthPath(shiftMonth(apiMonth, -1), standort, nurOffen)} aria-label="Vorheriger Monat" className="flex size-8 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground">
-              <ChevronLeft className="size-4" />
-            </Link>
-            <span className="h-8 w-px bg-border" aria-hidden="true" />
-            <span className="tabular px-3 text-[14px] font-semibold">{monthNames[month - 1]} {year}</span>
-            <span className="h-8 w-px bg-border" aria-hidden="true" />
-            <Link href={monthPath(shiftMonth(apiMonth, 1), standort, nurOffen)} aria-label="Nächster Monat" className="flex size-8 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground">
-              <ChevronRight className="size-4" />
-            </Link>
-          </div>
-          {apiMonth !== heuteMonat && (
-            <Button variant="outline" size="sm" asChild>
-              <Link href={monthPath(heuteMonat, standort, nurOffen)}>Aktueller Monat</Link>
-            </Button>
-          )}
-          <Button variant="outline" size="sm" asChild>
-            <Link href={weekHref(plan.days.find((d) => d.isToday)?.date ?? plan.first, standort)}>
-              <CalendarRange className="size-3.5" />
-              Wochenplan
-            </Link>
-          </Button>
-        </div>
-      </header>
-
-      {/* Lage des Monats */}
-      <div className="app-panel flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-[13px]">
-        <span><span className="app-kennzahl text-[16px]">{plan.totals.shifts}</span> <span className="text-muted-foreground">Schichten</span></span>
-        <span className={cn(plan.totals.missing > 0 && "text-destructive")}>
-          {plan.totals.missing > 0 && <AlertTriangle className="mr-1 inline size-3.5 align-[-2px]" />}
-          <span className="app-kennzahl text-[16px]">{plan.totals.missing}</span> {plan.totals.missing === 1 ? "Platz offen" : "Plätze offen"}
-        </span>
-        {plan.access.planner && (
-          <span><span className="app-kennzahl text-[16px]">{plan.totals.draftShifts}</span> <span className="text-muted-foreground">im Entwurf</span></span>
-        )}
-        {plan.issuesOpen !== null && (
-          <span><span className="app-kennzahl text-[16px]">{plan.issuesOpen}</span> <span className="text-muted-foreground">{plan.issuesOpen === 1 ? "offene Meldung" : "offene Meldungen"}</span></span>
-        )}
-        <Button size="sm" variant={nurOffen ? "default" : "outline"} className="ml-auto" aria-pressed={nurOffen} onClick={() => setNurOffen((v) => !v)} disabled={!offeneTage.length && !nurOffen}>
+        {plan.branch.address && <p className="hidden text-[12.5px] text-muted-foreground xl:block">{plan.branch.address}</p>}
+        <Button size="sm" variant={nurOffen ? "default" : "outline"} className="ml-auto" aria-pressed={nurOffen} onClick={() => setzeFilter({ nurOffen: !nurOffen })} disabled={!offeneTage.length && !nurOffen}>
           Nur offene Plätze
         </Button>
-      </div>
+      </PlanLeiste>
 
-      {plan.totals.shifts === 0 && !plan.days[0].continuations.length ? (
-        <div className="app-panel p-6 text-[14px] text-muted-foreground">
-          {plan.access.planner ? "In diesem Monat sind keine Schichten geplant." : "Für diesen Monat ist noch kein Dienstplan veröffentlicht."}
-          {plan.access.edit && plan.branch.isActive && (
-            <> <Link className="font-medium text-primary underline-offset-4 hover:underline" href={weekHref(plan.first, standort)}>Im Wochenplan anlegen</Link></>
-          )}
+      <div className="space-y-4">
+        {plan.totals.shifts === 0 && !plan.days[0].continuations.length ? (
+          <div className="app-panel p-6 text-[14px] text-muted-foreground">
+            {plan.access.planner ? "In diesem Monat sind keine Schichten geplant." : "Für diesen Monat ist noch kein Dienstplan veröffentlicht."}
+            {plan.access.edit && plan.branch.isActive && (
+              <> <Link className="font-medium text-primary underline-offset-4 hover:underline" href={weekHref(plan.first, standort)}>Im Wochenplan anlegen</Link></>
+            )}
+          </div>
+        ) : nurOffen && !offeneTage.length ? (
+          <div className="app-panel p-6 text-[14px] text-muted-foreground">In diesem Monat sind alle Plätze besetzt.</div>
+        ) : null}
+
+        {/* Kalender ab Tablet */}
+        <div className="app-panel hidden overflow-hidden md:block">
+          <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] app-panel-kopf border-b">
+            <div className="px-2 py-2 text-[11px] font-semibold text-muted-foreground">KW</div>
+            {dayNames.map((name) => (
+              <div key={name} className="border-l px-2 py-2 text-[12px] font-semibold text-muted-foreground">{name}</div>
+            ))}
+          </div>
+          {rows.map((row, index) => {
+            const firstDate = row.find(Boolean)!.date;
+            const w = isoWeek(firstDate);
+            const week = plan.weeks.find((x) => x.year === w.year && x.weekNumber === w.weekNumber);
+            return (
+              <div key={index} className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-t first:border-t-0">
+                <div className="px-2 py-2 text-[11px] leading-tight text-muted-foreground">
+                  <Link href={weekHref(firstDate, standort)} className="tabular font-semibold text-foreground hover:underline">{w.weekNumber}</Link>
+                  {plan.access.planner && week?.isPublic === false && <p className="mt-1">Entwurf</p>}
+                </div>
+                {row.map((day, i) => day ? <DayCell key={day.date} day={day} plan={plan} standort={standort} sichtbar={sichtbar} onOpen={setOpenShiftId} /> : <div key={"leer" + i} className="border-l app-vertieft" />)}
+              </div>
+            );
+          })}
         </div>
-      ) : nurOffen && !offeneTage.length ? (
-        <div className="app-panel p-6 text-[14px] text-muted-foreground">In diesem Monat sind alle Plätze besetzt.</div>
-      ) : null}
 
-      {/* Kalender ab Tablet */}
-      <div className="app-panel hidden overflow-hidden md:block">
-        <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] app-panel-kopf border-b">
-          <div className="px-2 py-2 text-[11px] font-semibold text-muted-foreground">KW</div>
-          {dayNames.map((name) => (
-            <div key={name} className="border-l px-2 py-2 text-[12px] font-semibold text-muted-foreground">{name}</div>
+        {/* Tagesliste auf dem Handy */}
+        <div className="space-y-2 md:hidden">
+          {plan.days.filter((d) => d.shifts.some(sichtbar) || (!nurOffen && d.continuations.length)).map((day) => (
+            <div key={day.date} data-tag={day.date} className={cn("app-panel overflow-hidden", TAG_ABSTAND, day.isToday && "border-primary/50")}>
+              <Link href={dayHref(day.date, standort)} className="app-panel-kopf flex items-baseline justify-between border-b px-4 py-2">
+                <span className="text-[13px] font-semibold">{dayNames[day.weekday - 1]} {day.date.slice(8)}.{day.date.slice(5, 7)}.{day.isToday && <span className="ml-1.5 text-[11px] font-medium text-primary">heute</span>}</span>
+                {day.missing > 0 && <span className="text-[12px] font-medium text-destructive"><AlertTriangle className="mr-1 inline size-3 align-[-1px]" />{day.missing} offen</span>}
+              </Link>
+              <ul className="divide-y divide-[var(--linie-fein)]">
+                {day.continuations.map((s) => <ShiftLine key={"f" + s.id} shift={s} standort={standort} onOpen={setOpenShiftId} fortsetzung />)}
+                {day.shifts.filter(sichtbar).map((s) => <ShiftLine key={s.id} shift={s} standort={standort} onOpen={setOpenShiftId} planner={plan.access.planner} />)}
+              </ul>
+            </div>
           ))}
         </div>
-        {rows.map((row, index) => {
-          const firstDate = row.find(Boolean)!.date;
-          const w = isoWeek(firstDate);
-          const week = plan.weeks.find((x) => x.year === w.year && x.weekNumber === w.weekNumber);
-          return (
-            <div key={index} className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-t first:border-t-0">
-              <div className="px-2 py-2 text-[11px] leading-tight text-muted-foreground">
-                <Link href={weekHref(firstDate, standort)} className="tabular font-semibold text-foreground hover:underline">{w.weekNumber}</Link>
-                {plan.access.planner && week?.isPublic === false && <p className="mt-1">Entwurf</p>}
-              </div>
-              {row.map((day, i) => day ? <DayCell key={day.date} day={day} plan={plan} standort={standort} sichtbar={sichtbar} onOpen={setOpenShiftId} /> : <div key={"leer" + i} className="border-l app-vertieft" />)}
-            </div>
-          );
-        })}
-      </div>
 
-      {/* Tagesliste auf dem Handy */}
-      <div className="space-y-2 md:hidden">
-        {plan.days.filter((d) => d.shifts.some(sichtbar) || (!nurOffen && d.continuations.length)).map((day) => (
-          <div key={day.date} className={cn("app-panel overflow-hidden", day.isToday && "border-primary/50")}>
-            <Link href={dayHref(day.date, standort)} className="app-panel-kopf flex items-baseline justify-between border-b px-4 py-2">
-              <span className="text-[13px] font-semibold">{dayNames[day.weekday - 1]} {day.date.slice(8)}.{day.date.slice(5, 7)}.{day.isToday && <span className="ml-1.5 text-[11px] font-medium text-primary">heute</span>}</span>
-              {day.missing > 0 && <span className="text-[12px] font-medium text-destructive"><AlertTriangle className="mr-1 inline size-3 align-[-1px]" />{day.missing} offen</span>}
-            </Link>
-            <ul className="divide-y divide-[var(--linie-fein)]">
-              {day.continuations.map((s) => <ShiftLine key={"f" + s.id} shift={s} standort={standort} onOpen={setOpenShiftId} fortsetzung />)}
-              {day.shifts.filter(sichtbar).map((s) => <ShiftLine key={s.id} shift={s} standort={standort} onOpen={setOpenShiftId} planner={plan.access.planner} />)}
-            </ul>
-          </div>
-        ))}
+        {plan.access.manageIssues && <BranchIssues branchId={plan.branch.id} />}
+        {openShift && <ShiftDialog key={openShift.id} shift={openShift} weekHref={dayHref(openShift.date ?? plan.first, standort)} onClose={() => setOpenShiftId(null)} />}
       </div>
-
-      {plan.access.manageIssues && <BranchIssues branchId={plan.branch.id} />}
-      {openShift && <ShiftDialog key={openShift.id} shift={openShift} weekHref={dayHref(openShift.date ?? plan.first, standort)} onClose={() => setOpenShiftId(null)} />}
-    </div>
+    </>
   );
 }
 
@@ -209,7 +159,7 @@ function ShiftEntry({ shift, standort, onOpen, className, title, children }: { s
 function DayCell({ day, plan, standort, sichtbar, onOpen }: { day: MonthDay; plan: MonthPlan; standort: string; sichtbar: (s: ShiftData) => boolean; onOpen: (id: string) => void }) {
   const shifts = day.shifts.filter(sichtbar);
   return (
-    <div className={cn("min-h-[7.5rem] border-l p-1.5", day.isToday ? "bg-[var(--flaeche-heute)]" : "bg-card")}>
+    <div data-tag={day.date} className={cn("min-h-[7.5rem] border-l p-1.5", TAG_ABSTAND, day.isToday ? "bg-[var(--flaeche-heute)]" : "bg-card")}>
       <Link href={dayHref(day.date, standort)} className="flex items-baseline justify-between gap-1 rounded-sm px-0.5 hover:bg-muted" title="Im Wochenplan öffnen">
         <span className={cn("tabular text-[13px] font-semibold", day.isToday && "text-primary")}>{Number(day.date.slice(8))}</span>
         {day.missing > 0 && (
@@ -279,26 +229,8 @@ function ShiftLine({ shift, standort, onOpen, planner = false, fortsetzung = fal
   );
 }
 
-function MonthSkeleton() {
-  return (
-    <div className="space-y-4" aria-busy="true" aria-label="Monatsplan wird geladen">
-      <Skeleton className="h-12 w-72" />
-      <Skeleton className="h-12 w-full rounded-[var(--radius-panel)]" />
-      <div className="app-panel hidden overflow-hidden md:block">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="grid grid-cols-7 border-t first:border-t-0">
-            {Array.from({ length: 7 }).map((__, j) => (
-              <div key={j} className="min-h-[7.5rem] border-l p-2 first:border-l-0"><Skeleton className="h-4 w-6" /></div>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Sprungziel von der Startseite: Monat des ersten Tages mit offenen Plaetzen. */
 export function monthLinkForOpen(branchId: string, openDays: string[]) {
   const date = openDays[0] ?? berlinDate();
-  return monthPath(date.slice(0, 7), branchId, openDays.length > 0);
+  return planPfad("month", monatText(monatAm(date)), { standort: branchId }) + (openDays.length ? "&offen=1" : "");
 }

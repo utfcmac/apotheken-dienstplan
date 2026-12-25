@@ -1,77 +1,33 @@
-"use client";
-
-import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { LayoutGrid, User, CalendarDays } from "lucide-react";
+import { CalendarDays, LayoutGrid, User } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isoWeek, weekDate } from "@/lib/berlin";
-import { formatKW } from "@/lib/utils/calendar";
 
-interface ViewSwitcherProps {
-  /** Aktuelle KW wie "09-2026" (Wochenansichten) */
-  kw?: string;
-  /** Aktueller Monat wie "03-2026" (Monatsansicht) */
-  month?: string;
-  /** Standort des Plans - Planung und Monat gelten je Standort. */
-  standort?: string | null;
-}
+const ANSICHTEN = [
+  { key: "flexible", label: "Planung", icon: LayoutGrid },
+  { key: "employee", label: "Mitarbeiter", icon: User },
+  { key: "month", label: "Monat", icon: CalendarDays },
+] as const;
 
-/** Monat "MM-YYYY" zur KW "WW-YYYY" (über den Donnerstag der ISO-Woche). */
-function kwToMonth(kw: string): string {
-  const match = kw.match(/^(\d{1,2})-(\d{4})$/);
-  if (!match) return "";
-  const thursday = weekDate(Number(match[2]), Number(match[1]), 4);
-  return thursday.slice(5, 7) + "-" + thursday.slice(0, 4);
-}
+type AnsichtKey = (typeof ANSICHTEN)[number]["key"];
 
-/** KW "WW-YYYY" zum Monat "MM-YYYY" (erste Woche des Monats). */
-function monthToKw(month: string): string {
-  const match = month.match(/^(\d{1,2})-(\d{4})$/);
-  if (!match) return "";
-  const w = isoWeek(match[2] + "-" + match[1].padStart(2, "0") + "-01");
-  return formatKW(w.weekNumber, w.year);
-}
-
-export function ViewSwitcher({ kw, month, standort }: ViewSwitcherProps) {
-  const pathname = usePathname();
-  const effectiveKW = kw ?? (month ? monthToKw(month) : "");
-  const effectiveMonth = month ?? (kw ? kwToMonth(kw) : "");
-  const suffix = standort ? "?standort=" + encodeURIComponent(standort) : "";
-
-  const views = [
-    { key: "flexible", label: "Planung", icon: LayoutGrid, href: `/schedule/flexible/${effectiveKW}${suffix}` },
-    { key: "employee", label: "Mitarbeiter", icon: User, href: `/schedule/employee/${effectiveKW}${suffix}` },
-    { key: "month", label: "Monat", icon: CalendarDays, href: `/schedule/month/${effectiveMonth}${suffix}` },
-  ];
-
-  const activeView = pathname.includes("/schedule/employee")
-    ? "employee"
-    : pathname.includes("/schedule/month")
-      ? "month"
-      : "flexible";
-
+/** Segmentschalter der Ansichten: eine Kante, innen nur Haarlinien. Auf dem Handy ueber die ganze Breite. */
+export function ViewSwitcher({ aktiv, pfade }: { aktiv: AnsichtKey; pfade: Record<AnsichtKey, string> }) {
   return (
-    // Segmentschalter: eine Kante, innen nur Haarlinien.
-    <div role="group" aria-label="Ansicht" className="flex items-center overflow-hidden rounded-[var(--radius)] border bg-card">
-      {views.map((view) => {
-        const isActive = activeView === view.key;
-        const Icon = view.icon;
-        return (
-          <Link
-            key={view.key}
-            href={view.href}
-            aria-current={isActive ? "page" : undefined}
-            aria-label={view.label}
-            className={cn(
-              "flex h-8 items-center gap-1.5 border-l px-3 text-[13px] font-medium transition-colors first:border-l-0",
-              isActive ? "bg-[var(--flaeche-vertieft)] text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            )}
-          >
-            <Icon className="size-3.5" />
-            <span className="hidden sm:inline">{view.label}</span>
-          </Link>
-        );
-      })}
+    <div role="group" aria-label="Ansicht" className="flex h-9 w-full items-center overflow-hidden rounded-[var(--radius)] border bg-card lg:w-auto">
+      {ANSICHTEN.map(({ key, label, icon: Icon }) => (
+        <Link
+          key={key}
+          href={pfade[key]}
+          aria-current={aktiv === key ? "page" : undefined}
+          className={cn(
+            "flex h-full flex-1 items-center justify-center gap-1.5 border-l px-3 text-[13px] font-medium transition-colors first:border-l-0 lg:flex-none",
+            aktiv === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          )}
+        >
+          <Icon className="size-3.5" />
+          {label}
+        </Link>
+      ))}
     </div>
   );
 }

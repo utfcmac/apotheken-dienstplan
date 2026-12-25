@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -27,6 +27,7 @@ import {
  */
 export function MobileNav() {
   const pathname = usePathname();
+  const standort = useSearchParams().get("standort");
   const { data: me } = useCurrentMember();
   const unread = useUnreadCount();
   const [open, setOpen] = useState(false);
@@ -49,7 +50,7 @@ export function MobileNav() {
     >
       {items.map((item) => {
         const Icon = item.icon;
-        const active = isNavActive(item, pathname);
+        const active = isNavActive(item, pathname, standort);
         return (
           <Link
             key={item.key}
@@ -99,7 +100,7 @@ export function MobileNav() {
                   <ul>
                     {weitere.map((item) => {
                       const Icon = item.icon;
-                      const active = isNavActive(item, pathname);
+                      const active = isNavActive(item, pathname, standort);
                       const count = item.badge === "unread" ? unread : 0;
                       return (
                         <li key={item.key}>
