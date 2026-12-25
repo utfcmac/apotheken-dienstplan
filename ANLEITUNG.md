@@ -9,6 +9,22 @@
    ```
 4. Im Browser **https://localhost** öffnen. Die Zertifikatswarnung ist lokal normal.
 
+## Auf dem eigenen Mac ausprobieren
+Für den schnellen Blick ohne HTTPS und mit der erfundenen Beispielapotheke. Es ersetzt nicht den Betrieb oben. Nötig sind Docker und Node.js.
+```
+scripts/lokal-server.sh
+```
+- Danach **http://localhost:17114** öffnen und als `ina@example.org` (Leitung) oder `tom@example.org` (Mitarbeiter) anmelden. Das gemeinsame Passwort steht als `DEMO_PASSWORD` in der Datei `.env`, die beim ersten Start entsteht.
+- Der Server ist nur auf diesem Rechner erreichbar. Beenden mit Strg+C, die Datenbank läuft weiter und behält ihre Daten: `docker stop dienstplan-lokal-db` hält auch sie an.
+
+**Android-App im Emulator:**
+```
+scripts/lokal-app.sh
+```
+- Startet den Emulator, baut die App aus dem aktuellen Code, installiert und öffnet sie. Nach jeder Änderung einfach erneut ausführen, die Anmeldung bleibt erhalten.
+- Adresse in der App: `http://10.0.2.2:17114` – so heißt der eigene Rechner im Emulator. Fragt Android nach Geräten in der Nähe, „Erlauben“ wählen: Gemeint ist der Zugriff auf das eigene Netz.
+- Einmalig nötig: Java ab Version 21 und die Android-Werkzeuge in `~/Library/Android/sdk` (`cmdline-tools`, `platform-tools`, `emulator`, `platforms;android-37.2`, `build-tools;37.0.0`, `system-images;android-37.2;default;arm64-v8a`).
+
 ## Ersteinrichtung
 1. Unter **/register** Betrieb und Administratorkonto anlegen. Danach ist die Registrierung automatisch gesperrt.
 2. **Einstellungen → Abwesenheiten:** Bundesland für die Feiertage wählen.

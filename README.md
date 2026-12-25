@@ -21,6 +21,8 @@ cd android
 Mit `DIENSTPLAN_URL`, `DIENSTPLAN_EMAIL` und `DIENSTPLAN_PASSWORD` läuft zusätzlich ein Test gegen einen echten Server – nur mit Beispieldaten benutzen, er bestätigt eine Schicht.
 
 ## Entwicklung
+Schnellstart auf dem Mac mit Datenbank, Beispielapotheke und Emulator: `scripts/lokal-server.sh` und `scripts/lokal-app.sh`, siehe [ANLEITUNG.md](ANLEITUNG.md).
+
 ```bash
 cp .env.example .env      # Werte eintragen
 npm install

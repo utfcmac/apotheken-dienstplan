@@ -11,6 +11,8 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 /** Antwort des Servers mit Fehlerstatus; [message] ist fuer Menschen gedacht. */
@@ -25,6 +27,21 @@ fun serverAddress(input: String, allowHttp: Boolean): String? {
     if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
     // Kopierte Links enthalten oft noch /login oder /dashboard.
     return url.newBuilder().encodedPath("/").query(null).fragment(null).build().toString().trimEnd('/')
+}
+
+/** Steht der Server im eigenen Netz? Dann verlangt Android ab Version 17 eine Erlaubnis. Fragt den Namensdienst, nicht im Hauptthread aufrufen. */
+fun isInLocalNetwork(server: String): Boolean {
+    val host = server.toHttpUrlOrNull()?.host ?: return false
+    if (host.endsWith(".local")) return true
+    return runCatching { InetAddress.getAllByName(host).any(::isLocalAddress) }.getOrDefault(false)
+}
+
+private fun isLocalAddress(address: InetAddress): Boolean {
+    if (address.isSiteLocalAddress || address.isLinkLocalAddress) return true
+    val first = address.address[0].toInt() and 0xFF
+    val second = address.address[1].toInt() and 0xFF
+    // fc00::/7 sind private IPv6-Adressen, 100.64.0.0/10 nutzen manche Anbieter und VPNs.
+    return if (address is Inet6Address) first and 0xFE == 0xFC else first == 100 && second in 64..127
 }
 
 @Serializable private data class LoginRequest(val email: String, val password: String, val device: String)

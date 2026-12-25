@@ -9,8 +9,9 @@ import { extendHolidays } from "./src/lib/holiday-calendar";
 import { allowedRooms, type RealtimeSession } from "./src/lib/realtime";
 
 const dev = process.env.NODE_ENV !== "production";
-// Bindeadresse im Container, nicht die oeffentliche Adresse.
-const bindAdresse = "0.0.0.0";
+// Bindeadresse im Container, nicht die oeffentliche Adresse. Der lokale Betrieb
+// setzt 127.0.0.1, damit niemand sonst im Netz den Server erreicht.
+const bindAdresse = process.env.BIND_ADDRESS || "0.0.0.0";
 const port = parseInt(process.env.PORT || "3000", 10);
 
 // Next bekommt hier bewusst keine Adresse: hinter dem Reverse Proxy steht die

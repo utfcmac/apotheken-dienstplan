@@ -10,6 +10,7 @@ import de.apothekendienstplan.app.data.Session
 import de.apothekendienstplan.app.data.Start
 import de.apothekendienstplan.app.data.Vault
 import de.apothekendienstplan.app.data.explain
+import de.apothekendienstplan.app.data.isInLocalNetwork
 import de.apothekendienstplan.app.data.serverAddress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,6 +64,18 @@ class MainViewModel(
                 mutable.value = UiState.SignedIn(cached?.start, cached?.loadedAt ?: 0)
                 refresh()
             }
+        }
+    }
+
+    /** Muss vor der Anmeldung nach dem Zugriff auf das eigene Netz gefragt werden? */
+    suspend fun needsLocalNetwork(address: String): Boolean {
+        val target = serverAddress(address, allowHttp) ?: return false
+        return withContext(io) { isInLocalNetwork(target) }
+    }
+
+    fun localNetworkDenied(address: String) {
+        mutable.update {
+            if (it is UiState.SignedOut) UiState.SignedOut(address, message = "Dieser Dienstplan steht im eigenen Netz. Bitte erlaube der App in den Android-Einstellungen den Zugriff auf Geräte in der Nähe.") else it
         }
     }
 
