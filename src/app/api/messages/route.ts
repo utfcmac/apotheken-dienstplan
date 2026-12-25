@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { api, body, ApiError } from "@/lib/api";
+import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSee, requireAccess, visiblePeople } from "@/lib/access";
 import { recipientsFor, shiftVisibleForMessage } from "@/lib/messages";
@@ -33,6 +33,33 @@ export async function GET(request: NextRequest) {
     if (deleted) return { messages };
     const unreadCount = await db.messageRecipient.count({ where: { userId: a.userId, isRead: false, isDeleted: false, message: { organizationId: a.orgId } } });
     return { messages, unreadCount };
+  });
+}
+
+const emptySchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(5000) });
+
+/**
+ * DELETE /api/messages - Nachrichten aus dem eigenen Papierkorb endgültig löschen.
+ * Der Browser nennt die angezeigten Nachrichten: Was inzwischen dazugekommen oder
+ * wiederhergestellt ist, bleibt. Andere Beteiligte behalten ihre Kopie.
+ */
+export async function DELETE(request: NextRequest) {
+  return api(async () => {
+    const a = await requireAccess();
+    const { ids } = await body(request, emptySchema);
+    const deleted = await serial(async (tx) => {
+      const own = await tx.messageRecipient.findMany({
+        where: { messageId: { in: ids }, userId: a.userId, isDeleted: true, message: { organizationId: a.orgId } },
+        select: { messageId: true },
+      });
+      const messageIds = own.map((r) => r.messageId);
+      await tx.messageRecipient.deleteMany({ where: { messageId: { in: messageIds }, userId: a.userId } });
+      // Ohne Kopien verschwindet die Nachricht ganz.
+      await tx.message.deleteMany({ where: { id: { in: messageIds }, senderDeleted: true, recipients: { none: {} } } });
+      return messageIds.length;
+    });
+    if (!deleted) throw new ApiError("Hier liegt nichts mehr im Papierkorb. Bitte neu laden.", 404);
+    return { deleted };
   });
 }
 

@@ -95,6 +95,15 @@ export async function securityTests(t: TestContext) {
   await admin.request("/api/messages/" + message.id, "GET", undefined, 404);
   await staff.request("/api/messages/" + message.id, "DELETE");
   await staff.request("/api/messages/" + message.id, "GET", undefined, 404);
+  const [binned, kept, shared] = await Promise.all(["Weg", "Bleibt", "Für beide"].map(async (subject) => (await admin.request("/api/messages", "POST", { subject, body: "Test", recipientIds: subject === "Für beide" ? [users.secMobile.id, users.secAdmin2.id] : [users.secMobile.id] }, 201)).message.id as string));
+  for (const id of [binned, shared]) await staff.request("/api/messages/" + id, "PATCH", { isDeleted: true });
+  await admin.request("/api/messages/" + binned, "DELETE");
+  await second.request("/api/messages", "DELETE", { ids: [binned, kept, shared] }, 404);
+  check((await staff.request("/api/messages?folder=trash")).messages.length === 2, "nobody empties the trash of others");
+  check((await staff.request("/api/messages", "DELETE", { ids: [binned, kept, shared] })).deleted === 2 && (await staff.request("/api/messages?folder=trash")).messages.length === 0, "emptying the trash removes its messages");
+  await staff.request("/api/messages/" + shared, "GET", undefined, 404);
+  check((await staff.request("/api/messages")).messages.some((m: any) => m.id === kept), "emptying the trash leaves the inbox alone");
+  check((await second.request("/api/messages")).messages.some((m: any) => m.id === shared) && (await admin.request("/api/messages?folder=sent")).messages.some((m: any) => m.id === shared), "other people keep their copy");
 
   // --- Mehrere Betriebe ---------------------------------------------------
   await admin.request("/api/employees/" + users.secMobile.memberId, "PATCH", { phone: "0123 456" });
