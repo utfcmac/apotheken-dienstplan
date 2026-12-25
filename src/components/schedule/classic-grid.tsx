@@ -193,6 +193,7 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
                                 >
                                   <span className={cn(booking.unavailable && "line-through")}>{booking.user.firstName} {booking.user.lastName}</span>
                                   {booking.unavailable && <span className="block font-medium text-destructive">fällt aus</span>}
+                                  {booking.stepsIn && !booking.unavailable && <span className="block text-muted-foreground">springt ein</span>}
                                 </div>
                               )),
                               (shift.missing ?? 0) > 0 && (
