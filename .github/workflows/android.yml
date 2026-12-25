@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   app:
-    runs-on: ubuntu-latest
+    # Eigener Runner auf dem Proxmox. Android SDK und Gradle-Zwischenspeicher liegen dort dauerhaft.
+    runs-on: [self-hosted, proxmox, android]
     timeout-minutes: 25
     defaults:
       run:
@@ -22,7 +23,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
       - name: Testen und bauen
         run: |
           set -o pipefail
