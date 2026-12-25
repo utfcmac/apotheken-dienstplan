@@ -9,6 +9,7 @@ import { dateLabel } from "@/components/workforce/client";
 import type { ShiftData } from "@/types/schedule";
 import { ShiftCard } from "./shift-card";
 import { ShiftForm } from "./shift-form";
+import { plaetzeFehlen } from "./unbesetzt";
 
 /** Eine einzelne Schicht ausserhalb des Wochenplans: besetzen und bearbeiten mit denselben Bausteinen wie dort. */
 export function ShiftDialog({ shift, weekHref, onClose }: { shift: ShiftData; weekHref: string; onClose: () => void }) {
@@ -26,7 +27,7 @@ export function ShiftDialog({ shift, weekHref, onClose }: { shift: ShiftData; we
           <DialogHeader>
             <DialogTitle>{shift.date ? dateLabel(shift.date) : "Schicht"}, {shift.shiftFrom}–{shift.shiftTo}</DialogTitle>
             <DialogDescription>
-              {missing > 0 ? `${missing} ${missing === 1 ? "Platz fehlt" : "Plätze fehlen"} noch.` : "Alle Plätze sind besetzt."}
+              {missing > 0 ? `${plaetzeFehlen(missing)} noch.` : "Alle Plätze sind besetzt."}
             </DialogDescription>
           </DialogHeader>
           <ShiftCard shift={shift} canEdit={!!shift.can?.edit} onEdit={() => setEditing(true)} />

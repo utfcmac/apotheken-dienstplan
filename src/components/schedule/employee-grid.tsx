@@ -9,6 +9,7 @@ import { cn, stundenText } from "@/lib/utils";
 import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
 import { ErrorMessage } from "@/components/workforce/client";
 import { PrintButton } from "./print-button";
+import { plaetzeFehlen, UNBESETZT_RAHMEN, UNBESETZT_TEXT } from "./unbesetzt";
 import { creditedMinutes } from "@/lib/berlin";
 import type { ScheduleData, ShiftData, BookingUser } from "@/types/schedule";
 
@@ -72,6 +73,8 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
     );
   }, [shifts]);
 
+  const unbesetzt = shifts.filter((s) => (s.missing ?? 0) > 0);
+
   if (isLoading) {
     return <PlanLaden />;
   }
@@ -83,6 +86,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
       <div className="flex flex-wrap items-center divide-x divide-border">
         <Kennwert zahl={employees.length} label="eingeteilt" />
         <Kennwert zahl={shifts.length} label="Schichten" />
+        <Kennwert zahl={unbesetzt.reduce((summe, s) => summe + (s.missing ?? 0), 0)} label="unbesetzt" warnung />
       </div>
       <div className="ml-auto"><PrintButton /></div>
     </PlanLeiste>
@@ -203,6 +207,26 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                 </td>
               </tr>
             ))}
+            {/* Offene Plaetze haben keine Person und bekaemen sonst in dieser Ansicht keine Zeile. */}
+            {unbesetzt.length > 0 && (
+              <tr className="border-t">
+                <th scope="row" className={cn("border-r px-3 py-2 text-left align-middle text-xs", UNBESETZT_TEXT)}>Unbesetzt</th>
+                {weekDates.map((date, idx) => (
+                  <td key={idx} className={cn("min-w-[100px] border-r px-2 py-1.5 text-center align-middle print:min-w-0", isToday(date) && "bg-primary/[0.03]")}>
+                    <div className="space-y-1">
+                      {unbesetzt.filter((s) => s.dayOfWeek === idx + 1).map((s) => (
+                        <div key={s.id} title={[s.branch?.name, s.title].filter(Boolean).join(" · ")} className={cn("mx-auto w-fit rounded border px-1.5 py-0.5 text-[11px]", UNBESETZT_RAHMEN)}>
+                          <span className="tabular">{s.shiftFrom}–{s.shiftTo}</span>{s.kind === "NIGHT_DUTY" && " Notdienst"}
+                          <span className={cn("block", UNBESETZT_TEXT)}>{plaetzeFehlen(s.missing ?? 0)}</span>
+                          {!standort && s.branch && <span className="block max-w-[110px] truncate text-[10px] text-muted-foreground">{s.branch.name}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </td>
+                ))}
+                <td />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
