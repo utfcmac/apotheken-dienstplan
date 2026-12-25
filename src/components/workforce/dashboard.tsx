@@ -270,7 +270,7 @@ function Tausch({ shift, action, size = "xs" }: { shift: OwnShift; action: Actio
     );
   }
   if (!shift.canSwap) return null;
-  return <Button size={size} variant="ghost" disabled={action.isPending} onClick={() => action.mutate({ url: "/api/mod-requests", data: { shiftId: shift.id, kind: "SWAP" }, message: "Schicht zum Tausch angeboten" })}>Zum Tausch anbieten</Button>;
+  return <Button size={size} variant="ghost" title="Zum Tausch anbieten" disabled={action.isPending} onClick={() => action.mutate({ url: "/api/mod-requests", data: { shiftId: shift.id, kind: "SWAP" }, message: "Schicht zum Tausch angeboten" })}>{size === "xs" ? "Tauschen" : "Zum Tausch anbieten"}</Button>;
 }
 
 function EigeneZeile({ shift, userId, action }: { shift: OwnShift; userId: string; action: Action }) {

@@ -35,6 +35,12 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
   const drafts = data?.shifts.filter((s) => s.open && !s.isPublic).length ?? 0;
   const day = (id: string) => { const s = data!.shifts.find((x) => x.shiftId === id)!; return dateLabel(s.date); };
 
+  /** Die kuerzere Aufzaehlung: welche Tage gehen oder welche nicht. */
+  const part = (fits: Fit[]) => {
+    const missing = picked.filter((s) => !fits.some((f) => f.shiftId === s.shiftId));
+    return missing.length < fits.length ? `, nicht ${missing.map((s) => dateLabel(s.date)).join("; ")}` : `: ${fits.map((f) => day(f.shiftId)).join("; ")}`;
+  };
+
   async function send() {
     setBusy(true);
     try {
@@ -95,7 +101,7 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
                             <span className="min-w-0">
                               <span className="block text-[14px] font-medium">{p.name}{p.position && <span className="font-normal text-muted-foreground"> · {p.position}</span>}</span>
                               <span className="block text-[12.5px] text-muted-foreground">
-                                {[p.fits.length === picked.length ? (picked.length === 1 ? "kann diese Schicht" : `kann alle ${picked.length} Schichten`) : `kann ${p.fits.length} von ${picked.length}: ${p.fits.map((f) => day(f.shiftId)).join("; ")}`, p.balanceMinutes !== null && "Konto " + signedHours(p.balanceMinutes), waiting && `${waiting} schon gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}
+                                {[p.fits.length === picked.length ? (picked.length === 1 ? "kann diese Schicht" : `kann alle ${picked.length} Schichten`) : `kann ${p.fits.length} von ${picked.length}${part(p.fits)}`, p.balanceMinutes !== null && "Konto " + signedHours(p.balanceMinutes), waiting && `${waiting} schon gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}
                               </span>
                               {p.fits.some((f) => f.dayOff) && <span className="block text-[12.5px] text-muted-foreground">Hat sonst frei: {p.fits.filter((f) => f.dayOff).map((f) => day(f.shiftId)).join("; ")}</span>}
                               {care.length > 0 && <span className="block text-[12.5px] text-warn">{care.length === 1 ? `${day(care[0].shiftId)}: ${care[0].warnings.join(" · ")}` : `Bei ${care.length} Schichten gibt es Hinweise zu Ruhe- oder Arbeitszeit (${care.map((f) => day(f.shiftId)).join("; ")})`}</span>}

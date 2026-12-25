@@ -19,6 +19,8 @@ type Candidate = { userId: string; name: string; position: string | null; dayOff
 
 const STATES: Record<Offer["state"], string> = { OPEN: "gefragt", ACCEPTED: "zugesagt", DECLINED: "abgesagt", CLOSED: "nicht mehr nötig" };
 
+const absentText = (o: Outage) => o.absent.join(", ") + (o.absent.length > 1 ? " fallen aus" : " fällt aus");
+
 /** Ausfälle nach Person, in der Reihenfolge der ersten betroffenen Schicht. */
 function byPerson(list: Outage[]) {
   const groups = new Map<string, Outage[]>();
@@ -42,37 +44,45 @@ export function Outages() {
       </div>
       {list.length ? (
         <div className="space-y-3">
-          {byPerson(list).map(([key, shifts]) => (
-            <div key={key} className="app-panel overflow-hidden">
-              {shifts.length > 1 && (
-                <div className="app-panel-kopf flex flex-wrap items-center gap-3 border-b px-4 py-2.5">
-                  <p className="min-w-0 flex-1 text-[14px] font-semibold">{shifts[0].absent.join(", ")} <span className="tabular font-normal text-muted-foreground">· {shifts.length} Schichten, {dateLabel(shifts[0].date)} bis {dateLabel(shifts[shifts.length - 1].date)}</span></p>
-                  <Button size="sm" onClick={() => setMany(shifts)}><CalendarRange className="size-3.5" />Ersatz für alle suchen</Button>
-                </div>
-              )}
-              <ul className="divide-y divide-[var(--linie-fein)]">
-                {shifts.map((o) => {
-                  const waiting = o.offers.filter((x) => x.state === "OPEN").length, no = o.offers.filter((x) => x.state === "DECLINED").length;
-                  return (
-                    <li key={o.shiftId} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                      <AlertTriangle className="size-4 shrink-0 text-destructive" />
-                      <div className="min-w-0 flex-1">
-                        <p className="tabular text-[14px] font-medium">{dateLabel(o.date)} · {o.shiftFrom}–{o.shiftTo} · {o.branch.name}{o.title ? " · " + o.title : ""}</p>
-                        <p className="text-[13px] text-muted-foreground">{[o.absent.join(", ") + (o.absent.length > 1 ? " fallen aus" : " fällt aus"), o.requiredQualifications.length && "verlangt: " + o.requiredQualifications.join(", "), !o.isPublic && "Entwurf", waiting && `${waiting} gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}</p>
-                      </div>
-                      <Button size="sm" variant={shifts.length > 1 ? "outline" : "default"} onClick={() => setShiftId(o.shiftId)}><UserRoundSearch className="size-3.5" />Ersatz suchen</Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          {byPerson(list).map(([key, shifts]) => <OutageGroup key={key} shifts={shifts} onAll={() => setMany(shifts)} onOne={setShiftId} />)}
         </div>
       ) : <p className="text-[13px] text-muted-foreground">In den nächsten vier Wochen fällt niemand aus, der eingeteilt ist.</p>}
       {many && <ReplacementForAll shiftIds={many.map((o) => o.shiftId)} name={many[0].absent.join(", ")} onClose={() => setMany(null)} />}
       {shiftId && <ReplacementDialog shiftId={shiftId} onClose={() => setShiftId("")} />}
       <AbsenceForm open={form} onOpenChange={setForm} employees={people.data?.people} title="Ausfall eintragen" />
     </section>
+  );
+}
+
+/** Ausfall einer Person; bei mehreren Schichten mit gemeinsamer Suche und gekuerzter Liste. */
+function OutageGroup({ shifts, onAll, onOne }: { shifts: Outage[]; onAll: () => void; onOne: (shiftId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const many = shifts.length > 1, shown = open || shifts.length <= 5 ? shifts : shifts.slice(0, 4);
+  return (
+    <div className="app-panel overflow-hidden">
+      {many && (
+        <div className="app-panel-kopf flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
+          <p className="min-w-0 flex-1 basis-52 text-[14px] font-semibold">{absentText(shifts[0])} <span className="tabular font-normal text-muted-foreground">· {shifts.length} Schichten, {dateLabel(shifts[0].date)} bis {dateLabel(shifts[shifts.length - 1].date)}</span></p>
+          <Button size="sm" onClick={onAll}><CalendarRange className="size-3.5" />Ersatz für alle suchen</Button>
+        </div>
+      )}
+      <ul className="divide-y divide-[var(--linie-fein)]">
+        {shown.map((o) => {
+          const waiting = o.offers.filter((x) => x.state === "OPEN").length, no = o.offers.filter((x) => x.state === "DECLINED").length;
+          return (
+            <li key={o.shiftId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <AlertTriangle className="size-4 shrink-0 text-destructive" />
+              <div className="min-w-0 flex-1">
+                <p className="tabular text-[14px] font-medium">{dateLabel(o.date)} · {o.shiftFrom}–{o.shiftTo} · {o.branch.name}{o.title ? " · " + o.title : ""}</p>
+                <p className="text-[13px] text-muted-foreground">{[!many && absentText(o), o.requiredQualifications.length && "verlangt: " + o.requiredQualifications.join(", "), !o.isPublic && "Entwurf", waiting && `${waiting} gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}</p>
+              </div>
+              <Button size="sm" variant={many ? "outline" : "default"} onClick={() => onOne(o.shiftId)}><UserRoundSearch className="size-3.5" />Ersatz suchen</Button>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length < shifts.length && <button type="button" className="w-full border-t px-4 py-2.5 text-left text-[13px] font-medium text-primary hover:bg-[var(--flaeche-kopf)]" onClick={() => setOpen(true)}>{shifts.length - shown.length} weitere anzeigen</button>}
+    </div>
   );
 }
 
