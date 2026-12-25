@@ -9,18 +9,21 @@ import { planIssues } from "@/lib/plan-checks";
 
 const input = z.object({ shiftId: z.string().min(1), userId: z.string().min(1) });
 
+/** agreed: Die Person hat zugesagt, obwohl sie eigentlich nicht da ist. */
+const bookInput = input.extend({ agreed: z.boolean().default(false) });
+
 /** Besetzen: Recht "Schichten bearbeiten" am Standort und - fuer Manager - eine Zuordnung mit "Einplanen". */
 export async function POST(request: Request) {
   return api(async () => {
     const a = await requireAccess();
-    const data = await body(request, input);
+    const data = await body(request, bookInput);
     const { booking, shift } = await serial(async tx => {
       const target = await tx.shift.findFirst({ where: { id: data.shiftId, deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null } }, include: { schedule: true } });
       if (!target) throw new ApiError("Schicht nicht gefunden.", 404);
       assertCan(a, "EDIT_SHIFTS", target.schedule.branchId);
       const allowed = assignableUserIds(a);
       if (allowed && !allowed.includes(data.userId)) throw new ApiError("Diese Person ist dir nicht zum Einplanen zugeordnet.", 403);
-      return assign(tx, a, data.shiftId, data.userId);
+      return assign(tx, a, data.shiftId, data.userId, data.agreed);
     });
     emitToBranch(a.orgId, shift.schedule.branchId, "booking:changed", [data.userId]);
     // Hinweise blockieren nicht - die Planung entscheidet.

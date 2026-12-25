@@ -37,7 +37,7 @@ Ohne Freigabe sehen Mitarbeitende nur ihre eigenen Schichten, Zeiten und Abwesen
 
 ## Dienstplan erstellen
 1. Eine typische Woche anlegen. Verlangt eine Schicht eine Qualifikation, gilt sie für alle Plätze dieser Schicht.
-2. **Automatisch besetzen** macht einen Vorschlag für offene Plätze; einzelne Zeilen lassen sich abwählen.
+2. **Automatisch besetzen** macht einen Vorschlag für offene Plätze und für Schichten, in denen jemand ausfällt („statt …“); einzelne Zeilen lassen sich abwählen.
 3. Hinweise über dem Plan prüfen: fehlende Mindestbesetzung, Ruhezeit unter 11 Stunden, mehr als 10 Stunden am Tag oder 48 in der Woche, fehlende Pausen, Überschreitung der Vertragszeit. Hinweise blockieren nichts.
    - **Personen vor Ort:** Über den Schichten jedes Tages zeigt eine Kurve, wie viele Leute wann da sind. Rot schraffiert heißt: Mindestbesetzung nicht erreicht, die gestrichelte Linie ist die Mindestzahl aller Personen. Ein Klick öffnet den Tag mit einem Balken je Person und dem Weg zu „Wer kann?“. Im Monatsplan steht dieselbe Kurve als flaches Band. Die Linie braucht unter **Standorte** eine Regel mit leerer Qualifikation, zum Beispiel „mindestens 3“. Pausen haben im Plan keine Uhrzeit und sind nicht abgezogen.
 4. **Woche kopieren** übernimmt die Woche in kommende Wochen, auch im Wechsel. Danach **Veröffentlichen**: Alle Eingeteilten bekommen eine Nachricht.
@@ -57,8 +57,12 @@ Bei mehreren Schichten fragt **Ersatz für alle suchen** in einem Schritt: Jede 
 
 Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
 
-## Schichten tauschen
-Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Übernehmen können Personen mit passender Qualifikation und der Freigabe für offene Schichten an diesem Standort, im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt.
+**Wenn jemand einspringt, der eigentlich nicht da ist:** Wer für die Zeit als „nicht verfügbar“ oder nur für andere Uhrzeiten eingetragen ist, steht unten unter **Eigentlich nicht da**, mit Grund. Du kannst diese Personen fragen. Eingeteilt werden sie erst, wenn sie zusagen, oder wenn du nach einem Telefonat **Hat zugesagt** wählst. Dann bekommt die Person eine Nachricht, im Plan steht „springt ein“, und das Protokoll hält fest, wer die Zusage eingetragen hat. „Automatisch besetzen“ teilt diese Personen nie ein. Unter **Nicht möglich** steht, wer auch mit Zusage nicht geht, zum Beispiel wegen Krankheit, Urlaub oder fehlender Qualifikation. Will jemand aus dem Urlaub einspringen, kürze zuerst den Urlaub.
+
+## Schichten anfragen und tauschen
+Offene Schichten lassen sich auf der Startseite und im Wochenplan mit **Übernahme anfragen** anfragen, auf Wunsch mit einer Nachricht an die Leitung. Die Leitung entscheidet auf der Startseite oder direkt in der Schicht; **Nur Anfragen** zeigt im Wochenplan nur diese Schichten.
+
+Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Wer passend qualifiziert und frei ist und die Freigabe „Offene Schichten sehen und anfragen“ für diesen Standort hat, bekommt eine Nachricht ohne Namen und Grund. Kann niemand übernehmen, steht das nach dem Anbieten dabei. Übernommen wird im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt.
 
 ## Urlaub
 - Beim Eintragen und Genehmigen steht, ob die Mindestbesetzung noch reicht, welche Schichten betroffen sind, wer gleichzeitig fehlt und wie viel Urlaub übrig bleibt. Es wird gewarnt, nicht blockiert.
@@ -81,7 +85,7 @@ Gründe von Abwesenheiten und Zeitkorrekturen und Inhalte persönlicher Nachrich
 Mitarbeitende können in der App:
 - ihre veröffentlichten Schichten der nächsten 60 Tage sehen (auch ohne Netz) und bestätigen,
 - auf „Kannst du einspringen?“ antworten; eine Zusage teilt sofort ein,
-- Urlaub und andere Abwesenheiten beantragen, offene Anträge zurückziehen und den Resturlaub sehen,
+- unter **Abwesenheit** Urlaub, Krankheit und anderes melden, offene Einträge zurückziehen und den Resturlaub sehen,
 - Überstunden und Minusstunden melden, wenn der Dienstplan als geleistet gilt (siehe „Überstunden ohne Stempeln“),
 - ein- und ausstempeln, mit Pausen. Das braucht Internet, es zählt die Uhrzeit des Servers. Vergessene Stempel korrigiert man im Browser.
 

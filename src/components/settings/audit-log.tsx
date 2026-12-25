@@ -11,7 +11,7 @@ export function AuditLog() {
   const entries = query.data?.entries;
   return (
     <div className="space-y-6">
-      <div><h2 className="text-xl font-semibold">Protokoll</h2><p className="mt-1 text-sm text-muted-foreground">Wer hat Konten, Rollen oder Rechte geändert? Gezeigt werden die letzten 200 Änderungen.</p></div>
+      <div><h2 className="text-xl font-semibold">Protokoll</h2><p className="mt-1 text-sm text-muted-foreground">Wer hat Konten, Rollen oder Rechte geändert, wer hat eine Zusage zum Einspringen eingetragen? Gezeigt werden die letzten 200 Einträge.</p></div>
       <ErrorMessage error={query.error} />
       {query.isLoading && <p className="text-sm text-muted-foreground">Lädt …</p>}
       {entries && (

@@ -15,7 +15,9 @@ import { ReplacementForAll } from "./replacement-all";
 
 type Offer = { id: string; state: "OPEN" | "ACCEPTED" | "DECLINED" | "CLOSED"; name: string };
 type Outage = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; isPublic: boolean; branch: { name: string }; requiredQualifications: string[]; absent: string[]; absentIds: string[]; offers: Offer[] };
-type Candidate = { userId: string; name: string; position: string | null; dayOff: boolean; warnings: string[]; plannedMinutes: number; balanceMinutes: number | null; offer: Offer["state"] | null };
+type Candidate = { userId: string; name: string; position: string | null; dayOff: boolean; warnings: string[]; plannedMinutes: number; balanceMinutes: number | null; offer: Offer["state"] | null; away: string | null };
+/** Geht auch mit Zusage nicht; der Grund steht dabei. */
+type Blocked = { userId: string; name: string; position: string | null; reason: string; absent: boolean };
 
 const STATES: Record<Offer["state"], string> = { OPEN: "gefragt", ACCEPTED: "zugesagt", DECLINED: "abgesagt", CLOSED: "nicht mehr nötig" };
 
@@ -86,11 +88,13 @@ function OutageGroup({ shifts, onAll, onOne }: { shifts: Outage[]; onAll: () => 
   );
 }
 
+type Search = { isPublic: boolean; open: boolean; text: string; candidates: Candidate[]; away: Candidate[]; blocked: Blocked[] };
+
 export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClose: () => void }) {
-  const query = useQuery({ queryKey: ["schedule", "replacements", shiftId], queryFn: () => json<{ isPublic: boolean; open: boolean; text: string; candidates: Candidate[] }>(`/api/shifts/${shiftId}/replacements`) });
+  const query = useQuery({ queryKey: ["schedule", "replacements", shiftId], queryFn: () => json<Search>(`/api/shifts/${shiftId}/replacements`) });
   const client = useQueryClient();
   const [chosen, setChosen] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false);
-  const data = query.data, list = data?.candidates ?? [];
+  const data = query.data, list = data?.candidates ?? [], away = data?.away ?? [], blocked = data?.blocked ?? [];
   async function send(body: unknown, done: (count: number) => string, close: boolean) {
     setBusy(true);
     try {
@@ -101,6 +105,13 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
       if (close) onClose();
     } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
   }
+  const row = (c: Candidate) => (
+    <CandidateRow key={c.userId} person={c} askable={!!data?.isPublic && c.offer !== "OPEN" && c.offer !== "DECLINED"} chosen={chosen.has(c.userId)} onToggle={() => setChosen((old) => { const next = new Set(old); if (!next.delete(c.userId)) next.add(c.userId); return next; })}>
+      {c.away
+        ? <Button size="sm" variant="outline" disabled={busy} title="Hat am Telefon oder persönlich zugesagt" onClick={() => send({ mode: "agreed", userId: c.userId }, () => c.name + " springt ein", true)}>Hat zugesagt</Button>
+        : <Button size="sm" variant="outline" disabled={busy} onClick={() => send({ mode: "assign", userId: c.userId }, () => c.name + " ist eingeteilt", true)}>Einteilen</Button>}
+    </CandidateRow>
+  );
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-2xl">
@@ -112,33 +123,61 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
         {query.isPending && <p className="text-sm">Lädt …</p>}
         {data && !data.open && <p className="text-sm text-ok">Diese Schicht ist inzwischen besetzt.</p>}
         {data && !data.isPublic && <p className="text-sm text-muted-foreground">Der Plan ist noch ein Entwurf. Du kannst direkt einteilen, aber noch niemanden fragen.</p>}
-        {data?.open && (list.length ? (
-          <ul className="max-h-[50vh] divide-y overflow-y-auto rounded-[var(--radius)] border">
-            {list.map((c) => {
-              const askable = data.isPublic && c.offer !== "OPEN" && c.offer !== "DECLINED";
-              return (
-                <li key={c.userId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                  <label className="flex min-w-0 flex-1 items-start gap-3">
-                    <input type="checkbox" className="mt-1" disabled={!askable} checked={chosen.has(c.userId)} onChange={() => setChosen((old) => { const next = new Set(old); if (!next.delete(c.userId)) next.add(c.userId); return next; })} />
-                    <span className="min-w-0">
-                      <span className="block text-[14px] font-medium">{c.name}{c.position && <span className="font-normal text-muted-foreground"> · {c.position}</span>}</span>
-                      <span className="block text-[12.5px] text-muted-foreground">{[c.balanceMinutes !== null && "Konto " + signedHours(c.balanceMinutes), `${(c.plannedMinutes / 60).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Std. in dieser Woche`, c.dayOff && "hat sonst frei"].filter(Boolean).join(" · ")}</span>
-                      {c.warnings.map((w) => <span key={w} className="block text-[12.5px] text-warn">{w}</span>)}
-                    </span>
-                  </label>
-                  {c.offer && <Badge variant="secondary">{STATES[c.offer]}</Badge>}
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => send({ mode: "assign", userId: c.userId }, () => c.name + " ist eingeteilt", true)}>Einteilen</Button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : <p className="text-sm text-muted-foreground">Niemand mit passender Qualifikation ist zu dieser Zeit frei.</p>)}
+        {data?.open && (
+          <div className="max-h-[55vh] space-y-4 overflow-y-auto">
+            {list.length ? <ul className={LIST}>{list.map(row)}</ul> : <p className="text-sm text-muted-foreground">Niemand mit passender Qualifikation ist zu dieser Zeit frei.</p>}
+            {away.length > 0 && (
+              <section aria-labelledby="eigentlich-nicht-da" className="space-y-1.5">
+                <h3 id="eigentlich-nicht-da" className="text-[14px] font-semibold">Eigentlich nicht da</h3>
+                <p className="text-[12.5px] text-muted-foreground">{data.isPublic ? "Du kannst sie trotzdem fragen. Eingeteilt werden sie erst, wenn sie zusagen." : "Eingeteilt werden sie nur, wenn sie zugesagt haben."}</p>
+                <ul className={LIST}>{away.map(row)}</ul>
+              </section>
+            )}
+            {blocked.length > 0 && (
+              <details open={!list.length && !away.length}>
+                <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground">Nicht möglich ({blocked.length})</summary>
+                <ul className={cn(LIST, "mt-1.5")}>
+                  {blocked.map((p) => (
+                    <li key={p.userId} className="px-3 py-2">
+                      <span className="block text-[14px]">{p.name}{p.position && <span className="text-muted-foreground"> · {p.position}</span>}</span>
+                      <span className="block text-[12.5px] text-muted-foreground">{p.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+                {blocked.some((p) => p.absent) && <p className="mt-1.5 text-[12.5px] text-muted-foreground">Will jemand aus dem Urlaub einspringen, kürze zuerst den Urlaub unter „Abwesenheiten“.</p>}
+              </details>
+            )}
+          </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Schließen</Button>
-          {data?.open && data.isPublic && list.length > 0 && <Button disabled={busy || !chosen.size} onClick={() => send({ mode: "ask", userIds: [...chosen] }, (n) => `${n} ${n === 1 ? "Person" : "Personen"} gefragt`, false)}>{chosen.size ? `${chosen.size} fragen` : "Ausgewählte fragen"}</Button>}
+          {data?.open && data.isPublic && list.length + away.length > 0 && <Button disabled={busy || !chosen.size} onClick={() => send({ mode: "ask", userIds: [...chosen] }, (n) => `${n} ${n === 1 ? "Person" : "Personen"} gefragt`, false)}>{chosen.size ? `${chosen.size} fragen` : "Ausgewählte fragen"}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const LIST = "divide-y rounded-[var(--radius)] border";
+
+/** Eine Person zum Ankreuzen; children ist der Knopf zum direkten Einteilen. */
+function CandidateRow({ person: c, askable, chosen, onToggle, children }: { person: Candidate; askable: boolean; chosen: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+      <label className="flex min-w-0 flex-1 basis-52 items-start gap-3">
+        <input type="checkbox" className="mt-1" disabled={!askable} checked={chosen} onChange={onToggle} />
+        <span className="min-w-0">
+          <span className="block text-[14px] font-medium">{c.name}{c.position && <span className="font-normal text-muted-foreground"> · {c.position}</span>}</span>
+          {c.away && <span className="block text-[12.5px] font-medium text-warn">{c.away}</span>}
+          <span className="block text-[12.5px] text-muted-foreground">{[c.balanceMinutes !== null && "Konto " + signedHours(c.balanceMinutes), `${(c.plannedMinutes / 60).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Std. in dieser Woche`, c.dayOff && "hat sonst frei"].filter(Boolean).join(" · ")}</span>
+          {c.warnings.map((w) => <span key={w} className="block text-[12.5px] text-warn">{w}</span>)}
+        </span>
+      </label>
+      <span className="ml-auto flex items-center gap-2">
+        {c.offer && <Badge variant="secondary">{STATES[c.offer]}</Badge>}
+        {children}
+      </span>
+    </li>
   );
 }
 

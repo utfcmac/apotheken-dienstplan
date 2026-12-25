@@ -7,7 +7,7 @@ import { branchIds, canStaff, type Access } from "./access";
 import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
 import { personIssues } from "./checks";
 import { shiftsAround, toCheckShift, weekDays } from "./plan-checks";
-import { assign, assignableUserIds, assignmentProblems, checkAssignment, ineffectiveBookings, loadAssignmentData, notify, publicUser, shiftInclude, shiftText, type ShiftWithRelations } from "./planning";
+import { assign, assignableUserIds, assignmentObstacles, checkAssignment, ineffectiveBookings, loadAssignmentData, notify, publicUser, shiftInclude, shiftText, type Obstacle, type ShiftWithRelations } from "./planning";
 
 type Tx = Prisma.TransactionClient;
 
@@ -61,7 +61,15 @@ async function freePlace(tx: Tx, orgId: string, shift: ShiftWithRelations) {
   return placeIn(shift, await ineffectiveBookings(tx, orgId, [shift]));
 }
 
-/** Wer welche dieser Schichten uebernehmen kann - einmal geladen fuer alle. */
+/** Gesperrt, auch wenn die Person zusagt. */
+const isBlocked = (obstacles: Obstacle[]) => obstacles.some((o) => o.kind !== "away");
+const reasons = (list: string[]) => [...new Set(list)].join(", ");
+
+/**
+ * Wer welche dieser Schichten uebernehmen kann - einmal geladen fuer alle.
+ * away nennt, warum jemand eigentlich nicht da ist; blocked, wer trotz Zusage
+ * nicht geht. Die Art einer Abwesenheit steht nur dabei, wer sie sehen darf.
+ */
 async function suitable(a: Access, shifts: ShiftWithRelations[]) {
   const allowed = assignableUserIds(a), today = berlinDate();
   const members = await db.organizationMember.findMany({
@@ -69,8 +77,9 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
     include: { ...contractInclude, user: { select: publicUser } },
   });
   const known = await loadAssignmentData(db, a.orgId, shifts, members.map((m) => m.userId));
-  const fits = new Map(shifts.map((s) => [s.id, members.filter((m) => !s.bookings.some((b) => b.userId === m.userId) && !assignmentProblems(known, s, m.userId).length)]));
-  const people = [...new Set([...fits.values()].flat())];
+  const checkedMembers = new Map(shifts.map((s) => [s.id, members.filter((m) => !s.bookings.some((b) => b.userId === m.userId)).map((m) => ({ m, obstacles: assignmentObstacles(known, s, m.userId) }))]));
+  const fits = new Map([...checkedMembers].map(([id, list]) => [id, list.filter((x) => !isBlocked(x.obstacles))]));
+  const people = [...new Set([...fits.values()].flat().map((x) => x.m))];
   const mayHours = people.filter((m) => a.isAdmin || canStaff(a, "VIEW_HOURS", m.userId) || canStaff(a, "EDIT_PROFILE", m.userId));
   const weeks = new Map(shifts.map((s) => [s.schedule.year + "-" + s.schedule.weekNumber, { organizationId: a.orgId, branchId: s.schedule.branchId, year: s.schedule.year, weekNumber: s.schedule.weekNumber }]));
   const [konten, offers, ...around] = await Promise.all([
@@ -81,7 +90,7 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
   const checked = new Map(around.map((w) => [w.key, w.shifts]));
   return new Map(shifts.map((shift) => {
     const range = shiftRange(shift), dates = weekDays(shift.schedule.year, shift.schedule.weekNumber), week = checked.get(shift.schedule.year + "-" + shift.schedule.weekNumber)!;
-    return [shift.id, fits.get(shift.id)!.map((m) => {
+    const able = fits.get(shift.id)!.map(({ m, obstacles }) => {
       const own = week.filter((s) => s.userIds.includes(m.userId));
       return {
         userId: m.userId, name: m.user.firstName + " " + m.user.lastName, position: m.position,
@@ -90,18 +99,36 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
         plannedMinutes: own.filter((s) => dates.includes(s.date)).reduce((sum, s) => sum + creditedMinutes(s), 0),
         balanceMinutes: konten.get(m.userId)?.balance ?? null,
         offer: offers.find((o) => o.shiftId === shift.id && o.userId === m.userId)?.state ?? null,
+        away: reasons(obstacles.map((o) => o.short)) || null,
       };
-    })];
+    });
+    const blocked = checkedMembers.get(shift.id)!.filter((x) => isBlocked(x.obstacles)).map(({ m, obstacles }) => {
+      const hard = obstacles.filter((o) => o.kind !== "away"), mayAbsence = canStaff(a, "MANAGE_ABSENCES", m.userId);
+      return {
+        userId: m.userId, name: m.user.firstName + " " + m.user.lastName, position: m.position,
+        reason: reasons(hard.map((o) => (o.category && mayAbsence ? o.short + " (" + o.category + ")" : o.short))),
+        kinds: hard.map((o) => o.kind),
+      };
+    });
+    return [shift.id, { able, blocked }];
   }));
 }
 
-/** Passende Personen: zuerst ohne Bedenken, dann nach niedrigstem Stundenkonto. */
+/**
+ * Passende Personen: zuerst ohne Bedenken, dann nach niedrigstem Stundenkonto.
+ * Getrennt davon, wer eigentlich nicht da ist (fragbar) und wer nicht geht (mit Grund).
+ */
 export async function candidates(a: Access, shiftId: string) {
   const shift = await planShift(db, a, shiftId);
-  const people = (await suitable(a, [shift])).get(shift.id)!;
+  const { able: people, blocked } = (await suitable(a, [shift])).get(shift.id)!;
   const rank = (p: (typeof people)[number]) => (p.warnings.length ? 2 : 0) + (p.dayOff ? 1 : 0);
   people.sort((x, y) => rank(x) - rank(y) || (x.balanceMinutes ?? 0) - (y.balanceMinutes ?? 0) || x.plannedMinutes - y.plannedMinutes || x.name.localeCompare(y.name, "de"));
-  return { isPublic: shift.schedule.isPublic, open: !!await freePlace(db, a.orgId, shift), text: shiftText(shift), candidates: people };
+  return { isPublic: shift.schedule.isPublic, open: !!await freePlace(db, a.orgId, shift), text: shiftText(shift),
+    candidates: people.filter((p) => !p.away), away: people.filter((p) => p.away),
+    // Wer fachlich passt, aber verhindert ist, zuerst.
+    blocked: blocked.map(({ kinds, ...p }) => ({ ...p, absent: kinds.includes("absent"), unfit: kinds.includes("person") }))
+      .sort((x, y) => Number(x.unfit) - Number(y.unfit) || x.name.localeCompare(y.name, "de")).map(({ unfit: _unfit, ...p }) => { void _unfit; return p; }),
+  };
 }
 
 /** Kommende Schichten aus der Auswahl, die man planen darf; andere fallen ohne Hinweis heraus. */
@@ -117,26 +144,39 @@ async function planShifts(tx: Tx, a: Access, shiftIds: string[]) {
 export async function candidatesForAll(a: Access, shiftIds: string[]) {
   const shifts = await planShifts(db, a, shiftIds);
   const [fits, gone] = await Promise.all([suitable(a, shifts), ineffectiveBookings(db, a.orgId, shifts)]);
-  type Fit = { shiftId: string; dayOff: boolean; warnings: string[]; offer: string | null };
+  type Fit = { shiftId: string; dayOff: boolean; warnings: string[]; offer: string | null; away: string | null };
   const people = new Map<string, { userId: string; name: string; position: string | null; balanceMinutes: number | null; shifts: Fit[] }>();
   const open = shifts.filter((s) => placeIn(s, gone));
-  for (const s of open) for (const { userId, name, position, balanceMinutes, dayOff, warnings, offer } of fits.get(s.id)!) {
+  for (const s of open) for (const { userId, name, position, balanceMinutes, dayOff, warnings, offer, away } of fits.get(s.id)!.able) {
     if (!people.has(userId)) people.set(userId, { userId, name, position, balanceMinutes, shifts: [] });
-    people.get(userId)!.shifts.push({ shiftId: s.id, dayOff, warnings, offer });
+    people.get(userId)!.shifts.push({ shiftId: s.id, dayOff, warnings, offer, away });
   }
-  const easy = (p: { shifts: Fit[] }) => p.shifts.filter((s) => !s.warnings.length && !s.dayOff).length;
+  const there = (p: { shifts: Fit[] }) => p.shifts.filter((s) => !s.away).length;
+  const easy = (p: { shifts: Fit[] }) => p.shifts.filter((s) => !s.away && !s.warnings.length && !s.dayOff).length;
   return {
     shifts: shifts.map((s) => ({ shiftId: s.id, date: shiftRange(s).date, shiftFrom: s.shiftFrom, shiftTo: s.shiftTo, title: s.title, branch: s.schedule.branch?.name ?? null, isPublic: s.schedule.isPublic, open: open.includes(s) })),
-    people: [...people.values()].sort((x, y) => easy(y) - easy(x) || y.shifts.length - x.shifts.length || (x.balanceMinutes ?? 0) - (y.balanceMinutes ?? 0) || x.name.localeCompare(y.name, "de")),
+    people: [...people.values()].sort((x, y) => easy(y) - easy(x) || there(y) - there(x) || y.shifts.length - x.shifts.length || (x.balanceMinutes ?? 0) - (y.balanceMinutes ?? 0) || x.name.localeCompare(y.name, "de")),
   };
 }
 
-/** Setzt die Person ein und loest dabei gegebenenfalls die hinfaellige Buchung ab. */
-async function fill(tx: Tx, a: Access, shift: ShiftWithRelations, userId: string) {
+/** Setzt die Person ein und loest dabei gegebenenfalls die hinfaellige Buchung ab. agreed wie bei assign. */
+async function fill(tx: Tx, a: Access, shift: ShiftWithRelations, userId: string, agreed = false) {
   const free = await freePlace(tx, a.orgId, shift);
   if (!free) throw new ApiError("Die Schicht ist inzwischen besetzt.", 409);
-  if (free.replace) await tx.booking.delete({ where: { id: free.replace } });
-  return assign(tx, a, shift.id, userId);
+  if (free.replace) {
+    // Erst pruefen, dann abloesen: Scheitert die Einteilung, soll die alte Buchung stehen bleiben.
+    const problems = shift.bookings.some((b) => b.userId === userId) ? ["Bereits zugewiesen."] : await checkAssignment(tx, shift, userId, agreed);
+    if (problems.length) throw new ApiError(problems.join(" "), 409);
+    await tx.booking.delete({ where: { id: free.replace } });
+  }
+  return assign(tx, a, shift.id, userId, agreed);
+}
+
+/** Einteilung aus der automatischen Planung; in vergangenen Schichten bleibt stehen, wer ausgefallen ist. */
+export async function fillPlace(tx: Tx, a: Access, shiftId: string, userId: string) {
+  const shift = await tx.shift.findFirst({ where: { id: shiftId, deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null } }, include: shiftInclude });
+  if (!shift) throw new ApiError("Schicht nicht gefunden.", 404);
+  return shiftRange(shift).end <= nowMinutes() ? assign(tx, a, shiftId, userId) : fill(tx, a, shift, userId);
 }
 
 /** Offene Anfragen schliessen, sobald kein Platz mehr frei ist. */
@@ -149,22 +189,29 @@ export async function closeIfFull(tx: Tx, a: Access, shiftId: string) {
   return open.map((o) => o.userId);
 }
 
-export async function replaceNow(tx: Tx, a: Access, shiftId: string, userId: string) {
+/** Direkt einteilen; mit agreed nach einer Zusage, die die Planung entgegengenommen hat. */
+export async function replaceNow(tx: Tx, a: Access, shiftId: string, userId: string, agreed = false) {
   const shift = await planShift(tx, a, shiftId), allowed = assignableUserIds(a);
   if (allowed && !allowed.includes(userId)) throw new ApiError("Diese Person ist dir nicht zum Einplanen zugeordnet.", 403);
-  await fill(tx, a, shift, userId);
+  await fill(tx, a, shift, userId, agreed);
   return { branchId: shift.schedule.branchId, affected: [userId, ...await closeIfFull(tx, a, shiftId)] };
 }
 
-/** Legt Anfragen an: jede Person nur fuer Schichten, die sie uebernehmen kann. Liefert je Person die neu gefragten Schichten. */
-async function createOffers(tx: Tx, a: Access, shifts: ShiftWithRelations[], userIds: string[]) {
+/**
+ * Legt Anfragen an: jede Person nur fuer Schichten, die sie uebernehmen kann, mit
+ * away auch zu Zeiten, zu denen sie eigentlich nicht da ist. Liefert je Person
+ * die neu gefragten Schichten.
+ */
+async function createOffers(tx: Tx, a: Access, shifts: ShiftWithRelations[], userIds: string[], away: boolean) {
   const allowed = assignableUserIds(a), asked = new Map<string, ShiftWithRelations[]>();
   if (userIds.some((u) => allowed && !allowed.includes(u))) throw new ApiError("Diese Person ist dir nicht zum Einplanen zugeordnet.", 403);
   const known = await loadAssignmentData(tx, a.orgId, shifts, userIds);
   const old = new Map((await tx.shiftOffer.findMany({ where: { shiftId: { in: shifts.map((s) => s.id) }, userId: { in: userIds } } })).map((o) => [o.shiftId + o.userId, o]));
   const fresh: { shiftId: string; userId: string; askedBy: string }[] = [], again: string[] = [];
   for (const userId of new Set(userIds)) for (const shift of shifts) {
-    if (shift.bookings.some((b) => b.userId === userId) || assignmentProblems(known, shift, userId).length) continue;
+    if (shift.bookings.some((b) => b.userId === userId)) continue;
+    const obstacles = assignmentObstacles(known, shift, userId);
+    if (away ? isBlocked(obstacles) : obstacles.length) continue;
     const before = old.get(shift.id + userId);
     // Wer abgesagt hat, wird nicht noch einmal gefragt.
     if (before?.state === "OPEN" || before?.state === "DECLINED") continue;
@@ -181,18 +228,18 @@ export async function ask(tx: Tx, a: Access, shiftId: string, userIds: string[])
   const shift = await planShift(tx, a, shiftId);
   if (!shift.schedule.isPublic) throw new ApiError("Der Plan ist noch ein Entwurf. Bitte erst veröffentlichen oder direkt einteilen.", 409);
   if (!await freePlace(tx, a.orgId, shift)) throw new ApiError("Die Schicht ist inzwischen besetzt.", 409);
-  const asked = [...(await createOffers(tx, a, [shift], userIds)).keys()];
+  const asked = [...(await createOffers(tx, a, [shift], userIds, true)).keys()];
   await notify(tx, a.orgId, a.userId, asked, ASK, shiftText(shift) + ". " + FIRST_WINS, shiftId);
   return { branchId: shift.schedule.branchId, affected: asked };
 }
 
 /** Mehrere Schichten auf einmal anfragen. Besetzte Schichten und Entwuerfe bleiben aussen vor; jede Person bekommt nur eine Nachricht. */
-export async function askForAll(tx: Tx, a: Access, shiftIds: string[], userIds: string[]) {
+export async function askForAll(tx: Tx, a: Access, shiftIds: string[], userIds: string[], away: boolean) {
   const all = await planShifts(tx, a, shiftIds), gone = await ineffectiveBookings(tx, a.orgId, all);
   const open = all.filter((s) => placeIn(s, gone)), shifts = open.filter((s) => s.schedule.isPublic);
   if (!open.length) throw new ApiError("Diese Schichten sind inzwischen besetzt.", 409);
   if (!shifts.length) throw new ApiError("Der Plan ist noch ein Entwurf. Bitte erst veröffentlichen oder direkt einteilen.", 409);
-  const asked = await createOffers(tx, a, shifts, userIds);
+  const asked = await createOffers(tx, a, shifts, userIds, away);
   for (const [userId, own] of asked) {
     if (own.length === 1) { await notify(tx, a.orgId, a.userId, [userId], ASK, shiftText(own[0]) + ". " + FIRST_WINS, own[0].id); continue; }
     const [from, to] = [own[0], own[own.length - 1]].map((s) => shiftText(s).split(", ")[1]);
@@ -218,9 +265,9 @@ export async function answer(tx: Tx, a: Access, offerId: string, accept: boolean
   const { shift } = offer, name = a.member.user.firstName + " " + a.member.user.lastName;
   if (accept) {
     if (shiftRange(shift).start <= nowMinutes()) throw new ApiError("Diese Schicht hat bereits begonnen.", 409);
-    const problems = await checkAssignment(tx, shift, a.userId);
+    const problems = await checkAssignment(tx, shift, a.userId, true);
     if (problems.length) throw new ApiError(problems.join(" "), 409);
-    const { booking } = await fill(tx, a, shift, a.userId);
+    const { booking } = await fill(tx, a, shift, a.userId, true);
     await tx.booking.update({ where: { id: booking.id }, data: { confirmedAt: new Date() } });
   }
   await tx.shiftOffer.update({ where: { id: offerId }, data: { state: accept ? "ACCEPTED" : "DECLINED", answeredAt: new Date() } });

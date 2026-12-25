@@ -1,11 +1,12 @@
 import { api, serial, ApiError } from "@/lib/api";
 import { assertCan, requireAccess } from "@/lib/access";
-import { assignableUserIds, assignmentProblems, loadAssignmentData, publicUser, shiftInclude } from "@/lib/planning";
+import { assignableUserIds, assignmentObstacles, loadAssignmentData, publicUser, shiftInclude } from "@/lib/planning";
 
 /**
  * Wer diese Schicht uebernehmen kann. Admins waehlen aus allen aktiven
  * Mitgliedern, Manager nur aus Personen, die ihnen ausdruecklich mit
- * "Einplanen" zugeordnet sind. Ausgegeben werden nur Namen.
+ * "Einplanen" zugeordnet sind. Ausgegeben werden nur Namen und in away,
+ * warum jemand eigentlich nicht da ist; diese Personen brauchen eine Zusage.
  */
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   return api(async () => {
@@ -19,8 +20,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       const people = await tx.organizationMember.findMany({ where: { organizationId: a.orgId, isActive: true, isActivated: true, ...(allowed ? { userId: { in: allowed } } : {}) }, include: { user: { select: publicUser } } });
       const members = [];
       const data = await loadAssignmentData(tx, a.orgId, [shift], people.map(p => p.userId));
-      for (const person of people) if (!shift.bookings.some(b => b.userId === person.userId) && !assignmentProblems(data, shift, person.userId).length) members.push(person);
-      return { members: members.map(p => ({ id: p.id, userId: p.userId, role: p.role, user: p.user })) };
+      for (const person of people) {
+        if (shift.bookings.some(b => b.userId === person.userId)) continue;
+        const obstacles = assignmentObstacles(data, shift, person.userId);
+        if (obstacles.some(o => o.kind !== "away")) continue;
+        members.push({ id: person.id, userId: person.userId, role: person.role, user: person.user, away: [...new Set(obstacles.map(o => o.short))].join(", ") || null });
+      }
+      return { members };
     });
   });
 }

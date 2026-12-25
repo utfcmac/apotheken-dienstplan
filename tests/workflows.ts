@@ -16,6 +16,7 @@ import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
 import { appTests, firebaseEnv, startFirebase } from "./app";
 import { hoursTests } from "./hours";
 import { ruleTests } from "./rules";
+import { steppingInTests } from "./stepping-in";
 import { securityTests } from "./security";
 import { staffingRuleTests, staffingTests } from "./staffing";
 import { ferienEnv, schulferienRuleTests, schulferienTests, startFerien } from "./schulferien";
@@ -139,7 +140,7 @@ try {
   const conflict = (await admin.request("/api/shifts", "POST", { ...create, shiftFrom: "23:00", shiftTo: "04:00" })).shifts[0];
   await admin.request("/api/bookings", "POST", { shiftId: conflict.id, userId: users.employee.id }, 409);
   const window = (await replacement.request("/api/availability", "POST", { date: day, timeFrom: "21:00", timeTo: "07:00", available: false })).availability;
-  check(!(await admin.request("/api/shifts/" + conflict.id + "/candidates")).members.some((m:any) => m.userId === users.replacement.id), "unavailable candidate excluded");
+  check(!(await admin.request("/api/shifts/" + conflict.id + "/candidates")).members.some((m:any) => m.userId === users.replacement.id && !m.away), "unavailable candidate is no regular candidate");
   await replacement.request("/api/availability", "DELETE", { id: window.id });
   const request = (await employee.request("/api/mod-requests", "POST", { shiftId: shift.id, kind: "SWAP" })).request;
   // Uebernehmen braucht eine Freigabe fuer offene Schichten an diesem Standort.
@@ -239,6 +240,7 @@ try {
   await permissionTests(context);
   await pharmacyTests(context);
 await replacementTests(context);
+await steppingInTests(context);
 await appTests(context);
 await hoursTests(context);
 await staffingTests(context);

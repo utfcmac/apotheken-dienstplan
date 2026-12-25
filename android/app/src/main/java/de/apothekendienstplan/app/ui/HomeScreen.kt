@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -161,13 +162,22 @@ private fun BottomBar(state: UiState.SignedIn, now: LocalDateTime, show: (Tab) -
             {
                 BadgedBox({ if (offers > 0) Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Text("$offers", Modifier.semantics { contentDescription = if (offers == 1) "1 Anfrage" else "$offers Anfragen" }) } }) { Icon(painterResource(R.drawable.ic_shifts), null) }
             },
-            label = { Text("Schichten") },
+            label = { TabLabel("Schichten") },
         )
         NavigationBarItem(
             state.tab == Tab.CLOCK, { show(Tab.CLOCK) },
             { BadgedBox({ if (state.start?.clock != null) Badge(containerColor = MaterialTheme.colorScheme.tertiary) }) { Icon(painterResource(R.drawable.ic_clock), null) } },
-            label = { Text(if (state.start?.hours != null) "Stunden" else "Stempeln") },
+            label = { TabLabel(if (state.start?.hours != null) "Stunden" else "Stempeln") },
         )
-        NavigationBarItem(state.tab == Tab.ABSENCES, { show(Tab.ABSENCES) }, { Icon(painterResource(R.drawable.ic_vacation), null) }, label = { Text("Urlaub") })
+        NavigationBarItem(state.tab == Tab.ABSENCES, { show(Tab.ABSENCES) }, { Icon(painterResource(R.drawable.ic_absence), null) }, label = { TabLabel("Abwesenheit") })
     }
 }
+
+/** Beschriftung eines Reiters. Bei sehr grosser Schrift waechst sie nur begrenzt mit, sonst wuerde "Abwesenheit" abgeschnitten. */
+@Composable
+private fun TabLabel(text: String) {
+    val size = MaterialTheme.typography.labelMedium.fontSize
+    Text(text, maxLines = 1, softWrap = false, fontSize = size * (MAX_TAB_SCALE / LocalDensity.current.fontScale).coerceAtMost(1f))
+}
+
+private const val MAX_TAB_SCALE = 1.3f

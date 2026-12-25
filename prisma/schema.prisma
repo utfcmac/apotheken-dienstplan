@@ -348,6 +348,8 @@ model Booking {
   bookedAt    DateTime  @default(now())
   bookedBy    String?
   confirmedAt DateTime?
+  /// Springt ausserhalb der eingetragenen Verfuegbarkeit ein und hat dem zugestimmt.
+  stepsIn     Boolean   @default(false)
 
   shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)

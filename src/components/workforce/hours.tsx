@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { berlinDate } from "@/lib/berlin";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,7 @@ const fullDate = (date: string) => dateLabel(date) + date.slice(0, 4);
 
 function Decide({ id, action }: { id: string; action: ReturnType<typeof useAction> }) {
   const send = (status: "APPROVED" | "DECLINED", message: string) => action.mutate({ url: "/api/balance-entries/" + id, method: "PATCH", data: { status }, message });
-  return <div className="flex flex-wrap gap-2"><Button size="sm" disabled={action.isPending} onClick={() => send("APPROVED", "Stunden genehmigt")}>Genehmigen</Button><Button size="sm" variant="outline" disabled={action.isPending} onClick={() => send("DECLINED", "Stunden abgelehnt")}>Ablehnen</Button></div>;
+  return <div className="flex flex-wrap gap-2"><Button size="sm" disabled={action.isPending} onClick={() => send("APPROVED", "Stunden genehmigt")}>Genehmigen</Button><ConfirmDialog title="Stunden ablehnen?" description="Die Person bekommt eine Nachricht. Ihr Stundenkonto bleibt, wie es ist." confirmLabel="Ablehnen" disabled={action.isPending} onConfirm={() => send("DECLINED", "Stunden abgelehnt")}><Button size="sm" variant="outline" disabled={action.isPending}>Ablehnen</Button></ConfirmDialog></div>;
 }
 
 /**
