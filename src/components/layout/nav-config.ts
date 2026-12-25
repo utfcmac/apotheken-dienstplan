@@ -18,6 +18,8 @@ export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Alle Seiten unter diesem Pfad gehoeren zum Punkt, nicht nur das Ziel selbst. */
+  bereich?: string;
   /** Zaehlt ungelesene Nachrichten an diesem Punkt. */
   badge?: "unread";
 };
@@ -94,7 +96,7 @@ export function navGroups(me?: CurrentMember): NavGroup[] {
       title: "Arbeit",
       items: [
         { key: "dashboard", href: "/dashboard", label: "Heute", icon: House },
-        ...(can.plans ? [{ key: "schedule", href: "/schedule/month", label: "Dienstplan", icon: CalendarDays }] : []),
+        ...(can.plans ? [{ key: "schedule", href: "/schedule/month", bereich: "/schedule", label: "Dienstplan", icon: CalendarDays }] : []),
       ],
     },
     {
@@ -131,6 +133,7 @@ export function mobileNavItems(me?: CurrentMember): NavItem[] {
     {
       key: "schedule",
       href: can.planning && can.plans ? "/schedule/month" : "/schedule/employee",
+      bereich: "/schedule",
       label: "Plan",
       icon: CalendarDays,
     },
@@ -155,18 +158,19 @@ const weitereTitel: [string, string][] = [
 export function seitenTitel(pathname: string, me?: CurrentMember): string {
   for (const group of navGroups(me)) {
     for (const item of group.items) {
-      if (isNavActive(item.href, pathname)) return item.label;
+      if (isNavActive(item, pathname)) return item.label;
     }
   }
   for (const item of navFooterItems(me)) {
-    if (isNavActive(item.href, pathname)) return item.label;
+    if (isNavActive(item, pathname)) return item.label;
   }
   const treffer = weitereTitel.find(([pfad]) => pathname.startsWith(pfad));
   return treffer ? treffer[1] : "Übersicht";
 }
 
 /** Ist dieser Navigationspunkt zur aktuellen Adresse aktiv? */
-export function isNavActive(href: string, pathname: string): boolean {
+export function isNavActive({ href, bereich }: NavItem, pathname: string): boolean {
+  if (bereich) return pathname.startsWith(bereich);
   if (href === "/employees/absences") return pathname.startsWith(href);
   if (href === "/employees") {
     return pathname.startsWith("/employees") && !pathname.startsWith("/employees/absences");

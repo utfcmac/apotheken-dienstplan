@@ -124,7 +124,7 @@ export function AppSidebar() {
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = isNavActive(item.href, pathname);
+                const active = isNavActive(item, pathname);
                 const count = item.badge === "unread" ? unread : 0;
                 return (
                   <li key={item.key}>
@@ -171,7 +171,7 @@ export function AppSidebar() {
       >
         {footer.map((item) => {
           const Icon = item.icon;
-          const active = isNavActive(item.href, pathname);
+          const active = isNavActive(item, pathname);
           return (
             <Link
               key={item.key}
