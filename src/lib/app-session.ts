@@ -24,13 +24,13 @@ export async function createAppSession(user: { id: string; sessionVersion: numbe
 }
 
 /** Person zum Schluessel; null, wenn er unbekannt, abgelaufen oder abgemeldet ist. */
-export async function appUser(token: string): Promise<{ id: string; sessionVersion: number } | null> {
+export async function appUser(token: string): Promise<{ id: string; sessionVersion: number; appSessionId: string } | null> {
   if (!token) return null;
   const session = await db.appSession.findUnique({ where: { tokenHash: hash(token) } });
   if (!session || session.lastUsedAt < activeSince()) return null;
   // Hoechstens stuendlich schreiben.
   if (Date.now() - session.lastUsedAt.getTime() > 60 * 60_000) await db.appSession.updateMany({ where: { id: session.id }, data: { lastUsedAt: new Date() } });
-  return { id: session.userId, sessionVersion: session.sessionVersion };
+  return { id: session.userId, sessionVersion: session.sessionVersion, appSessionId: session.id };
 }
 
 export async function endAppSession(token: string) {

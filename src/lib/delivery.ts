@@ -9,7 +9,9 @@
  */
 import nodemailer, { type Transporter } from "nodemailer";
 import { generateVAPIDKeys, sendNotification } from "web-push";
+import { activeSince } from "./app-session";
 import { db } from "./db";
+import { sendToPhone, type PhoneTarget } from "./firebase";
 
 /** Nur Zustelldienste der Browser - der Server ruft sonst beliebige Adressen auf. */
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
@@ -67,10 +69,16 @@ async function push(device: Device, notice: Notice): Promise<boolean> {
   }
 }
 
+/** Handys, deren Anmeldung in der App noch gilt. */
+const phoneSelect = { where: { pushToken: { not: null } }, select: { id: true, pushToken: true, pushKey: true, sessionVersion: true, lastUsedAt: true } } as const;
+type Phone = { id: string; pushToken: string | null; pushKey: string | null; sessionVersion: number; lastUsedAt: Date };
+const reachable = (phones: Phone[], sessionVersion: number): PhoneTarget[] =>
+  phones.flatMap((p) => (p.pushToken && p.pushKey && p.sessionVersion === sessionVersion && p.lastUsedAt >= activeSince() ? [{ id: p.id, pushToken: p.pushToken, pushKey: p.pushKey }] : []));
+
 /** Testnachricht an die eigenen Geraete; liefert die Zahl der erreichten. */
 export async function pushTo(userId: string, notice: Notice): Promise<number> {
-  const devices = await db.pushDevice.findMany({ where: { userId } });
-  return (await Promise.all(devices.map((d) => push(d, notice)))).filter(Boolean).length;
+  const { sessionVersion, pushDevices, appSessions } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { sessionVersion: true, pushDevices: true, appSessions: phoneSelect } });
+  return (await Promise.all([...pushDevices.map((d) => push(d, notice)), ...reachable(appSessions, sessionVersion).map((p) => sendToPhone(p, notice))])).filter(Boolean).length;
 }
 
 async function sendMail(to: { email: string; firstName: string }, notice: Notice) {
@@ -95,7 +103,7 @@ export async function deliverPending(): Promise<number> {
       orderBy: { message: { createdAt: "asc" } },
       include: {
         message: { select: { subject: true, teaser: true, link: true, createdAt: true, organizationId: true } },
-        user: { select: { id: true, email: true, firstName: true, notifyPush: true, notifyEmail: true, pushDevices: true, memberships: { where: { isActive: true, isActivated: true }, select: { organizationId: true } } } },
+        user: { select: { id: true, email: true, firstName: true, notifyPush: true, notifyEmail: true, pushDevices: true, sessionVersion: true, appSessions: phoneSelect, memberships: { where: { isActive: true, isActivated: true }, select: { organizationId: true } } } },
       },
     });
     if (!rows.length) return 0;
@@ -106,7 +114,7 @@ export async function deliverPending(): Promise<number> {
       if (!active || r.isRead || Date.now() - r.message.createdAt.getTime() > MAX_AGE_MS) return [];
       const notice = noticeFor(r.message);
       return [
-        ...(r.user.notifyPush ? r.user.pushDevices.map((d) => () => push(d, notice)) : []),
+        ...(r.user.notifyPush ? [...r.user.pushDevices.map((d) => () => push(d, notice)), ...reachable(r.user.appSessions, r.user.sessionVersion).map((p) => () => sendToPhone(p, notice))] : []),
         ...(r.user.notifyEmail && mailEnabled() ? [() => sendMail(r.user, notice)] : []),
       ];
     });

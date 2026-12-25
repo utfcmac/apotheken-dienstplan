@@ -106,3 +106,19 @@ export async function accounts(orgId: string, members: MemberRow[], first: strin
   }
   return result;
 }
+
+/** Urlaubskonto einer Person je Jahr; leer, wenn kein Anspruch hinterlegt ist. */
+export async function vacationAccount(orgId: string, userId: string, years: number[]) {
+  const [member, spans, holidays] = await Promise.all([
+    db.organizationMember.findFirst({ where: { organizationId: orgId, userId, isActive: true }, include: { ...contractInclude, vacationYears: { where: { year: { in: years } } } } }),
+    absencesOf(orgId, [userId]), holidaySet(orgId),
+  ]);
+  if (!member) return [];
+  const contracts = contractsOf(member), own = spans.get(userId) ?? [];
+  return years.flatMap((year) => {
+    const special = member.vacationYears.find((v) => v.year === year), entitled = special?.days ?? member.vacationDays;
+    if (entitled === null) return [];
+    const total = entitled + (special?.carryOver ?? 0), taken = vacationDays(contracts, own, holidays, year, true);
+    return [{ year, total, taken, requested: vacationDays(contracts, own, holidays, year, false), remaining: total - taken }];
+  });
+}

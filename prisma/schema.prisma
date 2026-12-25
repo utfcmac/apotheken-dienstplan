@@ -642,7 +642,6 @@ model ContractPeriod {
   @@map("contract_periods")
 }
 
-/// Angemeldetes Geraet fuer Push-Nachrichten.
 /// Anmeldung der Handy-App. Gespeichert ist nur der Hash des Zugangsschluessels.
 model AppSession {
   id             String   @id @default(cuid())
@@ -651,6 +650,10 @@ model AppSession {
   label          String   @default("")
   /// Stand von User.sessionVersion bei der Anmeldung: ein neues Passwort beendet auch die App.
   sessionVersion Int
+  /// Adresse des Handys bei Firebase; leer, solange Benachrichtigungen aus sind.
+  pushToken      String?  @unique
+  /// AES-Schluessel (base64) fuer den Inhalt. Kennen nur dieser Server und das Handy.
+  pushKey        String?
   createdAt      DateTime @default(now())
   lastUsedAt     DateTime @default(now())
 
@@ -660,6 +663,7 @@ model AppSession {
   @@map("app_sessions")
 }
 
+/// Angemeldeter Browser fuer Push-Nachrichten.
 model PushDevice {
   id        String   @id @default(cuid())
   userId    String

@@ -2,7 +2,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { ApiError } from "./errors";
-import { addDate, berlinDate, berlinTime, creditedMinutes, isoWeek, minuteOfDay, shiftRange, weekdayOf } from "./berlin";
+import { addDate, berlinDate, berlinTime, creditedMinutes, isoWeek, minuteOfDay, shiftMinutes, shiftRange, weekdayOf } from "./berlin";
 import { branchIds, canStaff, type Access } from "./access";
 import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
 import { personIssues } from "./checks";
@@ -139,7 +139,7 @@ export async function ask(tx: Tx, a: Access, shiftId: string, userIds: string[])
 export async function ownOffers(a: Access) {
   const offers = await db.shiftOffer.findMany({ where: { userId: a.userId, state: "OPEN", shift: { deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null, isPublic: true } } }, include: { shift: { include: shiftInclude } } });
   return offers.map((o) => ({ o, r: shiftRange(o.shift) })).filter(({ r }) => r.start > nowMinutes()).sort((x, y) => x.r.start - y.r.start)
-    .map(({ o, r }) => ({ id: o.id, date: r.date, shiftFrom: o.shift.shiftFrom, shiftTo: o.shift.shiftTo, title: o.shift.title, kind: o.shift.kind, branch: o.shift.schedule.branch && { name: o.shift.schedule.branch.name, address: o.shift.schedule.branch.address } }));
+    .map(({ o, r }) => ({ id: o.id, date: r.date, endsNextDay: minuteOfDay(o.shift.shiftFrom) + shiftMinutes(o.shift) > 1440, shiftFrom: o.shift.shiftFrom, shiftTo: o.shift.shiftTo, title: o.shift.title, kind: o.shift.kind, branch: o.shift.schedule.branch && { name: o.shift.schedule.branch.name, address: o.shift.schedule.branch.address } }));
 }
 
 /** Antwort auf eine Anfrage. Die Zusage teilt sofort ein - die Planung hat die Person ja gefragt. */
