@@ -3,6 +3,7 @@ import { ApiError } from "./errors";
 import { addDate, isoWeek, minuteOfDay, overlaps, rangeMinutes, shiftMinutes, shiftRange } from "./berlin";
 import { norm, satisfies } from "./checks";
 import { can, type Access } from "./access";
+import { grantOwnBranch } from "./own-branch";
 
 type Tx = Prisma.TransactionClient;
 
@@ -124,6 +125,7 @@ export async function assign(tx: Tx, a: Access, shiftId: string, userId: string)
   if (warnings.length) throw new ApiError(warnings.join(" "), 409);
   await tx.shiftOffer.updateMany({ where: { shiftId, userId, state: "OPEN" }, data: { state: "CLOSED" } });
   const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId }, include: { user: { select: publicUser } } });
+  await grantOwnBranch(tx, a.orgId, [userId], shift.schedule.branchId);
   if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftText(shift) + ". Bitte bestätigen.", shiftId);
   return { booking, shift };
 }

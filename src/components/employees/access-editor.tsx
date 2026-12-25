@@ -69,7 +69,7 @@ export function AccessEditor({ memberId }: { memberId: string }) {
         <p className="mt-1 text-sm text-muted-foreground">
           {manager
             ? "Manager sehen und bearbeiten nur die hier freigegebenen Standorte und Mitarbeitenden – jeweils im Umfang der gewählten Rechte."
-            : "Ohne Freigabe sieht die Person nur ihre eigenen Schichten, Zeiten und Abwesenheiten. Eine Standortfreigabe zeigt zusätzlich offene Schichten oder den Standortplan – ohne Stammdaten, Stunden oder Abwesenheiten anderer."}{" "}
+            : "Mitarbeitende können offene Schichten und Tauschangebote an ihrem Standort von Anfang an sehen und anfragen. Das lässt sich hier entziehen, dann sieht die Person nur ihre eigenen Schichten, Zeiten und Abwesenheiten. Weitere Freigaben zeigen auch den Standortplan – ohne Stammdaten, Stunden oder Abwesenheiten anderer."}{" "}
           Änderungen wirken sofort, auch in bereits geöffneten Sitzungen.
         </p>
       </div>

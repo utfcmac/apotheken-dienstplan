@@ -33,7 +33,7 @@ scripts/lokal-app.sh
 4. **Standorte:** Öffnungszeiten und Mindestbesetzung eintragen. „Mindestens 1 Apotheker“ ist vorbelegt.
 5. **Mitarbeiter** anlegen, Einladungslinks weitergeben und je Person Qualifikation, Vertragszeit mit Arbeitstagen, Urlaubsanspruch und Anfangsstand des Stundenkontos hinterlegen.
 
-Ohne Freigabe sehen Mitarbeitende nur ihre eigenen Schichten, Zeiten und Abwesenheiten. Freigaben stehen auf der Seite der jeweiligen Person.
+Mitarbeitende sehen ihre eigenen Schichten, Zeiten und Abwesenheiten. Dazu können sie offene Schichten und Tauschangebote an ihrem Standort sehen und anfragen, ohne Namen anderer. Ihr Standort ist der einzige des Betriebs, bei mehreren der, an dem sie zuerst eingeteilt werden. Diese Freigabe lässt sich einzeln entziehen und bleibt dann entzogen. Alle Freigaben stehen auf der Seite der jeweiligen Person.
 
 ## Dienstplan erstellen
 1. Eine typische Woche anlegen. Verlangt eine Schicht eine Qualifikation, gilt sie für alle Plätze dieser Schicht.

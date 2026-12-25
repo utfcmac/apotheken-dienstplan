@@ -4,6 +4,7 @@ import { api, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { requireAccess, requireAdmin } from "@/lib/access";
 import { linkHash } from "@/lib/access-end";
+import { grantOwnBranch } from "@/lib/own-branch";
 import { audit } from "@/lib/audit";
 
 /**
@@ -102,6 +103,7 @@ export async function POST(request: NextRequest) {
         }));
         await audit(tx, a, `Konto angelegt (${emp.role === "ADMIN" ? "Administration" : emp.role === "MANAGER" ? "Manager" : "Mitarbeiter"})`, emp);
       }
+      await grantOwnBranch(tx, a.orgId, results.map((m) => m.userId));
       return results;
     });
     return NextResponse.json({ members: createdMembers.map(({ activationToken: _t, activationExpiresAt: _e, ...m }) => { void _t; void _e; return { ...m, user: { ...m.user, phone: null } }; }) }, { status: 201 });
