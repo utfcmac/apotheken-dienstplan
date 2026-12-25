@@ -7,11 +7,13 @@
 import { db } from "./db";
 import { isAdminRole, normalizeBranchRights } from "./access-shared";
 import { rooms } from "./emit";
+import { isLoginValid } from "./access-end";
 
-export type RealtimeSession = { userId: string; orgId: string; sessionVersion: number };
+export type RealtimeSession = { userId: string; orgId: string; sessionVersion: number; loginId: string | undefined };
 
 /** Erlaubte feste Raeume; null bedeutet: kein Zugriff mehr (Verbindung trennen). */
 export async function allowedRooms(session: RealtimeSession): Promise<Set<string> | null> {
+  if (!await isLoginValid(session.loginId)) return null;
   const member = await db.organizationMember.findFirst({
     where: { userId: session.userId, organizationId: session.orgId, user: { sessionVersion: session.sessionVersion }, isActive: true, isActivated: true, organization: { deletedAt: null } },
     select: { id: true, role: true },

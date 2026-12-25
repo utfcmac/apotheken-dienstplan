@@ -4,9 +4,13 @@ import next from "next";
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import { decode } from "next-auth/jwt";
 import { db } from "./src/lib/db";
+import { CLIENT_ADDRESS, clientAddress } from "./src/lib/client-address";
 import { deliverPending } from "./src/lib/delivery";
 import { extendHolidays } from "./src/lib/holiday-calendar";
+import { isLoginValid } from "./src/lib/access-end";
 import { allowedRooms, type RealtimeSession } from "./src/lib/realtime";
+import { announceSetupCode, configProblem } from "./src/lib/setup";
+
 
 const dev = process.env.NODE_ENV !== "production";
 // Bindeadresse im Container, nicht die oeffentliche Adresse. Der lokale Betrieb
@@ -21,6 +25,9 @@ const port = parseInt(process.env.PORT || "3000", 10);
 // NEXT_DEV_WEBPACK=1 nutzen die Integrationstests (wie "next dev --webpack").
 const app = next({ dev, ...(dev && process.env.NEXT_DEV_WEBPACK === "1" ? { webpack: true } : {}) });
 const handle = app.getRequestHandler();
+
+/** Groesser ist keine Anfrage der Anwendung; die groesste ist eine Kalenderdatei mit 500 KB. */
+const MAX_BODY = 2 * 1024 * 1024;
 
 /** Wie oft offene Verbindungen ohne besonderen Anlass neu bewertet werden. */
 const RECHTE_PRUEFUNG_MS = 60_000;
@@ -43,10 +50,12 @@ function parseCookies(header: string | undefined): Record<string, string> {
       .map((part) => {
         const index = part.indexOf("=");
         if (index === -1) return [part, ""];
-        return [
-          part.slice(0, index),
-          decodeURIComponent(part.slice(index + 1)),
-        ];
+        const value = part.slice(index + 1);
+        try {
+          return [part.slice(0, index), decodeURIComponent(value)];
+        } catch {
+          return [part.slice(0, index), value];
+        }
       })
   );
 }
@@ -69,7 +78,8 @@ async function authenticate(socket: Socket): Promise<SocketSession | null> {
       // salt entspricht in NextAuth v5 dem Cookie-Namen.
       const payload = await decode({ token, secret, salt: name });
       const userId = payload?.id as string | undefined;
-      if (!userId) continue;
+      const loginId = payload?.login as string | undefined;
+      if (!userId || !await isLoginValid(loginId)) continue;
 
       const member = await db.organizationMember.findFirst({
         where: { userId, user: { sessionVersion: (payload?.sv as number | undefined) ?? 0 }, isActive: true, isActivated: true, organization: { deletedAt: null } },
@@ -78,7 +88,7 @@ async function authenticate(socket: Socket): Promise<SocketSession | null> {
       });
       if (!member) continue;
 
-      return { userId, orgId: member.organizationId, sessionVersion: (payload?.sv as number | undefined) ?? 0 };
+      return { userId, orgId: member.organizationId, sessionVersion: (payload?.sv as number | undefined) ?? 0, loginId };
     } catch {
       // Ungueltiges oder abgelaufenes Token -> naechstes Cookie probieren.
     }
@@ -87,10 +97,31 @@ async function authenticate(socket: Socket): Promise<SocketSession | null> {
   return null;
 }
 
-app.prepare().then(() => {
+app.prepare().then(async () => {
+  // Erst hier: Next hat dann auch eine .env im Projektordner gelesen.
+  const problem = configProblem(process.env);
+  if (problem) {
+    console.error("> Start abgebrochen: " + problem);
+    process.exit(1);
+  }
+  if (process.env.DATABASE_URL?.includes("CHANGE_ME")) console.warn("> Achtung: Das Datenbankpasswort ist noch der Beispielwert. So wird es geaendert: ANLEITUNG.md, Abschnitt Sicherheit.");
+
   const httpServer = createServer((req, res) => {
-    const parsedUrl = parse(req.url!, true);
-    handle(req, res, parsedUrl);
+    const refuse = (status: number) => {
+      res.writeHead(status, { Connection: "close", "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Ungültige Anfrage." }));
+    };
+    let parsedUrl;
+    try {
+      parsedUrl = parse(req.url!, true);
+    } catch {
+      return refuse(400);
+    }
+    // Browser und App nennen die Laenge immer; ohne sie liesse sich die Grenze umgehen.
+    if (req.headers["transfer-encoding"]) return refuse(411);
+    if (Number(req.headers["content-length"] ?? 0) > MAX_BODY) return refuse(413);
+    req.headers[CLIENT_ADDRESS] = clientAddress(req.socket.remoteAddress, req.headers);
+    void handle(req, res, parsedUrl);
   });
 
   const io = new SocketIOServer(httpServer, {
@@ -102,7 +133,7 @@ app.prepare().then(() => {
   const sessions = new WeakMap<Socket, SocketSession>();
 
   io.use(async (socket, nextFn) => {
-    const session = await authenticate(socket);
+    const session = await authenticate(socket).catch(() => null);
     if (!session) {
       nextFn(new Error("Nicht angemeldet"));
       return;
@@ -163,6 +194,8 @@ app.prepare().then(() => {
     });
 
   });
+
+  await announceSetupCode();
 
   // Feiertage der Folgejahre rechtzeitig ergaenzen.
   const feiertage = () => void extendHolidays().catch((error) => console.error("Feiertage konnten nicht ergaenzt werden", error));

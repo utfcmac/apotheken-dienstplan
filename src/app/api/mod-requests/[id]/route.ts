@@ -29,6 +29,8 @@ export async function PATCH(request: Request, context: Context) {
         return { updated, branchId, affected: [a.userId, r.userId] };
       }
       if (!handler || !data.state) throw new ApiError("Nur die Planung dieses Standorts darf Anträge entscheiden.", 403);
+      // Wie bei Urlaub und Stunden: ueber eigene Antraege entscheidet jemand anderes.
+      if (!a.isAdmin && (r.userId === a.userId || r.targetUserId === a.userId)) throw new ApiError("Über eigene Anträge entscheidet jemand anderes aus der Leitung.", 403);
       let userId = r.userId;
       if (data.state === "ACCEPTED") {
         if (r.kind === "SWAP") {

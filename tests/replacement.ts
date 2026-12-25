@@ -26,7 +26,7 @@ export function startMailServer() {
   server.listen(SMTP_PORT, "127.0.0.1").unref();
   return server;
 }
-const decode = (mail: string) => Buffer.from(mail.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8");
+export const decode = (mail: string) => Buffer.from(mail.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8");
 async function until(test: () => boolean) { for (let i = 0; i < 60 && !test(); i++) await new Promise((r) => setTimeout(r, 500)); return test(); }
 
 export async function replacementTests(t: TestContext) {

@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { api, body, ApiError } from "@/lib/api";
+import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { recordMinutes, berlinDate, validDate } from "@/lib/berlin";
 import { branchIds, can, canStaff, requireAccess, staffIds, timeScope } from "@/lib/access";
-import { branchForTime, requireFreeTime } from "@/lib/time-service";
+import { branchForTime, requireDayLimit, requireFreeTime, requirePast } from "@/lib/time-service";
 
 const person = { select: { id: true, firstName: true, lastName: true, profileImage: true } } as const;
 
@@ -57,7 +57,7 @@ const createManualSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("MANUAL_DURATION"), breakMinutes: z.number().int().min(0).max(1440).default(0), userId: z.string().min(1),
-    date: z.string().refine(validDate, "Ungültiges Datum."), durationHours: z.number().int().min(0), durationMinutes: z.number().int().min(0).max(59),
+    date: z.string().refine(validDate, "Ungültiges Datum."), durationHours: z.number().int().min(0).max(24), durationMinutes: z.number().int().min(0).max(59),
     categoryId: z.string().optional(), comment: z.string().max(1000).optional(), branchId: z.string().nullable().optional(),
   }),
 ]);
@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
     const data = await body(request, createManualSchema);
     if (data.type === "MANUAL" && data.timeFrom === data.timeTo) throw new ApiError("Beginn und Ende müssen unterschiedlich sein.");
     const gross = data.type === "MANUAL" ? recordMinutes({ type: data.type, timeFrom: data.timeFrom, timeTo: data.timeTo, durationHours: null, durationMinutes: null }) : data.durationHours * 60 + data.durationMinutes;
+    requirePast(data.date);
     if (data.breakMinutes > gross) throw new ApiError("Die Pause überschreitet die Arbeitszeit.");
     if (data.branchId !== undefined && !a.isAdmin) throw new ApiError("Den Standort legt die Zuordnungsregel fest.", 400);
     if (!await db.organizationMember.findFirst({ where: { organizationId: a.orgId, userId: data.userId, isActive: true } })) throw new ApiError("Nicht gefunden.", 404);
@@ -84,16 +85,20 @@ export async function POST(request: NextRequest) {
       branchId = data.branchId;
     }
     if (data.userId !== a.userId && !a.isAdmin && !(branchId && can(a, "EDIT_TIME", branchId) && canStaff(a, "VIEW_HOURS", data.userId))) throw new ApiError("Nicht gefunden.", 404);
-    await requireFreeTime(db, a.orgId, data.userId, { date: data.date, ...times });
-    const record = await db.timeRecord.create({
-      data: {
-        organizationId: a.orgId, userId: data.userId, branchId, date: new Date(data.date + "T00:00:00.000Z"), type: data.type, breakSeconds: data.breakMinutes * 60,
-        ...times,
-        durationHours: data.type === "MANUAL_DURATION" ? data.durationHours : null,
-        durationMinutes: data.type === "MANUAL_DURATION" ? data.durationMinutes : null,
-        categoryId: data.categoryId || null, comment: data.comment || null,
-      },
-      include: { category: { select: { id: true, name: true } }, branch: { select: { id: true, name: true } } },
+    // Pruefen und Speichern in einem Schritt, sonst kaemen zwei gleichzeitige Eintraege beide durch.
+    const record = await serial(async (tx) => {
+      await requireFreeTime(tx, a.orgId, data.userId, { date: data.date, ...times });
+      await requireDayLimit(tx, a.orgId, data.userId, data.date, gross - data.breakMinutes);
+      return tx.timeRecord.create({
+        data: {
+          organizationId: a.orgId, userId: data.userId, branchId, date: new Date(data.date + "T00:00:00.000Z"), type: data.type, breakSeconds: data.breakMinutes * 60,
+          ...times,
+          durationHours: data.type === "MANUAL_DURATION" ? data.durationHours : null,
+          durationMinutes: data.type === "MANUAL_DURATION" ? data.durationMinutes : null,
+          categoryId: data.categoryId || null, comment: data.comment || null,
+        },
+        include: { category: { select: { id: true, name: true } }, branch: { select: { id: true, name: true } } },
+      });
     });
     return Response.json({ record }, { status: 201 });
   });

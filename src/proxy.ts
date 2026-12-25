@@ -1,5 +1,32 @@
 import { auth } from "@/lib/auth";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+
+/**
+ * Seiten duerfen nur Skripte ausfuehren, die der Server selbst mit dem
+ * Einmalwert dieser Anfrage ausgeliefert hat. Eingeschleuster Code bleibt
+ * damit wirkungslos und Daten gehen nur an diesen Server.
+ */
+function page(req: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const policy = [
+    "default-src 'self'",
+    // Den Entwicklungsmodus von React gibt es nicht ohne eval.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
+    // Oberflaeche und Diagramme setzen Farben und Breiten direkt am Element.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  const headers = new Headers(req.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("Content-Security-Policy", policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
 
 export const proxy = auth((req) => {
   const { pathname } = req.nextUrl;
@@ -15,7 +42,7 @@ export const proxy = auth((req) => {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 
-  return NextResponse.next();
+  return pathname.startsWith("/api/") ? NextResponse.next() : page(req);
 });
 
 export const config = {

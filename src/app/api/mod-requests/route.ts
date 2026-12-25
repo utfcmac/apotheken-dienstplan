@@ -27,7 +27,7 @@ function requestView(r: RequestRow, a: Access, canVolunteer: boolean, target: Na
     target: handler && target ? { firstName: target.firstName, lastName: target.lastName } : null,
     user: named ? { firstName: r.user.firstName, lastName: r.user.lastName } : null,
     shift: shiftView(r.shift as ShiftWithRelations, a),
-    can: { decide: handler && r.state === "OPEN", volunteer: canVolunteer, withdraw: own && r.state === "OPEN" },
+    can: { decide: handler && r.state === "OPEN" && (a.isAdmin || (!own && r.targetUserId !== a.userId)), volunteer: canVolunteer, withdraw: own && r.state === "OPEN" },
   };
 }
 

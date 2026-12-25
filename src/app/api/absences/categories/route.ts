@@ -21,7 +21,7 @@ export async function GET() {
 
 // POST /api/absences/categories - Create category
 const createCategorySchema = z.object({
-  name: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(100),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   isPaid: z.boolean(),
   isVacation: z.boolean().default(false),
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
 // PATCH /api/absences/categories - Edit category (id in body)
 const updateCategorySchema = z.object({
   id: z.string().min(1),
-  name: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   isPaid: z.boolean().optional(),
   isVacation: z.boolean().optional(),

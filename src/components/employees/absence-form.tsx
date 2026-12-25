@@ -52,6 +52,7 @@ type AbsenceData = {
     lastName: string;
   };
   category: AbsenceCategory;
+  updatedAt: string;
   /** Vom Server: darf die angemeldete Person diesen Antrag entscheiden? */
   canDecide?: boolean;
 };
@@ -202,7 +203,7 @@ function AbsenceEditor({
       const res = await fetch(`/api/absences/${absence.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, updatedAt: absence.updatedAt }),
       });
       if (!res.ok) {
         const d = await res.json();
@@ -217,6 +218,7 @@ function AbsenceEditor({
     },
     onError: (error: Error) => {
       toast.error(error.message);
+      queryClient.invalidateQueries({ queryKey: ["absences"] });
     },
   });
 

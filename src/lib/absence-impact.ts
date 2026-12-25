@@ -3,12 +3,19 @@ import { db } from "./db";
 import { addDate, berlinDate, isoWeek, shiftRange, weekdayOf } from "./berlin";
 import { canStaff, type Access } from "./access";
 import { absencesOf, contractInclude, contractsOf, holidaySet, plainTarget, vacationDays } from "./balance";
+import { ApiError } from "./api";
 import { satisfies, type OpeningHours, type StaffingRuleInput } from "./checks";
 import { lastShiftDate } from "./planning";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const germanDate = (d: string) => new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 export const germanSpan = (from: string, to: string) => (from.slice(0, 10) === to.slice(0, 10) ? germanDate(from) : germanDate(from) + " bis " + germanDate(to));
+
+/** Auch Elternzeit passt in drei Jahre; laengere Spannen sind Tippfehler. */
+export function requireSpan(from: string, to: string) {
+  if (from > to) throw new ApiError("Enddatum liegt vor dem Beginn.");
+  if (to > addDate(from, 1100)) throw new ApiError("Eine Abwesenheit kann höchstens drei Jahre dauern.");
+}
 
 async function bookedShifts(orgId: string, userId: string, from: string, to: string) {
   const weeks = new Map<string, { year: number; weekNumber: number }>();

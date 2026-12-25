@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { canStaff, requireAccess, staffHolders, staffIds } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
 import { notify } from "@/lib/planning";
-import { affectedShifts, germanSpan } from "@/lib/absence-impact";
+import { affectedShifts, germanSpan, requireSpan } from "@/lib/absence-impact";
 
 const include = {
   user: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     if (!await db.organizationMember.findFirst({ where: { organizationId: a.orgId, userId: data.userId, isActive: true } })) throw new ApiError("Nicht gefunden.", 404);
     const category = await db.absenceCategory.findFirst({ where: { id: data.categoryId, organizationId: a.orgId } });
     if (!category) throw new ApiError("Kategorie nicht gefunden.", 404);
-    if (data.dateFrom > data.dateTo) throw new ApiError("Enddatum liegt vor dem Beginn.");
+    requireSpan(data.dateFrom, data.dateTo);
     const absence = await db.$transaction(async (tx) => {
       const created = await tx.absence.create({ data: { userId: data.userId, categoryId: data.categoryId, dateFrom: new Date(data.dateFrom), dateTo: new Date(data.dateTo), note: data.note || null, status }, include });
       const recipients = status === "PENDING" ? await staffHolders(tx, a.orgId, data.userId, "MANAGE_ABSENCES") : [data.userId];

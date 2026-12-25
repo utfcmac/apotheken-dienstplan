@@ -6,6 +6,8 @@ declare module "next-auth" {
       id: string;
       /** Muss zur Version in der Datenbank passen, sonst gilt die Anmeldung nicht mehr. */
       sessionVersion: number;
+      /** Kennung dieser Browser-Anmeldung, damit Abmelden sie beenden kann. */
+      loginId?: string;
     } & DefaultSession["user"];
   }
 }

@@ -12,7 +12,7 @@ export function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Passwort ändern</DialogTitle><DialogDescription>Danach meldest du dich auf allen Geräten neu an. Mindestens 12 Zeichen, Groß- und Kleinbuchstaben und eine Zahl.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Passwort ändern</DialogTitle><DialogDescription>Danach meldest du dich auf allen Geräten neu an und richtest Benachrichtigungen und Kalender-Link neu ein. Mindestens 12 Zeichen, Groß- und Kleinbuchstaben und eine Zahl.</DialogDescription></DialogHeader>
         <form className="space-y-4" onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
