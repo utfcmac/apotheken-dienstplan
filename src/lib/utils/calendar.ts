@@ -1,10 +1,4 @@
-import {
-  startOfISOWeek,
-  addDays,
-  getISOWeek,
-  getISOWeekYear,
-  format,
-} from "date-fns";
+import { getISOWeek, getISOWeekYear } from "date-fns";
 import { berlinDate } from "@/lib/berlin";
 
 /**
@@ -16,30 +10,15 @@ export function getCurrentKW(): { weekNumber: number; year: number } {
 }
 
 /**
- * Get all 7 dates (Mon-Sun) of a given ISO week.
- */
-export function getWeekDates(weekNumber: number, year: number): Date[] {
-  // Jan 4 is always in ISO week 1
-  const jan4 = new Date(year, 0, 4);
-  const startOfWeek1 = startOfISOWeek(jan4);
-  const targetDate = addDays(startOfWeek1, (weekNumber - 1) * 7);
-  const weekStart = startOfISOWeek(targetDate);
-
-  return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-}
-
-/**
  * Format a week number + year as "09-2026".
  */
 export function formatKW(weekNumber: number, year: number): string {
   return `${String(weekNumber).padStart(2, "0")}-${year}`;
 }
 
-/**
- * Format a date as "dd.MM" (e.g. "24.02").
- */
-export function formatDateShort(date: Date): string {
-  return format(date, "dd.MM.");
+/** "2026-02-24" als "24.02." - ohne Umweg ueber Date, das je nach Zeitzone des Geraets einen Tag daneben laege. */
+export function formatDateShort(date: string): string {
+  return `${date.slice(8, 10)}.${date.slice(5, 7)}.`;
 }
 
 /** German day abbreviations (Mon-Sun in ISO order). */
