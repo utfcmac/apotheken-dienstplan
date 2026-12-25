@@ -10,7 +10,7 @@ import type { ScheduleAccess, ScheduleData } from "@/types/schedule";
 import { Kennwert, PlanLeiste } from "./plan-leiste";
 import { AutoPlan, CopyWeek } from "./week-tools";
 import { BriefingButton, DivisionFilter, OptionsMenu, VisibilityToggle } from "./schedule-options";
-import { WishFilterToggle } from "./wish-plan";
+import { TakeoverFilter } from "./takeover";
 
 interface ScheduleToolbarProps {
   weekNumber: number;
@@ -20,9 +20,9 @@ interface ScheduleToolbarProps {
   access?: ScheduleAccess;
   divisionFilter: string | null;
   onDivisionFilterChange: (divisionId: string | null) => void;
-  wishFilterEnabled: boolean;
-  onWishFilterChange: (enabled: boolean) => void;
-  openWishCount: number;
+  onlyRequested: boolean;
+  onOnlyRequestedChange: (enabled: boolean) => void;
+  requestCount: number;
   /** Nur gesetzt, wenn neue Schichten an diesem Standort erlaubt sind. */
   onAddShift?: () => void;
 }
@@ -39,9 +39,9 @@ export function ScheduleToolbar({
   access,
   divisionFilter,
   onDivisionFilterChange,
-  wishFilterEnabled,
-  onWishFilterChange,
-  openWishCount,
+  onlyRequested,
+  onOnlyRequestedChange,
+  requestCount,
   onAddShift,
 }: ScheduleToolbarProps) {
   const woche = wocheText({ weekNumber, year });
@@ -61,13 +61,13 @@ export function ScheduleToolbar({
         <Kennwert zahl={shifts.length} label="Schichten" />
         <Kennwert zahl={offenePlätze} label="unbesetzt" warnung />
         {access?.planner && <Kennwert zahl={fehlendeBestätigungen} label="unbestätigt" />}
-        {openWishCount > 0 && <Kennwert zahl={openWishCount} label="Anfragen" />}
+        {requestCount > 0 && <Kennwert zahl={requestCount} label={requestCount === 1 ? "Anfrage" : "Anfragen"} />}
       </div>
 
       {schedule?.id && (
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <DivisionFilter scheduleId={schedule.id} divisionFilter={divisionFilter} onDivisionFilterChange={onDivisionFilterChange} />
-          {access?.handleRequests && <WishFilterToggle enabled={wishFilterEnabled} onToggle={onWishFilterChange} wishCount={openWishCount} />}
+          {access?.handleRequests && <TakeoverFilter enabled={onlyRequested} onToggle={onOnlyRequestedChange} count={requestCount} />}
           {access?.publish && <VisibilityToggle scheduleId={schedule.id} isPublic={schedule.isPublic} />}
           {access?.edit && shifts.length > 0 && <CopyWeek scheduleId={schedule.id} />}
           {access?.edit && offenePlätze > 0 && <AutoPlan scheduleId={schedule.id} />}

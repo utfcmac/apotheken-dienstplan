@@ -135,8 +135,20 @@ export async function candidatesForAll(a: Access, shiftIds: string[]) {
 async function fill(tx: Tx, a: Access, shift: ShiftWithRelations, userId: string) {
   const free = await freePlace(tx, a.orgId, shift);
   if (!free) throw new ApiError("Die Schicht ist inzwischen besetzt.", 409);
-  if (free.replace) await tx.booking.delete({ where: { id: free.replace } });
+  if (free.replace) {
+    // Erst pruefen, dann abloesen: Scheitert die Einteilung, soll die alte Buchung stehen bleiben.
+    const problems = shift.bookings.some((b) => b.userId === userId) ? ["Bereits zugewiesen."] : await checkAssignment(tx, shift, userId);
+    if (problems.length) throw new ApiError(problems.join(" "), 409);
+    await tx.booking.delete({ where: { id: free.replace } });
+  }
   return assign(tx, a, shift.id, userId);
+}
+
+/** Einteilung aus der automatischen Planung; in vergangenen Schichten bleibt stehen, wer ausgefallen ist. */
+export async function fillPlace(tx: Tx, a: Access, shiftId: string, userId: string) {
+  const shift = await tx.shift.findFirst({ where: { id: shiftId, deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null } }, include: shiftInclude });
+  if (!shift) throw new ApiError("Schicht nicht gefunden.", 404);
+  return shiftRange(shift).end <= nowMinutes() ? assign(tx, a, shiftId, userId) : fill(tx, a, shift, userId);
 }
 
 /** Offene Anfragen schliessen, sobald kein Platz mehr frei ist. */

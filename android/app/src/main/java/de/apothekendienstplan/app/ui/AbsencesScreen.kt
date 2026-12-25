@@ -53,10 +53,10 @@ fun AbsencesTab(state: UiState.SignedIn, actions: Actions, today: LocalDate, inn
             // Naechstes Jahr erst zeigen, wenn dort schon etwas geplant ist.
             items(data.vacation.filterIndexed { i, v -> i == 0 || v.taken + v.requested > 0 }, { "konto-" + it.year }) { Account(it) }
             item("neu") {
-                Button(actions.openForm, Wide.heightIn(min = 52.dp), enabled = data.categories.isNotEmpty() && !state.start?.userId.isNullOrEmpty(), shape = MaterialTheme.shapes.small) { Text("Urlaub oder Abwesenheit beantragen") }
+                Button(actions.openForm, Wide.heightIn(min = 52.dp), enabled = data.categories.isNotEmpty() && !state.start?.userId.isNullOrEmpty(), shape = MaterialTheme.shapes.small) { Text("Abwesenheit melden") }
             }
             val (coming, past) = data.absences.partition { it.last >= today }
-            if (coming.isEmpty()) item("leer") { Empty("Nichts eingetragen", "Deine Anträge und ihr Stand erscheinen hier.") }
+            if (coming.isEmpty()) item("leer") { Empty("Nichts eingetragen", "Urlaub, Krankmeldungen und andere Abwesenheiten erscheinen hier.") }
             else item("kommend") { Heading("Aktuell und geplant") }
             items(coming, { it.id }) { AbsenceCard(it, it.id in state.busy) { actions.withdraw(it.id) } }
             if (past.isNotEmpty()) item("vergangen") { Heading("Dieses Jahr vorbei") }
@@ -75,7 +75,7 @@ private fun Account(year: VacationYear) = Panel {
 @Composable
 private fun AbsenceCard(absence: Absence, busy: Boolean, onWithdraw: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
-    if (asking) Ask("Antrag zurückziehen?", absence.category + ", " + spanLabel(absence.first, absence.last), "Zurückziehen", { asking = false }, onWithdraw)
+    if (asking) Ask("Eintrag zurückziehen?", absence.category + ", " + spanLabel(absence.first, absence.last), "Zurückziehen", { asking = false }, onWithdraw)
     Panel {
         Text(spanLabel(absence.first, absence.last), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(absence.category)
@@ -126,7 +126,7 @@ fun AbsenceFormTab(state: UiState.SignedIn, form: AbsenceForm, actions: Actions,
         Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = inner.calculateBottomPadding())).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Abwesenheit beantragen", Wide, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text("Abwesenheit melden", Wide, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         FlowRow(Wide, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach { FilterChip(it.id == category, { category = it.id }, { Text(it.name) }, enabled = !form.sending) }
         }
@@ -139,7 +139,7 @@ fun AbsenceFormTab(state: UiState.SignedIn, form: AbsenceForm, actions: Actions,
         Row(Wide, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(actions.closeForm, Modifier.heightIn(min = 52.dp), enabled = !form.sending) { Text("Abbrechen") }
             Button({ actions.sendForm(first!!, last!!, category, note) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = first != null && last != null && category.isNotEmpty() && !form.sending, shape = MaterialTheme.shapes.small) {
-                Text(if (form.sending) "Wird gesendet …" else "Antrag senden")
+                Text(if (form.sending) "Wird gesendet …" else "An die Leitung senden")
             }
         }
     }
@@ -154,7 +154,7 @@ private fun ImpactPanel(impact: Impact) {
             Text("Danach bleiben ${days(it.after)} für ${it.year}.", style = MaterialTheme.typography.bodyMedium, color = if (it.after < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         impact.blocked.forEach {
-            Text("Urlaubssperre „${it.name}“ (${spanLabel(LocalDate.parse(it.from), LocalDate.parse(it.to))}). Du kannst trotzdem fragen.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Text("In dieser Zeit gilt die Urlaubssperre „${it.name}“ (${spanLabel(LocalDate.parse(it.from), LocalDate.parse(it.to))}). Senden kannst du trotzdem.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

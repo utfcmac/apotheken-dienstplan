@@ -154,12 +154,14 @@ export async function replacementTests(t: TestContext) {
     const create = async (scheduleId: string, dayOfWeek: number, more = {}) => (await admin.request("/api/shifts", "POST", { scheduleId, dayOfWeek, shiftFrom: "08:00", shiftTo: "16:00", maxEmployees: 1, pauseValue: 30, requiredQualifications: ["Apotheker"], ...more })).shifts[0];
     const shifts = [await create(plans[0].id, 2), await create(plans[0].id, 4), await create(plans[1].id, 2), await create(plans[2].id, 2)], ids = shifts.map((s: any) => s.id);
     for (const id of ids) await admin.request("/api/bookings", "POST", { shiftId: id, userId: users.apoA.id });
+    const auto = await create(plans[1].id, 3, { maxEmployees: 2 });
+    await admin.request("/api/bookings", "POST", { shiftId: auto.id, userId: users.apoA.id });
     const busy = await create(plans[0].id, 4);
     await admin.request("/api/bookings", "POST", { shiftId: busy.id, userId: users.apoB.id });
     for (const p of [plans[0], plans[2]]) await admin.request("/api/schedules/" + p.id, "PATCH", { isPublic: true });
     const away = (await admin.request("/api/absences", "POST", { userId: users.apoA.id, categoryId: sick.id, dateFrom: near.monday, dateTo: addDate(late.monday, 4), status: "APPROVED" }, 201)).absence;
     const out = (await admin.request("/api/outages")).outages;
-    check(out.length === 4 && out.every((o: any) => o.absentIds.join() === users.apoA.id) && out[3].shiftId === ids[3], "a long absence lists its later shifts beyond four weeks, too");
+    check(out.length === 5 && out.every((o: any) => o.absentIds.join() === users.apoA.id) && out[4].shiftId === ids[3], "a long absence lists its later shifts beyond four weeks, too");
 
     const path = "/api/replacements?schichten=" + ids.join();
     await a.request(path, "GET", undefined, 404);
@@ -180,6 +182,22 @@ export async function replacementTests(t: TestContext) {
     await b.request("/api/offers/" + (await offerOf(b))[0].id, "PATCH", { accept: true });
     check((await offerOf(c)).length === 2 && (await admin.request(path)).shifts.filter((s: any) => s.open).length === 3, "a taken shift is no longer open");
 
+    // Automatische Planung: Wer ausfaellt, macht seinen Platz frei - ausser in vergangenen Schichten.
+    const autoPath = "/api/schedules/" + plans[1].id + "/auto-plan";
+    const bookedIn = async (w: ReturnType<typeof weekAt>, id: string) => (await planAt(w)).shifts.find((s: any) => s.id === id).bookings.map((x: any) => x.userId);
+    const proposed = await admin.request(autoPath, "POST", {});
+    const forAuto = proposed.proposals.filter((p: any) => p.shiftId === auto.id);
+    check(proposed.openSlots === 3 && forAuto.length === 2 && forAuto.map((p: any) => p.insteadOf).join() === "," + out[0].absent[0], "automatic plan fills empty places and those of absent people");
+    const refused = await admin.request(autoPath, "PUT", { assignments: [{ shiftId: ids[2], userId: users.pkaD.id }] });
+    check(refused.assigned === 0 && refused.failed.length === 1 && (await bookedIn(draft, ids[2])).join() === users.apoA.id, "a refused assignment keeps the old booking");
+    check((await admin.request(autoPath, "PUT", { assignments: forAuto.map((p: any) => ({ shiftId: p.shiftId, userId: p.userId })) })).assigned === 2 && !(await bookedIn(draft, auto.id)).includes(users.apoA.id), "the absent person is replaced");
+    const past = weekAt(-7), pastPlan = await planAt(past), over = await create(pastPlan.id, 2);
+    await admin.request("/api/bookings", "POST", { shiftId: over.id, userId: users.apoA.id });
+    const pastAway = (await admin.request("/api/absences", "POST", { userId: users.apoA.id, categoryId: sick.id, dateFrom: past.monday, dateTo: addDate(past.monday, 4), status: "APPROVED" }, 201)).absence;
+    check((await admin.request("/api/schedules/" + pastPlan.id + "/auto-plan", "POST", {})).openSlots === 0, "past shifts are not filled again");
+    await admin.request("/api/absences/" + pastAway.id, "DELETE");
+    for (const id of [auto.id, over.id]) await admin.request("/api/shifts/" + id, "DELETE");
+
     // Platz entfernen
     const wide = await create(plans[2].id, 3, { maxEmployees: 2 });
     await admin.request("/api/bookings", "POST", { shiftId: wide.id, userId: users.apoC.id });
@@ -198,11 +216,24 @@ export async function replacementTests(t: TestContext) {
     const ownOf = async (id: string) => (await c.request("/api/dashboard")).own.find((s: any) => s.id === id);
     check((await pka.request("/api/dashboard")).own.find((s: any) => s.id === running.id).canSwap === false, "a running shift cannot be swapped");
     check((await c.request("/api/dashboard")).own[0].id !== wide.id && (await ownOf(wide.id)).canSwap, "later shifts can be swapped, too");
-    const swap = (await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP" })).request;
+    const unseen = await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP" });
+    check(unseen.informed === 0, "says so when nobody can see a swap offer");
+    await c.request("/api/mod-requests/" + unseen.request.id, "DELETE");
+    const access = (name: string, rights: string[]) => admin.request("/api/employees/" + users[name].memberId + "/access", "PUT", { kind: "branch", branchId: branch.id, rights });
+    for (const name of ["apoB", "pkaD"]) await access(name, ["REQUEST_SHIFTS"]);
+    const { request: swap, informed } = await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP", note: "Privater Grund" });
+    const news = async (s: typeof admin) => (await s.request("/api/messages")).messages.filter((m: any) => m.subject === "Schicht zu übernehmen");
+    const told = await news(b);
+    check(informed === 1 && told.length === 1 && !(await news(pka)).length && !(await news(c)).length, "everybody who can take a swap is told, nobody else");
+    check(!/Privater Grund|Clara|Nelke/.test(told[0].body), "the message names neither the person nor the reason");
     const offered = await ownOf(wide.id);
     check(offered.swap.id === swap.id && !offered.swap.taken && !offered.canSwap, "the own plan shows the open swap offer");
     await c.request("/api/mod-requests/" + swap.id, "DELETE");
     check((await ownOf(wide.id)).swap === null, "a swap offer can be withdrawn");
+    const late2 = (await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP" })).request;
+    await admin.request("/api/mod-requests/" + late2.id, "PATCH", { state: "DECLINED" });
+    check(/schon entschieden/.test((await c.request("/api/mod-requests/" + late2.id, "DELETE", undefined, 409)).error), "a decided offer says that it is decided");
+    for (const name of ["apoB", "pkaD"]) await access(name, []);
 
     // Aufraeumen fuer die folgenden Tests
     for (const id of [...ids, busy.id, wide.id, running.id]) await admin.request("/api/shifts/" + id, "DELETE");

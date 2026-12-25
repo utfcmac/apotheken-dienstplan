@@ -3,6 +3,7 @@ package de.apothekendienstplan.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -12,10 +13,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.width
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.apothekendienstplan.app.data.Absence
 import de.apothekendienstplan.app.data.Absences
@@ -36,6 +41,7 @@ import de.apothekendienstplan.app.ui.DienstplanTheme
 import de.apothekendienstplan.app.ui.LoginScreen
 import de.apothekendienstplan.app.ui.HomeScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -234,7 +240,7 @@ class ScreenTest {
         show(UiState.SignedIn(start.copy(userId = "x"), loaded, tab = Tab.ABSENCES, absences = absences), actions = Actions(withdraw = { withdrawn = it }))
         compose.onNodeWithText("25,5 Tage").assertIsDisplayed()
         compose.onNodeWithText("5 Tage von 30,5 Tagen genehmigt · 1 Tag beantragt").assertIsDisplayed()
-        picture("urlaub")
+        picture("abwesenheit")
         compose.onNodeWithText("Zurückziehen").performClick()
         assertEquals("", withdrawn)
         compose.onAllNodesWithText("Zurückziehen")[1].performClick()
@@ -251,7 +257,7 @@ class ScreenTest {
         compose.onNodeWithText("Fortbildung").performClick()
         compose.onNodeWithText("Anmerkung (freiwillig)").performTextInput("Kongress")
         picture("antrag")
-        compose.onNodeWithText("Antrag senden").performScrollTo().performClick()
+        compose.onNodeWithText("An die Leitung senden").performScrollTo().performClick()
         assertEquals(listOf(from, from.plusDays(4), "k2", "Kongress"), sent)
     }
 
@@ -283,6 +289,12 @@ class ScreenTest {
     @Test @Config(qualifiers = "de-w360dp-h640dp-xhdpi", fontScale = 2f) fun largeFontOnSmallPhone() {
         show(UiState.SignedIn(start, 0))
         compose.onNodeWithText("Heute, Montag, 4. Januar").assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Abwesenheit", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val label = layouts.single()
+        val room = compose.onNodeWithText("Abwesenheit").getUnclippedBoundsInRoot().width
+        val needed = with(compose.density) { label.multiParagraph.maxIntrinsicWidth.toDp() }
+        assertTrue("Reiter abgeschnitten: braucht $needed, hat $room, ${label.lineCount} Zeilen, Bild ${label.size}", needed <= room && label.lineCount == 1)
         picture("grosse-schrift")
     }
 }
