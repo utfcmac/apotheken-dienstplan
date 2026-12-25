@@ -55,6 +55,7 @@ private fun isLocalAddress(address: InetAddress): Boolean {
 @Serializable private data class LoginResponse(val token: String)
 @Serializable private data class ShiftRequest(val shiftId: String)
 @Serializable private data class SwapRequest(val shiftId: String, val kind: String)
+@Serializable private data class SwapResponse(val informed: Int? = null)
 @Serializable private data class OfferRequest(val accept: Boolean)
 @Serializable private data class StampRequest(val action: String)
 @Serializable private data class AbsenceRequest(val userId: String, val categoryId: String, val dateFrom: String, val dateTo: String, val note: String?)
@@ -83,9 +84,9 @@ class Server(
         call(session.server, "/api/bookings", "PATCH", session.token, AppJson.encodeToString(ShiftRequest(shiftId)))
     }
 
-    suspend fun offerSwap(session: Session, shiftId: String) {
-        call(session.server, "/api/mod-requests", "POST", session.token, AppJson.encodeToString(SwapRequest(shiftId, "SWAP")))
-    }
+    /** Liefert, wie viele Personen uebernehmen koennten; null bei einem aelteren Server. */
+    suspend fun offerSwap(session: Session, shiftId: String): Int? =
+        AppJson.decodeFromString<SwapResponse>(call(session.server, "/api/mod-requests", "POST", session.token, AppJson.encodeToString(SwapRequest(shiftId, "SWAP")))).informed
 
     suspend fun withdrawSwap(session: Session, id: String) {
         call(session.server, "/api/mod-requests/$id", "DELETE", session.token)

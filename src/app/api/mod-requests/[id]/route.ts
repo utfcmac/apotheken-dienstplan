@@ -58,8 +58,9 @@ export async function DELETE(_request: Request, context: Context) {
     const a = await requireAccess();
     const { id } = await context.params;
     const branchId = await serial(async tx => {
-      const r = await tx.modRequest.findFirst({ where: { id, state: "OPEN", shift: { schedule: { organizationId: a.orgId } } }, include: { shift: { include: { schedule: true } } } });
-      if (!r || (r.userId !== a.userId && !can(a, "HANDLE_REQUESTS", r.shift.schedule.branchId))) throw new ApiError("Offener Antrag nicht gefunden.", 404);
+      const r = await tx.modRequest.findFirst({ where: { id, shift: { schedule: { organizationId: a.orgId } } }, include: { shift: { include: { schedule: true } } } });
+      if (!r || (r.userId !== a.userId && !can(a, "HANDLE_REQUESTS", r.shift.schedule.branchId))) throw new ApiError("Antrag nicht gefunden.", 404);
+      if (r.state !== "OPEN") throw new ApiError(r.kind === "SWAP" ? "Über dieses Angebot wurde schon entschieden." : "Über diese Anfrage wurde schon entschieden.", 409);
       await tx.modRequest.delete({ where: { id } });
       return r.shift.schedule.branchId;
     });

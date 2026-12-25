@@ -8,12 +8,12 @@ type PlanFilter = {
   /** Hervorgehobene Person im Wochenplan */
   person: string | null;
   bereich: string | null;
-  nurWuensche: boolean;
+  nurAnfragen: boolean;
   /** Monatsplan: nur Schichten mit offenen Plaetzen */
   nurOffen: boolean;
 };
 
-const LEER: PlanFilter = { person: null, bereich: null, nurWuensche: false, nurOffen: false };
+const LEER: PlanFilter = { person: null, bereich: null, nurAnfragen: false, nurOffen: false };
 
 const FilterKontext = createContext<{ filter: PlanFilter; setzeFilter: (teil: Partial<PlanFilter>) => void } | null>(null);
 

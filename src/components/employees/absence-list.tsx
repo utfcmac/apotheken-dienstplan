@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
-import { AbsenceForm, getStatusBadge, calculateDays, replacementHint } from "./absence-form";
+import { AbsenceForm, declineText, getStatusBadge, calculateDays, replacementHint } from "./absence-form";
 import { AbsenceImpact } from "./absence-impact";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { AbsenceData, EmployeeOption } from "./absence-form";
@@ -362,15 +362,16 @@ export function AbsenceList() {
                               >
                                 <Check className="size-3.5 text-ok" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                onClick={() => declineMutation.mutate(absence)}
-                                disabled={declineMutation.isPending}
-                                title="Ablehnen"
-                              >
-                                <X className="size-3.5 text-destructive" />
-                              </Button>
+                              <ConfirmDialog {...declineText(absence.user)} disabled={declineMutation.isPending} onConfirm={() => declineMutation.mutate(absence)}>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={declineMutation.isPending}
+                                  title="Ablehnen"
+                                >
+                                  <X className="size-3.5 text-destructive" />
+                                </Button>
+                              </ConfirmDialog>
                             </>
                           )}
                           {canDelete && (
@@ -466,14 +467,15 @@ export function AbsenceList() {
                             <Check className="size-3.5 text-ok" />
                             Genehmigen
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            onClick={() => declineMutation.mutate(absence)}
-                          >
-                            <X className="size-3.5 text-destructive" />
-                            Ablehnen
-                          </Button>
+                          <ConfirmDialog {...declineText(absence.user)} disabled={declineMutation.isPending} onConfirm={() => declineMutation.mutate(absence)}>
+                            <Button
+                              variant="outline"
+                              size="xs"
+                            >
+                              <X className="size-3.5 text-destructive" />
+                              Ablehnen
+                            </Button>
+                          </ConfirmDialog>
                         </>
                       )}
                       {canDelete && (

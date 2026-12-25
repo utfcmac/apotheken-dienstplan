@@ -49,7 +49,7 @@ export function CopyWeek({ scheduleId }: { scheduleId: string }) {
   );
 }
 
-type Proposal = { shiftId: string; userId: string; name: string; date: string; shiftFrom: string; shiftTo: string; title: string | null };
+type Proposal = { shiftId: string; userId: string; name: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; insteadOf: string | null };
 
 /** Vorschlag berechnen, ansehen, einzelne Zeilen abwaehlen, übernehmen. */
 export function AutoPlan({ scheduleId }: { scheduleId: string }) {
@@ -70,7 +70,7 @@ export function AutoPlan({ scheduleId }: { scheduleId: string }) {
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Offene Schichten automatisch besetzen</DialogTitle>
-          <DialogDescription>Berücksichtigt Qualifikation, Abwesenheiten, Verfügbarkeit, Arbeitstage, Ruhezeiten, Vertragsstunden und eine faire Verteilung der Samstage. Bereits Eingeteilte bleiben. Die Berechnung läuft auf eurem Server.</DialogDescription>
+          <DialogDescription>Berücksichtigt Qualifikation, Abwesenheiten, Verfügbarkeit, Arbeitstage, Ruhezeiten, Vertragsstunden und eine faire Verteilung der Samstage. Bereits Eingeteilte bleiben; nur wer ausfällt, wird ersetzt. Die Berechnung läuft auf eurem Server.</DialogDescription>
         </DialogHeader>
         <label className="block text-sm">Erlaubte Mehrarbeit pro Person und Woche (Stunden)<Input type="number" min={0} max={20} step={0.5} value={overtime} onChange={(e) => { setOvertime(Number(e.target.value)); setResult(null); }} className="mt-1 block w-28" /></label>
         {result && (result.proposals.length ? (
@@ -81,9 +81,11 @@ export function AutoPlan({ scheduleId }: { scheduleId: string }) {
                 <li key={key(p)}>
                   <label className="flex items-center gap-3 px-3 py-2 text-[13px]">
                     <input type="checkbox" checked={!off.has(key(p))} onChange={() => setOff((old) => { const next = new Set(old); if (!next.delete(key(p))) next.add(key(p)); return next; })} />
-                    <span className="tabular w-40 shrink-0">{dateLabel(p.date)} {p.shiftFrom}–{p.shiftTo}</span>
-                    <span className="flex-1 truncate text-muted-foreground">{p.title}</span>
-                    <span className="font-medium">{p.name}</span>
+                    <span className="min-w-0 flex-1 sm:flex">
+                      <span className="tabular block w-40 shrink-0">{dateLabel(p.date)} {p.shiftFrom}–{p.shiftTo}</span>
+                      <span className="block truncate text-muted-foreground">{p.title}</span>
+                    </span>
+                    <span className="min-w-0 text-right font-medium">{p.name}{p.insteadOf && <span className="block text-[12px] font-normal text-muted-foreground">statt {p.insteadOf}</span>}</span>
                   </label>
                 </li>
               ))}

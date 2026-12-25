@@ -195,7 +195,7 @@ class MainViewModel(
             try {
                 work(active)
                 if (session !== active) return@launch
-                signedIn { done(it).copy(busy = it.busy - key, notice = notice ?: it.notice) }
+                signedIn { state -> done(state).let { it.copy(busy = it.busy - key, notice = notice ?: it.notice) } }
                 keepPlan(active)
                 if (reload) load(again = true)
             } catch (error: Exception) {
@@ -220,7 +220,20 @@ class MainViewModel(
         done = { state -> state.copy(start = state.start?.copy(shifts = state.start.shifts.map { if (it.id == shiftId) it.copy(confirmed = true) else it })) },
     ) { server.confirm(it, shiftId) }
 
-    fun offerSwap(shiftId: String) = act(UiState.swap(shiftId), "Schicht zum Tausch angeboten", reload = true) { server.offerSwap(it, shiftId) }
+    fun offerSwap(shiftId: String) {
+        var informed: Int? = null
+        act(
+            UiState.swap(shiftId), null, reload = true,
+            done = { state ->
+                state.copy(notice = when (informed) {
+                    null -> "Schicht zum Tausch angeboten"
+                    0 -> "Angeboten, aber zurzeit kann niemand übernehmen. Sprich bitte die Leitung an."
+                    1 -> "Zum Tausch angeboten. 1 Person hat eine Nachricht bekommen."
+                    else -> "Zum Tausch angeboten. $informed Personen haben eine Nachricht bekommen."
+                })
+            },
+        ) { informed = server.offerSwap(it, shiftId) }
+    }
 
     fun withdrawSwap(shiftId: String) {
         val swap = (mutable.value as? UiState.SignedIn)?.start?.shifts?.find { it.id == shiftId }?.swap ?: return
@@ -288,7 +301,7 @@ class MainViewModel(
             try {
                 server.requestAbsence(active, userId, from, to, categoryId, note)
                 if (session !== active) return@launch
-                signedIn { it.copy(form = null, notice = "Antrag gesendet") }
+                signedIn { it.copy(form = null, notice = "An die Leitung gesendet") }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 if (session !== active || expired(error)) return@launch
@@ -299,7 +312,7 @@ class MainViewModel(
     }
 
     fun withdraw(id: String) = act(
-        id, "Antrag zurückgezogen", reload = true,
+        id, "Eintrag zurückgezogen", reload = true,
         done = { state -> state.copy(absences = state.absences?.copy(absences = state.absences.absences.filter { it.id != id })) },
     ) { server.withdrawAbsence(it, id) }
 
