@@ -1,6 +1,7 @@
 import { Toaster } from "sonner";
 import { SessionProvider } from "next-auth/react";
 import { ThemeProvider } from "next-themes";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MainContainer } from "@/components/layout/main-container";
@@ -16,9 +17,10 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   if (!(await getCurrentMember())) redirect("/login");
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <SessionProvider>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem nonce={nonce}>
         <QueryProvider>
           <SocketProvider>
             <a

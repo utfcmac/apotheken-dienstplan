@@ -28,7 +28,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         },
         select: issueSelect,
       });
-      if (assigneeUserId) await notify(tx, a.orgId, a.userId, [assigneeUserId], "Standortmeldung zugewiesen", existing.branch.name + ": " + updated.title);
+      if (assigneeUserId) await notify(tx, a.orgId, a.userId, [assigneeUserId], "Standortmeldung zugewiesen", existing.branch.name + ": " + updated.title, undefined, { teaser: existing.branch.name });
       return updated;
     });
     return { issue };

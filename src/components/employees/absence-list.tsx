@@ -122,13 +122,20 @@ export function AbsenceList() {
   // Personen fuer das Formular - vom Server nach Freigabe begrenzt
   const employeeOptions: EmployeeOption[] = data?.people ?? [];
 
+  // Nach einer Ablehnung durch den Server ist der angezeigte Stand vermutlich ueberholt.
+  const showError = (err: Error) => {
+    toast.error(err.message);
+    setApproving(null);
+    queryClient.invalidateQueries({ queryKey: ["absences"] });
+  };
+
   // Approve mutation
   const approveMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/absences/${id}`, {
+    mutationFn: async (absence: AbsenceData) => {
+      const res = await fetch(`/api/absences/${absence.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "APPROVED" }),
+        body: JSON.stringify({ status: "APPROVED", updatedAt: absence.updatedAt }),
       });
       if (!res.ok) {
         const d = await res.json();
@@ -141,16 +148,16 @@ export function AbsenceList() {
       setApproving(null);
       queryClient.invalidateQueries();
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: showError,
   });
 
   // Decline mutation
   const declineMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/absences/${id}`, {
+    mutationFn: async (absence: AbsenceData) => {
+      const res = await fetch(`/api/absences/${absence.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "DECLINED" }),
+        body: JSON.stringify({ status: "DECLINED", updatedAt: absence.updatedAt }),
       });
       if (!res.ok) {
         const d = await res.json();
@@ -162,7 +169,7 @@ export function AbsenceList() {
       toast.success("Abwesenheit abgelehnt");
       queryClient.invalidateQueries();
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: showError,
   });
 
   // Delete mutation
@@ -358,7 +365,7 @@ export function AbsenceList() {
                               <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                onClick={() => declineMutation.mutate(absence.id)}
+                                onClick={() => declineMutation.mutate(absence)}
                                 disabled={declineMutation.isPending}
                                 title="Ablehnen"
                               >
@@ -462,7 +469,7 @@ export function AbsenceList() {
                           <Button
                             variant="outline"
                             size="xs"
-                            onClick={() => declineMutation.mutate(absence.id)}
+                            onClick={() => declineMutation.mutate(absence)}
                           >
                             <X className="size-3.5 text-destructive" />
                             Ablehnen
@@ -515,7 +522,7 @@ export function AbsenceList() {
             <AbsenceImpact userId={approving.userId} from={approving.dateFrom.slice(0, 10)} to={approving.dateTo.slice(0, 10)} categoryId={approving.categoryId} excludeId={approving.id} />
             <DialogFooter>
               <Button variant="outline" onClick={() => setApproving(null)}>Abbrechen</Button>
-              <Button disabled={approveMutation.isPending} onClick={() => approveMutation.mutate(approving.id)}><Check className="size-4" />Genehmigen</Button>
+              <Button disabled={approveMutation.isPending} onClick={() => approveMutation.mutate(approving)}><Check className="size-4" />Genehmigen</Button>
             </DialogFooter>
           </DialogContent>
         )}

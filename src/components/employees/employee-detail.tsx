@@ -66,6 +66,7 @@ type EmployeeDetail = {
   };
   /** Was die angemeldete Person hier darf - vom Server berechnet. */
   permissions: {
+    self: boolean;
     editContact: boolean;
     editPersonnel: boolean;
     notes: boolean;
@@ -207,6 +208,8 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   const queryClient = useQueryClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
+  /** Neue eigene Adresse, die noch mit dem Passwort bestaetigt werden muss. */
+  const [newEmail, setNewEmail] = useState<string | null>(null);
 
   // Fetch employee detail
   const {
@@ -485,7 +488,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                 <InlineEdit
                   label="E-Mail"
                   value={employee.user.email}
-                  onSave={(v) => updateMutation.mutate({ email: v })}
+                  onSave={(v) => (employee.permissions.self ? setNewEmail(v) : updateMutation.mutate({ email: v }))}
                   type="email"
                   disabled={!canEdit}
                 />
@@ -636,6 +639,30 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
 
       <Personnel id={employee.id} />
       {employee.permissions.manageAccess && <AccessEditor memberId={employee.id} />}
+      <Dialog open={newEmail !== null} onOpenChange={(open) => { if (!open) setNewEmail(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>E-Mail-Adresse ändern</DialogTitle>
+            <DialogDescription>
+              Du meldest dich danach mit {newEmail} an. Bitte bestätige das mit deinem Passwort.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const password = String(new FormData(e.currentTarget).get("password"));
+              updateMutation.mutate({ email: newEmail!, password }, { onSuccess: () => setNewEmail(null) });
+            }}
+          >
+            <label className="block text-sm">Passwort<Input name="password" type="password" autoComplete="current-password" maxLength={128} autoFocus required /></label>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setNewEmail(null)}>Abbrechen</Button>
+              <Button disabled={updateMutation.isPending}>Adresse ändern</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>

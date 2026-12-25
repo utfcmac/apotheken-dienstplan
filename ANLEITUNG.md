@@ -2,7 +2,7 @@
 
 ## Starten
 1. **Docker** installieren (unter Windows und macOS: Docker Desktop).
-2. `.env.production.example` nach `.env` kopieren und alle `CHANGE_ME`-Werte durch Zufallswerte ersetzen, z. B. mit `openssl rand -base64 32`. Die `.env` nie weitergeben und nicht verlieren.
+2. `.env.production.example` nach `.env` kopieren und alle `CHANGE_ME`-Werte durch Zufallswerte ersetzen, z. B. mit `openssl rand -hex 32`. Mit den Beispielwerten startet der Server nicht. Die `.env` nie weitergeben und nicht verlieren.
 3. Im Projektordner:
    ```
    docker compose up -d --build
@@ -27,7 +27,7 @@ scripts/lokal-app.sh
 - **Benachrichtigungen testen:** `scripts/lokal-app.sh --push` startet einen zweiten Emulator mit Google-Diensten (zusätzlich nötig: `system-images;android-37.2;google_apis;arm64-v8a`). In der `.env` müssen dafür die drei Firebase-Werte stehen. Nach dem Anmelden in der App „Einschalten“ wählen, dann kommt eine Probenachricht.
 
 ## Ersteinrichtung
-1. Unter **/register** Betrieb und Administratorkonto anlegen. Danach ist die Registrierung automatisch gesperrt.
+1. Unter **/register** Betrieb und Inhaberkonto anlegen. Den **Einrichtungscode** dafür zeigt `docker compose logs app`. Er gilt bis zum nächsten Neustart, danach steht dort ein neuer. Ist der Betrieb angelegt, ist die Registrierung gesperrt.
 2. **Einstellungen → Abwesenheiten:** Bundesland für die Feiertage wählen, bei Bedarf weitere Bundesländer für die Schulferien.
 3. **Einstellungen → Stundenkonto:** festlegen, ob erfasste Zeiten oder der Dienstplan zählen.
 4. **Standorte:** Öffnungszeiten und Mindestbesetzung eintragen. „Mindestens 1 Apotheker“ ist vorbelegt.
@@ -75,7 +75,7 @@ Jede Person stellt das selbst ein: unten auf den eigenen Namen, dann **Benachric
 - **E-Mail:** erscheint erst, wenn in `.env` die Werte `SMTP_URL` und `MAIL_FROM` stehen.
 - **Kalender:** persönlicher Link für Google, Apple oder Outlook. Wer ihn kennt, sieht die Dienste der Person. Er lässt sich jederzeit erneuern oder abschalten.
 
-Gründe von Abwesenheiten und Inhalte persönlicher Nachrichten verlassen den Dienstplan dabei nicht.
+Gründe von Abwesenheiten und Zeitkorrekturen und Inhalte persönlicher Nachrichten verlassen den Dienstplan dabei nicht.
 
 ## Android-App
 Mitarbeitende können in der App:
@@ -122,17 +122,35 @@ Entscheiden dürfen Inhaber, Administration und Manager mit dem Personalrecht �
 **Wichtig:** Die Prüfungen sind Planungshilfen und ersetzen keine arbeits-, tarif- oder apothekenrechtliche Prüfung. Nicht abgebildet sind unter anderem Jugendarbeitsschutz, Mutterschutz, Tarifzuschläge und halbe Feiertage.
 
 ## Passwort vergessen
-Die Administration erstellt auf der Seite der Person einen Link zum Zurücksetzen (24 Stunden gültig). Das eigene Passwort ändert jede Person im Benutzermenü. E-Mails verschickt die Anwendung nicht.
+Die Administration erstellt auf der Seite der Person einen Link zum Zurücksetzen (24 Stunden gültig). Für Konten der Administration macht das nur der Inhaber. Das eigene Passwort ändert jede Person im Benutzermenü. Der Link kommt nicht per E-Mail, die Administration gibt ihn persönlich weiter.
+
+Ein neues Passwort beendet alle Zugänge der Person: Browser, App, Kalender-Link und Benachrichtigungen. Kalender und Benachrichtigungen richtet sie danach neu ein.
+
+## Sicherheit
+- **Protokoll:** Unter **Einstellungen → Protokoll** steht, wer Konten, Rollen und Rechte geändert hat.
+- **Konten der Administration** ändert, deaktiviert und setzt nur der Inhaber zurück. Die eigene E-Mail-Adresse ändert jede Person nur mit ihrem Passwort.
+- **Zu viele falsche Passwörter:** Nach fünf Versuchen ist die Anmeldung von diesem Anschluss 15 Minuten gesperrt.
+- **Der Server startet nicht** und meldet `AUTH_SECRET`: In der `.env` steht noch der Beispielwert oder ein zu kurzer. Neuen Wert mit `openssl rand -hex 32` erzeugen, eintragen und `docker compose up -d` ausführen. Danach melden sich alle neu an.
+- **Datenbankpasswort ist noch der Beispielwert:** Neues Passwort mit `openssl rand -hex 32` erzeugen und an zwei Stellen setzen, zuerst in der Datenbank, dann als `POSTGRES_PASSWORD` in der `.env`:
+  ```
+  docker compose exec postgres psql -U dienstplan -c "ALTER USER dienstplan PASSWORD 'NEUES_PASSWORT'"
+  docker compose up -d
+  ```
 
 ## Backup
 ```
-docker compose exec -T postgres pg_dump -U dienstplan dienstplan > backups/dienstplan-DATUM.sql
+docker compose exec -T postgres pg_dump -U dienstplan dienstplan | openssl enc -aes-256-cbc -pbkdf2 -salt -out backups/dienstplan-DATUM.sql.enc
 ```
-Die Datei enthält Personaldaten: verschlüsselt aufbewahren, nicht weitergeben.
+Der Befehl fragt nach einem Passwort und verschlüsselt die Datei damit, denn sie enthält Personaldaten. Das Passwort getrennt aufbewahren: Ohne es ist das Backup wertlos.
+
+Zurückspielen in eine leere Datenbank:
+```
+openssl enc -d -aes-256-cbc -pbkdf2 -in backups/dienstplan-DATUM.sql.enc | docker compose exec -T postgres psql -U dienstplan dienstplan
+```
 
 ## Aktualisieren
 1. Backup ziehen.
-2. `git pull` und `docker compose up -d --build`. Datenbankänderungen werden automatisch eingespielt.
+2. `git pull`, dann `docker compose build --pull` und `docker compose up -d`. So kommen auch Sicherheitsupdates der Grundbausteine mit. Datenbankänderungen werden automatisch eingespielt.
 3. `docker compose ps` muss die App als `healthy` zeigen.
 
 ## Stoppen

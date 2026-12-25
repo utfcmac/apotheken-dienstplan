@@ -14,7 +14,7 @@ export function AccountSettings({ orgName, orgAddress, onUpdate, isSaving }: Pro
       <Card className="p-6">
         <form key={orgName + orgAddress} className="max-w-md space-y-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); onUpdate({ name: f.get("name"), address: f.get("address") }); }}>
           <label className="block text-sm">Name<Input name="name" defaultValue={orgName} maxLength={200} required /></label>
-          <label className="block text-sm">Adresse<Textarea name="address" defaultValue={orgAddress} rows={3} /></label>
+          <label className="block text-sm">Adresse<Textarea name="address" defaultValue={orgAddress} maxLength={500} rows={3} /></label>
           <Button disabled={isSaving}>Speichern</Button>
         </form>
       </Card>

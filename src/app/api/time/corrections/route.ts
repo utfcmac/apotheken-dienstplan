@@ -2,7 +2,7 @@ import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSeeTime, requireAccess, timeScope } from "@/lib/access";
-import { branchForTime, timeChange, validatedTimeChange } from "@/lib/time-service";
+import { branchForTime, correctionTeaser, timeChange, validatedTimeChange } from "@/lib/time-service";
 import { notify } from "@/lib/planning";
 
 /**
@@ -49,7 +49,7 @@ export async function PATCH(request: Request) {
         if (branchId && branchId !== updated.branchId) await tx.timeRecord.update({ where: { id: updated.id }, data: { branchId } });
       }
       const correction = await tx.timeCorrection.update({ where: { id }, data: { status, reviewedBy: a.userId, reviewedAt: new Date() } });
-      await notify(tx, a.orgId, a.userId, [c.record.userId], status === "APPROVED" ? "Zeitkorrektur genehmigt" : "Zeitkorrektur abgelehnt", c.reason);
+      await notify(tx, a.orgId, a.userId, [c.record.userId], status === "APPROVED" ? "Zeitkorrektur genehmigt" : "Zeitkorrektur abgelehnt", c.reason, undefined, { teaser: correctionTeaser(c.record.date) });
       return { correction };
     });
   });
