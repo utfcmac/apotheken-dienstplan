@@ -72,11 +72,11 @@ function OutageGroup({ shifts, onAll, onOne }: { shifts: Outage[]; onAll: () => 
           return (
             <li key={o.shiftId} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <AlertTriangle className="size-4 shrink-0 text-destructive" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] sm:basis-0">
                 <p className="tabular text-[14px] font-medium">{dateLabel(o.date)} · {o.shiftFrom}–{o.shiftTo} · {o.branch.name}{o.title ? " · " + o.title : ""}</p>
                 <p className="text-[13px] text-muted-foreground">{[!many && absentText(o), o.requiredQualifications.length && "verlangt: " + o.requiredQualifications.join(", "), !o.isPublic && "Entwurf", waiting && `${waiting} gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}</p>
               </div>
-              <Button size="sm" variant={many ? "outline" : "default"} onClick={() => onOne(o.shiftId)}><UserRoundSearch className="size-3.5" />Ersatz suchen</Button>
+              <Button size="sm" className="ml-7 sm:ml-0" variant={many ? "outline" : "default"} onClick={() => onOne(o.shiftId)}><UserRoundSearch className="size-3.5" />Ersatz suchen</Button>
             </li>
           );
         })}

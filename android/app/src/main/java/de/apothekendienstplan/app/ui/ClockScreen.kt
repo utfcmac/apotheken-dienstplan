@@ -31,7 +31,7 @@ fun ClockTab(state: UiState.SignedIn, actions: Actions, today: LocalDate, wallCl
     TabList(inner) {
         state.problem?.let { item("problem") { Problem(it, state.loading, state.loadedAt.takeIf { state.start != null }, actions.refresh) } }
         val hours = state.start?.hours
-        if (hours != null) hoursItems(hours, state.busy, actions)
+        if (hours != null) balanceItem(hours, actions)
         if (state.start != null) item("uhr") {
             Panel {
                 val clock = state.start.clock
@@ -47,6 +47,7 @@ fun ClockTab(state: UiState.SignedIn, actions: Actions, today: LocalDate, wallCl
                 }
             }
         }
+        if (hours != null) entryItems(hours, state.busy, actions)
     }
 }
 

@@ -33,6 +33,8 @@ data class Shift(
     val branch: Branch? = null,
     val confirmed: Boolean = false,
     val swap: Swap? = null,
+    /** An dem Tag abwesend gemeldet. */
+    val unavailable: Boolean = false,
 ) {
     val day: LocalDate get() = LocalDate.parse(date)
     val start: LocalDateTime get() = LocalDateTime.of(day, LocalTime.parse(from))

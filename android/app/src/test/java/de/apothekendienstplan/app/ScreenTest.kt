@@ -92,6 +92,13 @@ class ScreenTest {
         assertEquals(listOf("3"), withdrawn)
     }
 
+    @Test fun absentShiftNeedsNoConfirmation() {
+        show(UiState.SignedIn(start.copy(shifts = listOf(start.shifts[1].copy(unavailable = true))), 0))
+        compose.onNodeWithText("Abwesend – die Leitung sucht Ersatz").assertIsDisplayed()
+        compose.onAllNodesWithText("Bestätigen").assertCountEquals(0)
+        compose.onAllNodesWithText("Zum Tausch anbieten").assertCountEquals(0)
+    }
+
     @Test fun shiftsDarkOffline() {
         show(UiState.SignedIn(start, 1_798_900_000_000, problem = "Keine Verbindung zum Server. Prüfe Internet und Adresse."), dark = true)
         compose.onNodeWithText("Erneut versuchen").assertIsDisplayed()

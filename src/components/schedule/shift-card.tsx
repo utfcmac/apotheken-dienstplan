@@ -326,8 +326,8 @@ export function ShiftCard({
                 >
                 <button
                   type="button"
-                  className="absolute top-1 right-0 rounded-sm bg-card p-1 opacity-0 group-hover/slot:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
-                  title="Abbuchen"
+                  className="absolute top-1 right-0 rounded-sm bg-card p-1 opacity-0 group-hover/slot:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:-my-1.5 [@media(hover:none)]:p-2.5 [@media(hover:none)]:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                  title="Aus der Schicht entfernen"
                   aria-label={`${booking.user.firstName} ${booking.user.lastName} aus der Schicht entfernen`}
                 >
                   {unbookMutation.isPending ? (
@@ -389,7 +389,7 @@ export function ShiftCard({
             {canEdit && shift.maxEmployees > 1 && (
               <button
                 type="button"
-                className="-my-1 -mr-1.5 shrink-0 rounded-sm p-1.5 text-muted-foreground transition-colors hover:text-destructive"
+                className="-my-1 -mr-1.5 shrink-0 rounded-sm p-1.5 [@media(hover:none)]:-my-1.5 [@media(hover:none)]:p-2.5 text-muted-foreground transition-colors hover:text-destructive"
                 title="Leeren Platz entfernen"
                 aria-label="Leeren Platz entfernen"
                 onClick={() => removePlaceMutation.mutate()}
