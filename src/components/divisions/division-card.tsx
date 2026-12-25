@@ -121,16 +121,18 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
 
   return (
     <>
-    <Card className="gap-0 overflow-hidden py-0">
-      {/* Color accent - top bar */}
-      <div className="h-1.5" style={{ backgroundColor: division.color }} />
-
+    <Card className="gap-0 py-0">
       <div className="p-4">
         {/* Header row */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="font-semibold truncate">{division.title}</h3>
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: division.color }}
+              />
+              <h3 className="truncate text-[14px] font-semibold tracking-[-0.02em]">{division.title}</h3>
               {division.isSystem && (
                 <Badge
                   variant="outline"

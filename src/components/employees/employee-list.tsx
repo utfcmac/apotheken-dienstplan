@@ -85,19 +85,19 @@ function getRoleBadge(role: string) {
   switch (role) {
     case "OWNER":
       return (
-        <Badge className="bg-warn/10 text-warn dark:bg-warn/20 dark:text-warn">
+        <Badge className="bg-primary text-primary-foreground">
           Inhaber
         </Badge>
       );
     case "ADMIN":
       return (
-        <Badge className="bg-accent text-primary">
+        <Badge className="bg-accent text-accent-foreground">
           Admin
         </Badge>
       );
     case "MANAGER":
       return (
-        <Badge className="bg-ok/10 text-ok dark:bg-ok/20 dark:text-ok">
+        <Badge className="bg-accent text-accent-foreground">
           Manager
         </Badge>
       );

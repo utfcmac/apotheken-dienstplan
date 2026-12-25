@@ -108,11 +108,11 @@ function getRoleLabel(role: string) {
 function getRoleBadgeColor(role: string) {
   switch (role) {
     case "OWNER":
-      return "bg-warn/10 text-warn dark:bg-warn/20 dark:text-warn";
+      return "bg-primary text-primary-foreground";
     case "ADMIN":
-      return "bg-accent text-primary";
+      return "bg-accent text-accent-foreground";
     case "MANAGER":
-      return "bg-ok/10 text-ok dark:bg-ok/20 dark:text-ok";
+      return "bg-accent text-accent-foreground";
     default:
       return "";
   }
