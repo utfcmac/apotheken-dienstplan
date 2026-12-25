@@ -175,14 +175,10 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                             <div
                               key={shift.id}
                               title={shift.branch?.name}
-                              className="text-[11px] rounded px-1.5 py-0.5 inline-block"
-                              style={{
-                                backgroundColor: shift.division?.color
-                                  ? `${shift.division.color}18`
-                                  : "#94a3b818",
-                                color: shift.division?.color ?? "var(--foreground)",
-                              }}
+                              className="text-[11px] rounded bg-muted px-1.5 py-0.5 inline-block whitespace-nowrap"
                             >
+                              {/* Bereichsfarbe als Punkt wie auf den Schichtkarten, Schrift bleibt lesbar. */}
+                              {shift.division && <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full align-middle print:[print-color-adjust:exact]" style={{ backgroundColor: shift.division.color }} />}
                               <span className={cn(faelltAus && "line-through")}>{shift.shiftFrom}–{shift.shiftTo}</span>{shift.kind === "NIGHT_DUTY" && " Notdienst"}
                               {faelltAus && <span className="block font-medium text-destructive">fällt aus</span>}
                               {buchung?.stepsIn && !faelltAus && <span className="block text-muted-foreground">springt ein</span>}

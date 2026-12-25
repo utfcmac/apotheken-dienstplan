@@ -52,6 +52,8 @@ data class Offer(
     val nightDuty: Boolean = false,
     val title: String? = null,
     val branch: Branch? = null,
+    /** Eigene Angabe, nach der die Person zu dieser Zeit nicht da ist. */
+    val hint: String? = null,
 ) {
     val day: LocalDate get() = LocalDate.parse(date)
     val start: LocalDateTime get() = LocalDateTime.of(day, LocalTime.parse(from))

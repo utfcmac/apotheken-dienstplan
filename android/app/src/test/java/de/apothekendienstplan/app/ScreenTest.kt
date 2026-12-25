@@ -137,6 +137,15 @@ class ScreenTest {
         assertEquals(listOf("a1" to true), sent)
     }
 
+    @Test fun offerRemindsOfOwnEntry() {
+        val hint = "Deine Angabe für diesen Tag: nur 08:00–12:00 verfügbar."
+        show(UiState.SignedIn(start.copy(offers = listOf(offer.copy(hint = hint))), loaded))
+        compose.onNodeWithText(hint).assertIsDisplayed()
+        picture("einspringen-hinweis")
+        compose.onNodeWithText("Ja, ich kann").performClick()
+        compose.onNodeWithText("$hint Du wirst sofort eingeteilt, und die Schicht gilt als bestätigt.").assertIsDisplayed()
+    }
+
     @Test fun newOfferIsVisibleUnlessScrolled() {
         val long = start.copy(shifts = (4..28).map { Shift("s$it", "2027-01-%02d".format(it), "08:30", "17:00", title = "PTA", branch = branch) })
         var state by mutableStateOf(UiState.SignedIn(long, loaded))

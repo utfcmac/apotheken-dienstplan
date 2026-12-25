@@ -71,7 +71,7 @@ private fun OfferCard(offer: Offer, today: LocalDate, busy: Boolean, onAnswer: (
     asking?.let { accept ->
         Ask(
             if (accept) "Schicht übernehmen?" else "Absagen?",
-            if (accept) "Du wirst sofort eingeteilt, und die Schicht gilt als bestätigt." else "Du wirst für diese Schicht dann nicht noch einmal gefragt.",
+            if (accept) listOfNotNull(offer.hint, "Du wirst sofort eingeteilt, und die Schicht gilt als bestätigt.").joinToString(" ") else "Du wirst für diese Schicht dann nicht noch einmal gefragt.",
             if (accept) "Übernehmen" else "Absagen", { asking = null },
         ) { onAnswer(accept) }
     }
@@ -80,6 +80,7 @@ private fun OfferCard(offer: Offer, today: LocalDate, busy: Boolean, onAnswer: (
         Detail(dayLabel(offer.day, today))
         Times(offer.from, offer.to, offer.endsNextDay)
         what(offer.nightDuty, offer.title, offer.branch?.name).ifEmpty { null }?.let { Text(it) }
+        offer.hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium) }
         Detail("Die erste Zusage gilt.")
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ asking = true }, Modifier.heightIn(min = 48.dp), enabled = !busy, shape = MaterialTheme.shapes.small) { Text(if (busy) "Wird gesendet …" else "Ja, ich kann") }
