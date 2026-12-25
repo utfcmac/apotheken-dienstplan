@@ -98,7 +98,8 @@ private fun ShiftCard(shift: Shift, today: LocalDate, confirming: Boolean, onCon
         shift.branch?.meetingPoint?.ifBlank { null }?.let { Detail("Treffpunkt: $it") }
         shift.notes?.ifBlank { null }?.let { Detail(it) }
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (shift.confirmed) Text("✓ Bestätigt", Modifier.weight(1f), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge)
+            if (shift.unavailable) Text("Abwesend – die Leitung sucht Ersatz", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            else if (shift.confirmed) Text("✓ Bestätigt", Modifier.weight(1f), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge)
             else Button(onConfirm, Modifier.heightIn(min = 48.dp), enabled = !confirming, shape = MaterialTheme.shapes.small) { Text(if (confirming) "Wird bestätigt …" else "Bestätigen") }
             shift.branch?.address?.ifBlank { null }?.let { address ->
                 TextButton({

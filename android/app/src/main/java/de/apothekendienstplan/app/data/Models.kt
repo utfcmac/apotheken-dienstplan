@@ -28,6 +28,8 @@ data class Shift(
     val notes: String? = null,
     val branch: Branch? = null,
     val confirmed: Boolean = false,
+    /** An dem Tag abwesend gemeldet. */
+    val unavailable: Boolean = false,
 ) {
     val day: LocalDate get() = LocalDate.parse(date)
     val end: LocalDateTime get() = LocalDateTime.of(if (endsNextDay) day.plusDays(1) else day, LocalTime.parse(to))

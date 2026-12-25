@@ -31,6 +31,8 @@ export async function GET() {
         title: s.title, notes: s.description,
         branch: s.branch && { name: s.branch.name, address: s.branch.address, meetingPoint: s.branch.meetingPoint },
         confirmed: s.bookings.some((b) => b.userId === a.userId && !!b.confirmedAt),
+        /** An dem Tag abwesend gemeldet, die Planung sucht Ersatz. */
+        unavailable: s.bookings.some((b) => b.userId === a.userId && !!b.unavailable),
       })),
       offers: offers.map((o) => ({ id: o.id, date: o.date, from: o.shiftFrom, to: o.shiftTo, endsNextDay: o.endsNextDay, nightDuty: o.kind === "NIGHT_DUTY", title: o.title, branch: o.branch })),
       clock: running,

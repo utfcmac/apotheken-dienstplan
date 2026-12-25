@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { PlanKopf } from "./plan-kopf";
 
 type PlanFilter = {
@@ -36,6 +36,14 @@ export function PlanRahmen({ children }: { children: React.ReactNode }) {
     (teil: Partial<PlanFilter>) => setStand((alt) => ({ standort, filter: { ...(alt.standort === standort ? alt.filter : LEER), ...teil } })),
     [standort]
   );
+
+  // Eine andere Ansicht beginnt oben, nicht an der Stelle der vorigen.
+  const ansicht = usePathname().split("/")[2], vorige = useRef(ansicht);
+  useEffect(() => {
+    if (vorige.current !== ansicht && !window.location.hash) window.scrollTo({ top: 0 });
+    vorige.current = ansicht;
+  }, [ansicht]);
+
   const wert = useMemo(() => ({ filter, setzeFilter }), [filter, setzeFilter]);
 
   return (

@@ -211,6 +211,8 @@
      sind gleich breit, beim Wechsel rutscht nichts zur Seite. */
   html {
     scrollbar-gutter: stable;
+    /* Schnelles Blaettern soll nicht als Doppeltipp zoomen; Zoomen mit zwei Fingern bleibt. */
+    touch-action: manipulation;
   }
 
   /* Dialoge sperren das Scrollen und gleichen den Rollbalken selbst aus. */

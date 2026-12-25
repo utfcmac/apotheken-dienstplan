@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -49,8 +50,8 @@ import kotlin.math.abs
 fun signedDuration(minutes: Int): String =
     (if (minutes < 0) "−" else if (minutes > 0) "+" else "") + "${abs(minutes) / 60}:${(abs(minutes) % 60).toString().padStart(2, '0')} Std."
 
-/** Stundenkonto und eigene Meldungen; Teil der Ansicht mit der Stempeluhr. */
-fun LazyListScope.hoursItems(hours: Hours, busy: Set<String>, actions: Actions) {
+/** Stundenkonto; Teil der Ansicht mit der Stempeluhr. */
+fun LazyListScope.balanceItem(hours: Hours, actions: Actions) {
     item("stundenkonto") {
         Panel {
             Detail("Stundenkonto")
@@ -59,6 +60,10 @@ fun LazyListScope.hoursItems(hours: Hours, busy: Set<String>, actions: Actions) 
             Button(actions.openHours, Modifier.padding(top = 8.dp).heightIn(min = 52.dp), shape = MaterialTheme.shapes.small) { Text("Überstunden melden") }
         }
     }
+}
+
+/** Eigene Meldungen, unter der Stempeluhr, damit diese auch bei vielen Meldungen sichtbar bleibt. */
+fun LazyListScope.entryItems(hours: Hours, busy: Set<String>, actions: Actions) {
     items(hours.entries, { "stunden-" + it.id }) { entry -> EntryCard(entry, entry.id in busy) { actions.withdrawHours(entry.id) } }
 }
 
@@ -88,7 +93,8 @@ fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: Pad
     var picking by rememberSaveable { mutableStateOf(false) }
     val day = LocalDate.parse(date)
     val total = (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)
-    val valid = total in 1..24 * 60 && (minutes.toIntOrNull() ?: 0) < 60
+    val tooMany = (minutes.toIntOrNull() ?: 0) > 59
+    val valid = total in 1..24 * 60 && !tooMany
 
     if (picking) {
         val picker = rememberDatePickerState(
@@ -111,7 +117,7 @@ fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: Pad
     }
 
     Column(
-        Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding()).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = inner.calculateBottomPadding())).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Stunden melden", Wide, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -123,7 +129,7 @@ fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: Pad
         Row(Wide, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val number = KeyboardOptions(keyboardType = KeyboardType.Number)
             OutlinedTextField(hours, { hours = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f), enabled = !form.sending, singleLine = true, label = { Text("Stunden") }, keyboardOptions = number)
-            OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f), enabled = !form.sending, singleLine = true, label = { Text("Minuten") }, keyboardOptions = number)
+            OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f), enabled = !form.sending, singleLine = true, label = { Text("Minuten") }, keyboardOptions = number, isError = tooMany, supportingText = if (tooMany) { { Text("Höchstens 59") } } else null)
         }
         OutlinedTextField(reason, { reason = it.take(500) }, Wide, enabled = !form.sending, label = { Text("Grund") })
         Detail("Zählt für das Stundenkonto, sobald die Leitung zustimmt.")

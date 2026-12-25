@@ -220,7 +220,7 @@ function StandortZeile({ branch }: { branch: BranchCard }) {
       <div className="flex items-center gap-2">
         <Building2 className="size-4 shrink-0 text-muted-foreground" />
         {planbar ? (
-          <Link href={monat} className="min-w-0 flex-1 truncate text-[14px] font-medium hover:underline">{branch.name}</Link>
+          <Link href={monat} className="-my-2 min-w-0 flex-1 truncate py-2 text-[14px] font-medium hover:underline">{branch.name}</Link>
         ) : (
           <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{branch.name}</span>
         )}
@@ -230,7 +230,7 @@ function StandortZeile({ branch }: { branch: BranchCard }) {
           <>
             <span className="text-muted-foreground">{branch.shifts} {branch.shifts === 1 ? "Schicht" : "Schichten"}</span>
             {branch.openSlots! > 0 ? (
-              <Link href={monthLinkForOpen(branch.id, branch.openDays)} className="font-medium text-destructive underline-offset-4 hover:underline">
+              <Link href={monthLinkForOpen(branch.id, branch.openDays)} className="relative font-medium text-destructive underline-offset-4 after:absolute after:-inset-2 hover:underline">
                 <AlertTriangle className="mr-1 inline size-3 align-[-1px]" />
                 {branch.openSlots} {branch.openSlots === 1 ? "offener Platz" : "offene Plätze"}
               </Link>
@@ -386,7 +386,7 @@ function SchichtZeile({ shift, namen, warnung, aktion }: { shift: Shift; namen?:
   return (
     <article className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors hover:bg-[var(--flaeche-kopf)]">
       <span className="tabular text-[14px] font-medium">{dateLabel(shift.date)} · {shift.shiftFrom}–{shift.shiftTo}</span>
-      <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">
+      <span className="basis-full text-[14px] text-muted-foreground sm:min-w-0 sm:flex-1 sm:basis-0 sm:truncate">
         {[shift.title, shift.branch?.name].filter(Boolean).join(" · ") || "Schicht"}
         {namen ? ` · ${namen}` : ""}
       </span>
