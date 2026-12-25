@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { addDate, berlinDate, isoWeek, shiftRange, weekDate, weekdayOf } from "../src/lib/berlin";
 import { gemeinsameAchse, hoechstwert, tagesBesetzung } from "../src/lib/besetzung";
 import { coverageIssues, needs, type CheckShift, type OpeningHours, type StaffingRuleInput } from "../src/lib/checks";
+import { planStunden } from "../src/lib/plan-stunden";
 import type { TestContext } from "./permissions";
 
 export function staffingRuleTests() {
@@ -46,6 +47,11 @@ export function staffingRuleTests() {
   ok(day([duty], [rule(1)], { date: SUN }).achse === null && at(day([after], [rule(1)]), "07:00").anzahl === 1 && at(day([after], [rule(1)]), "09:00").anzahl === 0, "night duty reaches into the next morning and does not stretch the axis");
   ok(at(day([shift(MON, "08:30", "14:00", ["ina"]), shift(MON, "12:00", "18:30", ["ina"])], [rule(2)]), "13:00").anzahl === 1, "the same person counts once");
   ok(JSON.stringify(gemeinsameAchse([late])) === '{"von":480,"bis":1140}' && hoechstwert([late]) === 3, "axis covers full hours");
+
+  // Stunden je Person: Ausfaelle getrennt, wie im Stundenkonto.
+  const planned = (unavailable: boolean) => ({ shiftFrom: "08:30", shiftTo: "17:00", pauseOption: "PER_SHIFT", pauseValue: 30, creditMinutes: null, bookings: [{ userId: "ina", unavailable }, { userId: "tom" }] }) as any;
+  const sums = planStunden([planned(true), planned(false), planned(true)]);
+  ok(sums.get("ina")!.stunden === 8 && sums.get("ina")!.ausfall === 16 && sums.get("tom")!.stunden === 24, "hours of shifts someone is absent for are listed separately");
 
   // Kurve und Hinweise ueber dem Plan rechnen gleich.
   const rules = [rule(3), rule(1, "Apotheker"), rule(2, null, { timeFrom: "16:00", timeTo: "20:00" })];
