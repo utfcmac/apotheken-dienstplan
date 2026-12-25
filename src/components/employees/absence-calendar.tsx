@@ -122,8 +122,8 @@ export function AbsenceCalendar({ stufe, monat, heute, sprung, absences, onNeu }
           {d.schulferien.laender.map((land) => {
             const ferien = d.schulferien.ferien.filter((f) => f.region === land.code);
             return (
-              <div key={land.kurz} data-ferien={land.kurz} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground">
-                <div className={cn(NAME, "app-panel-kopf truncate py-[3px]")}><span className={cn("font-semibold text-foreground", land.code ? "mr-1.5 inline-block w-5" : "md:hidden")}>{land.kurz}</span><span className="max-md:sr-only">{land.name}</span></div>
+              <div key={land.name} data-ferien={land.code ?? ""} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground">
+                <div className={cn(NAME, "app-panel-kopf truncate py-[3px]")}><span className={cn("font-semibold text-foreground", land.code ? "mr-1.5 inline-block w-5" : "md:hidden")}>{land.code ?? "Ferien"}</span><span className="max-md:sr-only">{land.name}</span></div>
                 <div className="relative h-4 flex-1">
                   {ferien.filter(sichtbar).map((f) => {
                     const text = `${land.name}: ${f.name}, ${label(f.from)}–${label(f.to)}`, n = tageIn(f);
