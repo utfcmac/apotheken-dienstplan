@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { json } from "@/components/workforce/client";
 import { ReplacementDialog } from "@/components/workforce/replacement";
 import { EmployeePicker } from "./employee-picker";
+import { plaetzeFehlen, UNBESETZT_RAHMEN, UNBESETZT_TEXT } from "./unbesetzt";
 import { WishRequestButton, WishCountBadge } from "./wish-plan";
 import type { ShiftData, ScheduleLayout } from "@/types/schedule";
 import type { WishRequest } from "./wish-plan";
@@ -182,7 +183,7 @@ export function ShiftCard({
         "group overflow-hidden rounded-[var(--radius)] border bg-card transition-colors",
         // Rangfolge: unbesetzt faellt auf, fehlende Bestätigung bleibt
         // dezent, vollstaendig besetzte Schichten bleiben ruhig.
-        !isCovered && "border-warn/50",
+        !isCovered && UNBESETZT_RAHMEN,
         isCovered && offeneBestätigungen > 0 && "border-dashed",
         canEdit && "hover:border-primary/50",
         isPending && "opacity-70 pointer-events-none",
@@ -219,13 +220,9 @@ export function ShiftCard({
               "tabular inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] leading-none font-medium",
               isCovered
                 ? "bg-muted text-muted-foreground"
-                : "bg-warn/10 text-warn"
+                : "bg-destructive/10 text-destructive"
             )}
-            title={
-              isCovered
-                ? "Schicht vollständig besetzt"
-                : emptySlots + absentCount === 1 ? "1 Platz unbesetzt" : `${emptySlots + absentCount} Plätze unbesetzt`
-            }
+            title={isCovered ? "Schicht vollständig besetzt" : plaetzeFehlen(emptySlots + absentCount)}
           >
             <Users className="size-3" />
             {Math.max(0, bookedCount - absentCount)}/{shift.maxEmployees}
@@ -263,6 +260,7 @@ export function ShiftCard({
         ) : null}
 
         {/* Nur der Hinweis, der eine Handlung ausloest. */}
+        {!isCovered && <div className={cn("text-[11px]", UNBESETZT_TEXT)}>{plaetzeFehlen(emptySlots + absentCount)}</div>}
         {canEdit && isCovered && offeneBestätigungen > 0 && (
           <div className="text-[11px] text-muted-foreground">
             {shift.bookings.length === 1 ? "Noch nicht bestätigt" : `${offeneBestätigungen} noch nicht bestätigt`}

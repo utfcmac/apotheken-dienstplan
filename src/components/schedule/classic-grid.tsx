@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { isToday } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
 import { planPfad, wocheText } from "@/lib/plan-zeitraum";
 import { ErrorMessage } from "@/components/workforce/client";
 import { PlanLaden, PlanLeiste } from "./plan-leiste";
+import { plaetzeFehlen, UNBESETZT_TEXT } from "./unbesetzt";
 import type { ScheduleData, ShiftData } from "@/types/schedule";
 
 interface ClassicGridProps {
@@ -195,15 +195,11 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
                                   {booking.unavailable && <span className="block font-medium text-destructive">fällt aus</span>}
                                 </div>
                               )),
-                              (shift.occupiedCount ?? shift.bookings.length) < shift.maxEmployees && (
-                                <div key={shift.id + "offen"} className="text-[11px] text-destructive">{shift.maxEmployees - (shift.occupiedCount ?? shift.bookings.length)} offen</div>
+                              (shift.missing ?? 0) > 0 && (
+                                <div key={shift.id + "offen"} className={cn("text-[11px]", UNBESETZT_TEXT)}>{plaetzeFehlen(shift.missing ?? 0)}</div>
                               ),
                             ] : (
-                              <div key={shift.id} className="text-[10px] text-muted-foreground italic">
-                                <Badge variant="secondary" className="text-[9px] px-1 py-0">
-                                  {shift.bookings.length}/{shift.maxEmployees}
-                                </Badge>
-                              </div>
+                              <div key={shift.id} className={cn("text-[11px]", UNBESETZT_TEXT)}>{plaetzeFehlen(shift.missing ?? shift.maxEmployees)}</div>
                             )
                           )}
                         </div>

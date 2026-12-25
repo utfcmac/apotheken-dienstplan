@@ -18,6 +18,7 @@ import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
 import { TAG_ABSTAND, usePlanFilter, useSprungZumTag } from "./plan-rahmen";
 import { PrintButton } from "./print-button";
 import { ShiftDialog } from "./shift-dialog";
+import { plaetzeFehlen, UNBESETZT_RAHMEN, UNBESETZT_TEXT } from "./unbesetzt";
 
 type MonthDay = { date: string; weekday: number; isToday: boolean; shifts: ShiftData[]; continuations: ShiftData[]; missing: number };
 export type MonthPlan = {
@@ -195,7 +196,7 @@ function DayCell({ day, plan, standort, sichtbar, onOpen, besetzung }: { day: Mo
               onOpen={onOpen}
               className={cn(
                 "block rounded-[6px] border px-1.5 py-1 text-[11px] leading-snug hover:border-foreground/40",
-                fehlt > 0 ? "border-warn/50 bg-warn/[0.06]" : "bg-[var(--flaeche-vertieft)]",
+                fehlt > 0 ? UNBESETZT_RAHMEN : "bg-[var(--flaeche-vertieft)]",
                 s.isPublic === false && "border-dashed"
               )}
               title={[s.shiftFrom + "–" + s.shiftTo + (s.endsNextDay ? " (endet am Folgetag)" : ""), s.title, names(s)].filter(Boolean).join(" · ")}
@@ -208,7 +209,7 @@ function DayCell({ day, plan, standort, sichtbar, onOpen, besetzung }: { day: Mo
               </div>
               {s.title && <div className="truncate text-muted-foreground">{s.title}</div>}
               {s.bookings.length > 0 && <div className="truncate">{names(s)}</div>}
-              {fehlt > 0 && <div className="font-medium text-destructive">{fehlt} {fehlt === 1 ? "Platz fehlt" : "Plätze fehlen"}</div>}
+              {fehlt > 0 && <div className={UNBESETZT_TEXT}>{plaetzeFehlen(fehlt)}</div>}
               {plan.access.planner && s.isPublic === false && <div className="text-muted-foreground">Entwurf</div>}
             </ShiftEntry>
           );
@@ -231,7 +232,7 @@ function ShiftLine({ shift, standort, onOpen, planner = false, fortsetzung = fal
       </span>
       {!fortsetzung && (
         <span className={cn("tabular text-[12px]", fehlt > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {Math.max(0, shift.maxEmployees - fehlt)}/{shift.maxEmployees}{fehlt > 0 ? " · " + fehlt + " fehlt" : ""}
+          {Math.max(0, shift.maxEmployees - fehlt)}/{shift.maxEmployees}{fehlt > 0 ? " · " + plaetzeFehlen(fehlt) : ""}
         </span>
       )}
       {planner && shift.isPublic === false && !fortsetzung && <span className="text-[12px] text-muted-foreground">Entwurf</span>}

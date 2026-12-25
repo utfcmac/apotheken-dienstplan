@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { plaetzeFehlen } from "@/components/schedule/unbesetzt";
 import { monthLinkForOpen } from "@/components/schedule/month-grid";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
 import { OwnAccount } from "./account";
@@ -204,8 +205,8 @@ function ManagerStart({ data, action }: { data: ManagerData; action: Action }) {
           eintraege={data.todayShifts}
           render={(s) => {
             const offen = s.bookings.filter((b) => !b.confirmedAt).length;
-            const warnung = s.missing > 0 ? `${s.missing} ${s.missing === 1 ? "Platz" : "Plätze"} offen` : !s.isPublic ? "Entwurf" : offen > 0 ? `${offen} unbestätigt` : undefined;
-            return <SchichtZeile key={s.id} shift={s} namen={s.bookings.map((b) => `${b.user.firstName} ${b.user.lastName}`).join(", ")} warnung={warnung} />;
+            const warnung = s.missing > 0 ? plaetzeFehlen(s.missing) : !s.isPublic ? "Entwurf" : offen > 0 ? `${offen} unbestätigt` : undefined;
+            return <SchichtZeile key={s.id} shift={s} namen={s.bookings.map((b) => `${b.user.firstName} ${b.user.lastName}`).join(", ")} warnung={warnung} fehlt={s.missing > 0} />;
           }}
         />
         {data.own.length > 0 && (
@@ -421,7 +422,7 @@ function Abschnitt<T extends Shift>({ titel, leer, eintraege, render }: { titel:
   );
 }
 
-function SchichtZeile({ shift, namen, warnung, aktion }: { shift: Shift; namen?: string; warnung?: string; aktion?: React.ReactNode }) {
+function SchichtZeile({ shift, namen, warnung, fehlt, aktion }: { shift: Shift; namen?: string; warnung?: string; fehlt?: boolean; aktion?: React.ReactNode }) {
   return (
     <article className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors hover:bg-[var(--flaeche-kopf)]">
       <span className="tabular text-[14px] font-medium">{dateLabel(shift.date)} · {shift.shiftFrom}–{shift.shiftTo}</span>
@@ -429,7 +430,7 @@ function SchichtZeile({ shift, namen, warnung, aktion }: { shift: Shift; namen?:
         {[shift.title, shift.branch?.name].filter(Boolean).join(" · ") || "Schicht"}
         {namen ? ` · ${namen}` : ""}
       </span>
-      {warnung && <Badge variant="secondary" className="tabular border-warn/45 bg-warn/10 text-warn">{warnung}</Badge>}
+      {warnung && <Badge variant="secondary" className={cn("tabular", fehlt ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-warn/45 bg-warn/10 text-warn")}>{warnung}</Badge>}
       {aktion}
     </article>
   );
