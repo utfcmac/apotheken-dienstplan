@@ -64,12 +64,12 @@ export function YearOverview() {
             {d.schulferien.laender.map((land) => {
               const ferien = d.schulferien.ferien.filter((f) => f.region === land.code);
               return (
-                <div key={land.kurz} data-ferien={land.kurz} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground last-of-type:border-b">
+                <div key={land.kurz} data-ferien={land.kurz} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground">
                   <div className="w-44 shrink-0 truncate px-3 py-[3px]">{land.code && <span className="mr-1.5 inline-block w-5 font-semibold text-foreground">{land.code}</span>}{land.name}</div>
                   <div className="relative h-4 flex-1">
                     {ferien.map((f) => {
                       const text = `${land.name}: ${f.name}, ${label(f.from)}–${label(f.to)}`;
-                      return <span key={f.id} role="img" aria-label={text} title={text} className="absolute inset-y-0 min-w-[3px] overflow-hidden rounded-[2px] bg-foreground/20 text-center text-[10px] leading-4 font-semibold text-foreground" style={box(f.from, f.to)}>{at(f.to) - at(f.from) >= 9 ? land.code : null}</span>;
+                      return <span key={f.id} role="img" aria-label={text} title={text} className="absolute inset-y-0 min-w-[3px] overflow-hidden rounded-[2px] bg-foreground/20 text-center text-[10px] leading-4 font-semibold text-foreground" style={box(f.from, f.to)}>{Math.min(total, at(f.to) + 1) - Math.max(0, at(f.from)) >= 10 ? land.code : null}</span>;
                     })}
                     {!ferien.length && <span className="absolute inset-y-0 leading-4">keine Ferientermine für {year} hinterlegt</span>}
                   </div>
@@ -77,6 +77,7 @@ export function YearOverview() {
                 </div>
               );
             })}
+            {d.schulferien.laender.length > 0 && <div className="border-b" />}
             {d.people.map((p) => (
               <div key={p.userId} className="flex border-b border-[var(--linie-fein)] last:border-b-0">
                 <div className="w-44 shrink-0 px-3 py-1.5"><p className="truncate text-[13px] font-medium">{p.name}</p><p className="truncate text-[11.5px] text-muted-foreground">{p.position}</p></div>
