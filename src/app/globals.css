@@ -416,7 +416,7 @@
 /* Eintrag, zu dem ein Link aus einer Nachricht fuehrt. Ohne eigenen Innenabstand braucht er den Rahmen aussen (--ziel-abstand). */
 [data-ziel] { scroll-margin-top: calc(var(--kopf-hoehe) + 8px); }
 @media screen {
-  [data-markiert] { outline: 3px solid var(--security); outline-offset: var(--ziel-abstand, -3px); border-radius: 4px; }
+  [data-markiert] { outline: 3px solid var(--ring); outline-offset: var(--ziel-abstand, -3px); border-radius: 4px; }
 }
 
 /* Druck: nur der Plan, Querformat. */
