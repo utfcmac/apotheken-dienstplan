@@ -13,6 +13,7 @@ import de.apothekendienstplan.app.data.Stamp
 import de.apothekendienstplan.app.data.Start
 import de.apothekendienstplan.app.data.Vault
 import de.apothekendienstplan.app.data.explain
+import de.apothekendienstplan.app.data.isInLocalNetwork
 import de.apothekendienstplan.app.data.load
 import de.apothekendienstplan.app.data.serverAddress
 import de.apothekendienstplan.app.push.PushGate
@@ -102,6 +103,18 @@ class MainViewModel(
         }
     }
 
+    /** Muss vor der Anmeldung nach dem Zugriff auf das eigene Netz gefragt werden? */
+    suspend fun needsLocalNetwork(address: String): Boolean {
+        val target = serverAddress(address, allowHttp) ?: return false
+        return withContext(io) { isInLocalNetwork(target) }
+    }
+
+    fun localNetworkDenied(address: String) {
+        mutable.update {
+            if (it is UiState.SignedOut) UiState.SignedOut(address, message = "Dieser Dienstplan steht im eigenen Netz. Bitte erlaube der App in den Android-Einstellungen den Zugriff auf Geräte in der Nähe.") else it
+        }
+    }
+
     fun login(address: String, email: String, password: String) {
         val current = mutable.value as? UiState.SignedOut ?: return
         if (current.busy) return
@@ -177,6 +190,7 @@ class MainViewModel(
                 work(active)
                 if (session !== active) return@launch
                 signedIn { done(it).copy(busy = it.busy - key, notice = notice ?: it.notice) }
+                keepPlan(active)
                 if (reload) load(again = true)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -185,6 +199,14 @@ class MainViewModel(
                 load(again = true)
             }
         }
+    }
+
+    /** Den geaenderten Plan gleich sichern: Ohne Netz zeigt die App beim naechsten Oeffnen sonst den alten Stand. */
+    private suspend fun keepPlan(active: Session) {
+        val current = mutable.value as? UiState.SignedIn ?: return
+        val start = current.start ?: return
+        withContext(io) { vault.write(Vault.PLAN, AppJson.encodeToString(Cached(start, current.loadedAt))) }
+        if (session !== active) withContext(io) { vault.clear() }
     }
 
     fun confirm(shiftId: String) = act(

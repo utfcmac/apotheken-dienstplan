@@ -3,6 +3,7 @@ package de.apothekendienstplan.app
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -38,6 +39,15 @@ class MainActivity : ComponentActivity() {
     }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.enablePush() }
 
+    private var pendingLogin: Login? = null
+    private val localNetworkRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val login = pendingLogin
+        pendingLogin = null
+        if (login != null) {
+            if (granted) model.login(login.server, login.email, login.password) else model.localNetworkDenied(login.server)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -63,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 }
                 when (val current = state) {
                     UiState.Opening -> Unit
-                    is UiState.SignedOut -> LoginScreen(current, testVersion = BuildConfig.DEBUG, onLogin = model::login)
+                    is UiState.SignedOut -> LoginScreen(current, testVersion = BuildConfig.DEBUG, onLogin = ::login)
                     is UiState.SignedIn -> HomeScreen(current, actions)
                 }
             }
@@ -92,4 +102,21 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Ab Android 17 erreicht die App Server im eigenen Netz nur mit Erlaubnis; ohne sie liefe die Anmeldung stumm in eine Zeitueberschreitung. */
+    private fun login(server: String, email: String, password: String) {
+        lifecycleScope.launch {
+            if (!hasLocalNetworkAccess() && model.needsLocalNetwork(server)) {
+                pendingLogin = Login(server, email, password)
+                localNetworkRequest.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            } else model.login(server, email, password)
+        }
+    }
+
+    private fun hasLocalNetworkAccess() = Build.VERSION.SDK_INT < ANDROID_17 ||
+            checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    private class Login(val server: String, val email: String, val password: String)
+
+    private companion object { const val ANDROID_17 = 37 }
 }

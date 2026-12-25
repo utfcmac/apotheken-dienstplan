@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ab Android 17 noetig, wenn der Dienstplan auf einem Server im Haus laeuft. Gefragt wird nur dann. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Keine Sicherung in die Cloud: Anmeldung und Plan bleiben auf dem Geraet. -->

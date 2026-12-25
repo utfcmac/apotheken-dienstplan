@@ -3,11 +3,14 @@ package de.apothekendienstplan.app
 import de.apothekendienstplan.app.data.AppJson
 import de.apothekendienstplan.app.data.Shift
 import de.apothekendienstplan.app.data.Start
+import de.apothekendienstplan.app.data.isInLocalNetwork
 import de.apothekendienstplan.app.data.serverAddress
 import de.apothekendienstplan.app.ui.dayLabel
 import de.apothekendienstplan.app.ui.weekLabel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -21,6 +24,11 @@ class DataTest {
 
     @Test fun unsafeOrBrokenAddressesAreRejected() {
         for (bad in listOf("", "http://plan.example.org", "https://", "ftp://x.org", "https://user:pw@plan.example.org", "mit leerzeichen.de")) assertNull(bad, serverAddress(bad, false))
+    }
+
+    @Test fun localServersAreRecognised() {
+        for (local in listOf("http://10.0.2.2:17114", "https://192.168.1.20", "https://172.16.0.5", "https://100.64.0.1", "https://[fd00::1]", "https://[fe80::1]", "https://apotheke.local")) assertTrue(local, isInLocalNetwork(local))
+        for (other in listOf("https://8.8.8.8", "https://172.32.0.1", "https://100.128.0.1", "https://[2001:db8::1]", "https://127.0.0.1", "kaputt")) assertFalse(other, isInLocalNetwork(other))
     }
 
     @Test fun nightDutyStaysVisibleUntilItEnds() {

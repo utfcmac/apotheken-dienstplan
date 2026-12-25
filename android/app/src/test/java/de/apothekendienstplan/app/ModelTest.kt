@@ -114,6 +114,16 @@ class ModelTest {
         Unit
     }
 
+    @Test fun confirmedShiftStaysConfirmedWithoutNetwork() = runBlocking {
+        val model = signedIn()
+        answer("""{"booking":{}}""")
+        model.confirm("s1")
+        model.await<UiState.SignedIn> { it.notice != null }
+        withTimeout(5000) { while ("\"confirmed\":true" !in vault.data[Vault.PLAN].orEmpty()) kotlinx.coroutines.delay(20) }
+        web.close()
+        assertTrue(model().await<UiState.SignedIn> { it.problem != null }.start!!.shifts.single().confirmed)
+    }
+
     @Test fun logoutClearsPhoneEvenWithoutNetwork() = runBlocking {
         val model = signedIn()
         web.close()
