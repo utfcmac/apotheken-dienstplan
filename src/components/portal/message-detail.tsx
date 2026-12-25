@@ -52,7 +52,6 @@ interface MessageFull {
   recipients: {
     userId: string;
     isRead: boolean;
-    isDeleted: boolean;
     user: UserInfo;
   }[];
   replies: ReplyMsg[];

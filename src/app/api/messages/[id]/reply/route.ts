@@ -2,6 +2,7 @@ import { z } from "zod";
 import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSee, requireAccess, visiblePeople } from "@/lib/access";
+import { involving } from "@/lib/messages";
 import { emitToUsers } from "@/lib/emit";
 
 /**
@@ -14,7 +15,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const a = await requireAccess();
     const { id } = await context.params;
     const parent = await db.message.findFirst({
-      where: { id, organizationId: a.orgId, OR: [{ senderId: a.userId, senderDeleted: false }, { recipients: { some: { userId: a.userId } } }] },
+      where: { id, organizationId: a.orgId, ...involving(a.userId) },
       include: { recipients: { select: { userId: true } } },
     });
     if (!parent) throw new ApiError("Nicht gefunden.", 404);

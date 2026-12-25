@@ -104,6 +104,21 @@ export async function securityTests(t: TestContext) {
   await staff.request("/api/messages/" + shared, "GET", undefined, 404);
   check((await staff.request("/api/messages")).messages.some((m: any) => m.id === kept), "emptying the trash leaves the inbox alone");
   check((await second.request("/api/messages")).messages.some((m: any) => m.id === shared) && (await admin.request("/api/messages?folder=sent")).messages.some((m: any) => m.id === shared), "other people keep their copy");
+  await staff.request("/api/messages/" + shared, "PATCH", { isDeleted: false }, 404);
+  await staff.request("/api/messages/" + shared + "/reply", "POST", { body: "Nein" }, 404);
+  check(![...(await staff.request("/api/messages")).messages, ...(await staff.request("/api/messages?folder=trash")).messages].some((m: any) => m.id === shared), "a finally deleted message cannot be restored");
+  await admin.request("/api/messages/" + kept, "GET");
+  await staff.request("/api/messages/" + kept);
+  await staff.request("/api/messages/" + kept, "PATCH", { isDeleted: true });
+  await staff.request("/api/messages", "DELETE", { ids: [kept] });
+  const receipts = async (id: string) => (await admin.request("/api/messages?folder=sent")).messages.find((m: any) => m.id === id).recipients;
+  const readBy = await receipts(kept), unseen = (await receipts(shared)).find((r: any) => r.userId === users.secMobile.id);
+  check(readBy.length === 1 && readBy[0].isRead && unseen && !unseen.isRead, "senders still see who got and read a deleted message");
+  check((await admin.request("/api/messages/" + kept)).message.recipients[0].isRead && !/removedAt|isDeleted/.test(JSON.stringify(readBy)), "senders do not learn that someone deleted it");
+  await admin.request("/api/messages/" + kept, "DELETE");
+  await admin.request("/api/messages/" + shared, "DELETE");
+  await second.request("/api/messages/" + shared, "DELETE");
+  check(await t.countMessages([binned, kept, shared]) === 0, "without any copy the content is gone from the database");
 
   // --- Mehrere Betriebe ---------------------------------------------------
   await admin.request("/api/employees/" + users.secMobile.memberId, "PATCH", { phone: "0123 456" });
