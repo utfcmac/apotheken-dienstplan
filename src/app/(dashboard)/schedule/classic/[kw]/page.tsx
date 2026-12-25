@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { ClassicGridWrapper } from "@/components/schedule/classic-grid-wrapper";
+import { ClassicGrid } from "@/components/schedule/classic-grid";
 import { berlinDate } from "@/lib/berlin";
 import { leseWoche, planPfad, wocheAm, wocheText } from "@/lib/plan-zeitraum";
-import { getWeekDates } from "@/lib/utils/calendar";
 
 interface ClassicKWPageProps {
   params: Promise<{ kw: string }>;
@@ -17,9 +16,8 @@ export default async function ClassicKWPage({ params, searchParams }: ClassicKWP
   if (!woche) redirect(planPfad("classic", wocheText(wocheAm(berlinDate())), { standort }));
 
   const { weekNumber, year } = woche;
-  const weekDateStrings = getWeekDates(weekNumber, year).map((d) => d.toISOString());
 
   return (
-    <ClassicGridWrapper weekNumber={weekNumber} year={year} weekDateStrings={weekDateStrings} standort={standort ?? null} />
+    <ClassicGrid weekNumber={weekNumber} year={year} standort={standort ?? null} />
   );
 }

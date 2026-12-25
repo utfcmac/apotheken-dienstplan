@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
-import { addDate, isoWeek, shiftRange } from "@/lib/berlin";
+import { addDate, isoWeek, shiftRange, weekDays } from "@/lib/berlin";
 import { assertCan, requireAccess } from "@/lib/access";
 import { absencesOf, contractAt, contractInclude, contractsOf, dailyTarget, holidaySet } from "@/lib/balance";
 import { solvePlan } from "@/lib/auto-plan";
 import { assignableUserIds, assignmentProblems, ineffectiveBookings, loadAssignmentData, shiftInclude, withoutHours } from "@/lib/planning";
-import { branchNeeds, shiftsAround, toCheckShift, weekDays } from "@/lib/plan-checks";
+import { branchNeeds, shiftsAround, toCheckShift } from "@/lib/plan-checks";
 import { closeIfFull, fillPlace, nowMinutes } from "@/lib/replacement";
 import { emitToBranch } from "@/lib/emit";
 

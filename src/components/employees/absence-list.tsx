@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { toast } from "sonner";
 import {
   Plus,
@@ -66,13 +65,11 @@ function getInitials(firstName: string, lastName: string) {
   return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 }
 
+/** Abwesenheiten sind reine Kalendertage: nicht ueber Date, sonst verschiebt sie die Zeitzone des Geraets. */
 function formatDateRange(from: string, to: string): string {
-  const dateFrom = new Date(from);
-  const dateTo = new Date(to);
-  if (from.slice(0, 10) === to.slice(0, 10)) {
-    return format(dateFrom, "dd.MM.yyyy");
-  }
-  return `${format(dateFrom, dateFrom.getFullYear() === dateTo.getFullYear() ? "dd.MM." : "dd.MM.yyyy")} – ${format(dateTo, "dd.MM.yyyy")}`;
+  const [first, last] = [from, to].map((d) => d.slice(0, 10).split("-").reverse());
+  if (first.join() === last.join()) return last.join(".");
+  return `${first[2] === last[2] ? first[0] + "." + first[1] + "." : first.join(".")} – ${last.join(".")}`;
 }
 
 // ---------- Component ----------

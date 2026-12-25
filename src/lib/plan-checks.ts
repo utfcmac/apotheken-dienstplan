@@ -1,6 +1,6 @@
 /** Laedt einen Wochenplan und wendet die Pruefregeln aus checks.ts an. */
 import type { Prisma } from "@prisma/client";
-import { addDate, isoWeek, shiftRange, weekDate } from "./berlin";
+import { addDate, isoWeek, shiftRange, weekDate, weekDays } from "./berlin";
 import { canStaff, type Access } from "./access";
 import { contractAt, contractInclude, contractsOf } from "./balance";
 import { coverageIssues, needs, personIssues, type CheckShift, type OpeningHours, type PlanIssue } from "./checks";
@@ -8,8 +8,6 @@ import { ineffectiveBookings, shiftInclude, withoutHours, type ShiftWithRelation
 
 type Tx = Prisma.TransactionClient;
 type WeekPlan = { organizationId: string; branchId: string | null; year: number; weekNumber: number };
-
-export const weekDays = (year: number, week: number) => [1, 2, 3, 4, 5, 6, 7].map((d) => weekDate(year, week, d));
 
 export function toCheckShift(s: ShiftWithRelations, ineffective: Pick<ReadonlySet<string>, "has"> = new Set()): CheckShift {
   return { id: s.id, ...shiftRange(s), kind: s.kind, shiftFrom: s.shiftFrom, shiftTo: s.shiftTo, pauseOption: s.pauseOption, pauseValue: s.pauseValue, creditMinutes: s.creditMinutes, userIds: s.bookings.filter((b) => !ineffective.has(b.id)).map((b) => b.userId) };
