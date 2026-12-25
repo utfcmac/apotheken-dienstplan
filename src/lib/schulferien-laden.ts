@@ -76,7 +76,7 @@ export async function schoolHolidays(orgId: string, from: string, to: string): P
   ]);
   const ferien = rows.filter((p) => p.region === null || states.includes(p.region)).map((p) => ({ id: p.id, region: p.region, name: p.name, from: iso(p.dateFrom), to: iso(p.dateTo) }));
   return {
-    laender: [...states.map((code) => ({ code, kurz: code, name: landName(code)! })), ...(ferien.some((f) => f.region === null) ? [{ code: null, kurz: "Ferien", name: "Ohne Bundesland" }] : [])],
+    laender: [...states.map((code) => ({ code, name: landName(code)! })), ...(ferien.some((f) => f.region === null) ? [{ code: null, name: "Ohne Bundesland" }] : [])],
     ferien,
   };
 }

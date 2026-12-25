@@ -64,7 +64,7 @@ export function YearOverview() {
             {d.schulferien.laender.map((land) => {
               const ferien = d.schulferien.ferien.filter((f) => f.region === land.code);
               return (
-                <div key={land.kurz} data-ferien={land.kurz} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground">
+                <div key={land.name} data-ferien={land.code ?? ""} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground">
                   <div className="w-44 shrink-0 truncate px-3 py-[3px]">{land.code && <span className="mr-1.5 inline-block w-5 font-semibold text-foreground">{land.code}</span>}{land.name}</div>
                   <div className="relative h-4 flex-1">
                     {ferien.map((f) => {

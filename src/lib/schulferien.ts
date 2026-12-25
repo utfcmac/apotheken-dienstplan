@@ -9,16 +9,12 @@ export const BUNDESLAENDER = [
   { code: "SN", name: "Sachsen" }, { code: "ST", name: "Sachsen-Anhalt" }, { code: "SH", name: "Schleswig-Holstein" }, { code: "TH", name: "Thüringen" },
 ];
 export const landName = (code: string | null | undefined) => BUNDESLAENDER.find((b) => b.code === code)?.name;
-/** Neben dem Hauptland; mehr Streifen waeren im Kalender nicht mehr lesbar. */
+/** Neben dem Hauptland; mehr Zeilen waeren in der Jahresuebersicht nicht mehr lesbar. */
 export const MAX_WEITERE = 4;
 
 export type Ferien = { id: string; region: string | null; name: string; from: string; to: string };
 /** Je Land eine Zeile, das Hauptland zuerst. Eintraege ohne Land stehen in einer eigenen Zeile am Ende. */
-export type FerienAnzeige = { laender: { code: string | null; kurz: string; name: string }[]; ferien: Ferien[] };
-
-/** Laender, die an einem Tag Ferien haben, z. B. ["HH", "NI"]. */
-export const ferienAm = (anzeige: FerienAnzeige, date: string) =>
-  anzeige.laender.filter((l) => anzeige.ferien.some((f) => f.region === l.code && f.from <= date && f.to >= date)).map((l) => l.kurz);
+export type FerienAnzeige = { laender: { code: string | null; name: string }[]; ferien: Ferien[] };
 
 type Zeitraum = { id: string; name: string; region: string | null; from: string; to: string };
 /** Aeltere Importe zaehlen oft das Wochenende mit; so weit duerfen Beginn und Ende abweichen. */

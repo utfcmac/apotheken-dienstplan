@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { berlinDate } from "../src/lib/berlin";
-import { doppelteFerien, ferienAm, leseFerien } from "../src/lib/schulferien";
+import { doppelteFerien, leseFerien } from "../src/lib/schulferien";
 import type { TestContext } from "./permissions";
 
 /** Nachgestellter Feriendienst in der Form von OpenHolidays (GET /SchoolHolidays). Schreibt jede Anfrage mit. */
@@ -34,8 +34,6 @@ export function schulferienRuleTests() {
   const mv = [entry("MV", "Winterferien", "2027-02-08", "2027-02-13", { groups: [{ code: "MV-BBS", shortName: "BBS" }] }), entry("MV", "Winterferien", "2027-02-08", "2027-02-19", { groups: [{ code: "MV-ABS", shortName: "ABS" }] }), entry("MV", "Ferientag", "2027-05-07", "2027-05-07", { groups: [{ code: "MV-ABS" }, { code: "MV-BBS" }] })];
   ok(leseFerien(mv).map((f) => f.to).join() === "2027-02-19,2027-05-07", "dates of vocational schools only are left out");
   for (const bad of [{}, [{ startDate: "2027-02-08" }], [entry("HH", "x", "2027-02-09", "2027-02-08")], [entry("HH", "x", "gestern", "2027-02-08")]]) assert.throws(() => leseFerien(bad));
-  const show = { laender: ["HH", "SH", "NI"].map((code) => ({ code, kurz: code, name: code })), ferien: ["HH", "NI"].map((region, i) => ({ id: region, region, name: "x", from: i ? "2026-10-12" : "2026-10-19", to: "2026-10-24" })) };
-  ok(ferienAm(show, "2026-10-19").join() === "HH,NI" && ferienAm(show, "2026-10-12").join() === "NI" && !ferienAm(show, "2026-10-25").length, "states on holiday are listed per day in the chosen order");
   const p = (name: string, from: string, to: string, region: string | null = null) => ({ id: name + from, name, region, from, to });
   const loaded = [p("Pfingstferien", "2027-05-07", "2027-05-14", "HH"), p("Himmelfahrt", "2027-05-07", "2027-05-07", "SH"), p("Osterferien", "2027-03-22", "2027-04-03", "NI")];
   const found = (...own: ReturnType<typeof p>[]) => doppelteFerien(own, loaded).map((d) => d.eintrag.name + ">" + d.geladen.region).join();
@@ -69,8 +67,6 @@ export async function schulferienTests(t: TestContext) {
   const all = await year();
   check(all.laender.filter((l: any) => l.code).map((l: any) => l.code).join() === "HH,NI,SH" && all.ferien.filter((f: any) => f.region).length === 4, "every state has its own row, main state first");
   check((await year(staff)).ferien.length === all.ferien.length && !(await year(other)).ferien.length, "staff sees school holidays, other companies do not");
-  const branch = (await admin.request("/api/branches")).branches[0].id, month = await admin.request(`/api/branches/${branch}/month?monat=${y}-10`);
-  check(month.schulferien.laender.length >= 3 && month.schulferien.ferien.map((f: any) => f.region).sort().join() === "HH,NI,SH", "month plan carries the school holidays");
   const asked = seen.map((s) => new URL(s.url, "http://x"));
   check(asked.length > 0 && asked.every((u) => u.pathname === "/SchoolHolidays" && [...u.searchParams.keys()].join() === "countryIsoCode,subdivisionCode,languageIsoCode,validFrom,validTo"), "service gets only state and time range");
   check(!/cookie|authorization|referer|dienstplan|rosen/i.test(JSON.stringify(seen)), "service learns nothing about company or people");
