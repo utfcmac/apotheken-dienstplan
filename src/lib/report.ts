@@ -4,6 +4,7 @@ import { ApiError } from "./errors";
 import { berlinDate, creditedMinutes, recordMinutes, weekDate, isoWeek, addDate } from "./berlin";
 import { accounts, contractInclude, type Account } from "./balance";
 import { branchIds, can, staffIds, type Access } from "./access";
+import { absentBookings, planner } from "./planning";
 
 /**
  * Monatsauswertung. Eigene Werte sieht jede Person; fremde Werte nur, wer
@@ -11,6 +12,9 @@ import { branchIds, can, staffIds, type Access } from "./access";
  * Standorte mit "Zeiterfassung einsehen". Sollstunden gelten
  * standortuebergreifend und erscheinen fuer andere Personen nur bei Admins.
  * Mit branchId wird auf einen Standort eingeschraenkt.
+ * Schichten, in denen die Person ausfaellt, gelten nicht als geplant - ausser
+ * fuer Betrachtende, die den Ausfall auch im Plan nicht sehen. Wer
+ * ausgeschieden ist, behaelt seine frueheren Schichten.
  */
 export async function monthlyReport(a: Access, month: number, year: number, options: { branchId?: string | null; selfOnly?: boolean } = {}) {
   const first = year + "-" + String(month).padStart(2, "0") + "-01";
@@ -34,13 +38,16 @@ export async function monthlyReport(a: Access, month: number, year: number, opti
     ? (branch ? { shift: { schedule: { branchId: branch } } } : {})
     : { OR: [{ userId: a.userId, ...(branch ? { shift: { schedule: { branchId: branch } } } : {}) }, { userId: { in: others }, shift: { schedule: { branchId: { in: allowedBranches ?? [] } } } }] };
 
-  const [records, bookings] = await Promise.all([
+  const [records, booked] = await Promise.all([
     db.timeRecord.findMany({ where: { AND: [{ organizationId: a.orgId, userId: { in: people.map((p) => p.userId) }, date: { gte: new Date(first), lte: new Date(last) } }, recordScope] } }),
     db.booking.findMany({
       where: { AND: [{ userId: { in: people.map((p) => p.userId) }, shift: { deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null, isPublic: true, year: { gte: year - 1, lte: year + 1 } } } }, bookingScope] },
       include: { shift: { include: { schedule: true } } },
     }),
   ]);
+  const inMonth = booked.filter((b) => { const d = weekDate(b.shift.schedule.year, b.shift.schedule.weekNumber, b.shift.dayOfWeek); return d >= first && d <= last; });
+  const absent = await absentBookings(db, a.orgId, inMonth), seen = (b: (typeof inMonth)[number]) => b.userId === a.userId || planner(a, b.shift.schedule.branchId);
+  const bookings = inMonth.filter((b) => !absent.has(b.id) || !seen(b));
   const weeks = new Map<number, { weekNumber: number; label: string }>();
   for (let d = first; d <= last; d = addDate(d, 1)) {
     const week = isoWeek(d);
@@ -49,7 +56,7 @@ export async function monthlyReport(a: Access, month: number, year: number, opti
   const konten = branch ? new Map<string, Account>() : await accounts(a.orgId, people.filter((p) => a.isAdmin || p.userId === a.userId), first, last);
   const employees = people.map((p) => {
     const own = records.filter((t) => t.userId === p.userId);
-    const shifts = bookings.filter((b) => b.userId === p.userId && (() => { const d = weekDate(b.shift.schedule.year, b.shift.schedule.weekNumber, b.shift.dayOfWeek); return d >= first && d <= last; })());
+    const shifts = bookings.filter((b) => b.userId === p.userId);
     const totalMinutes = own.reduce((sum, r) => sum + recordMinutes(r), 0);
     const plannedMinutes = shifts.reduce((sum, b) => sum + creditedMinutes(b.shift), 0);
     const showTarget = !branch && (a.isAdmin || p.userId === a.userId);

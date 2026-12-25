@@ -166,28 +166,30 @@ export async function assign(tx: Tx, a: Access, shiftId: string, userId: string,
   return { booking, shift };
 }
 
-/**
- * Buchungen, die nicht wirksam sind: Konto nicht mehr aktiv oder eine
- * genehmigte Abwesenheit ueberschneidet sich mit dem Schichttag.
- */
+/** Buchungen, bei denen sich eine genehmigte Abwesenheit mit dem Schichttag ueberschneidet. */
+export async function absentBookings(tx: Tx, orgId: string, bookings: { id: string; userId: string; shift: Parameters<typeof lastShiftDate>[0] }[]): Promise<Set<string>> {
+  if (!bookings.length) return new Set();
+  const spans = bookings.map(b => ({ id: b.id, userId: b.userId, first: shiftRange(b.shift).date, last: lastShiftDate(b.shift) }));
+  const dates = spans.flatMap(s => [s.first, s.last]).sort();
+  const absences = await tx.absence.findMany({ where: { userId: { in: [...new Set(spans.map(s => s.userId))] }, status: "APPROVED", category: { organizationId: orgId }, dateFrom: { lte: new Date(dates[dates.length - 1]) }, dateTo: { gte: new Date(dates[0]) } }, select: { userId: true, dateFrom: true, dateTo: true } });
+  return new Set(spans.filter(s => absences.some(x => x.userId === s.userId && x.dateFrom.toISOString().slice(0, 10) <= s.last && x.dateTo.toISOString().slice(0, 10) >= s.first)).map(s => s.id));
+}
+
+/** Buchungen, die nicht wirksam sind: Konto nicht mehr aktiv oder Abwesenheit. */
 export async function ineffectiveBookings(tx: Tx, orgId: string, shifts: ShiftWithRelations[]): Promise<Set<string>> {
-  const userIds = [...new Set(shifts.flatMap(s => s.bookings.map(b => b.userId)))];
-  if (!userIds.length) return new Set();
-  const dates = shifts.flatMap(s => [shiftRange(s).date, lastShiftDate(s)]).sort();
-  const [inactive, absences] = await Promise.all([
-    tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: userIds }, isActive: false }, select: { userId: true } }),
-    tx.absence.findMany({ where: { userId: { in: userIds }, status: "APPROVED", category: { organizationId: orgId }, dateFrom: { lte: new Date(dates[dates.length - 1]) }, dateTo: { gte: new Date(dates[0]) } }, select: { userId: true, dateFrom: true, dateTo: true } }),
+  const bookings = shifts.flatMap(shift => shift.bookings.map(b => ({ id: b.id, userId: b.userId, shift })));
+  if (!bookings.length) return new Set();
+  const [inactive, absent] = await Promise.all([
+    tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: [...new Set(bookings.map(b => b.userId))] }, isActive: false }, select: { userId: true } }),
+    absentBookings(tx, orgId, bookings),
   ]);
   const gone = new Set(inactive.map(m => m.userId));
-  const result = new Set<string>();
-  for (const shift of shifts) {
-    const first = shiftRange(shift).date, last = lastShiftDate(shift);
-    for (const b of shift.bookings) {
-      const absent = absences.some(x => x.userId === b.userId && x.dateFrom.toISOString().slice(0, 10) <= last && x.dateTo.toISOString().slice(0, 10) >= first);
-      if (gone.has(b.userId) || absent) result.add(b.id);
-    }
-  }
-  return result;
+  return new Set(bookings.filter(b => gone.has(b.userId) || absent.has(b.id)).map(b => b.id));
+}
+
+/** Plant an diesem Standort und sieht deshalb auch Ausfaelle anderer. */
+export function planner(a: Access, branchId: string | null) {
+  return can(a, "VIEW_SCHEDULE", branchId) && (a.isAdmin || a.role === "MANAGER");
 }
 
 /**
@@ -198,7 +200,7 @@ export async function ineffectiveBookings(tx: Tx, orgId: string, shifts: ShiftWi
 export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set<string> = new Set()) {
   const branchId = shift.schedule.branchId;
   const fullPlan = can(a, "VIEW_SCHEDULE", branchId);
-  const planner = fullPlan && (a.isAdmin || a.role === "MANAGER");
+  const plans = planner(a, branchId);
   const effective = shift.bookings.filter(b => !ineffective.has(b.id)).length;
   const range = shiftRange(shift);
   const branch = shift.schedule.branch;
@@ -214,11 +216,11 @@ export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set
     division: shift.division ? { id: shift.division.id, title: shift.division.title, color: shift.division.color } : null,
     bookings: shift.bookings.filter(b => fullPlan || b.userId === a.userId).map(b => ({
       id: b.id, shiftId: b.shiftId, userId: b.userId, bookedAt: b.bookedAt, user: b.user,
-      confirmedAt: planner || b.userId === a.userId ? b.confirmedAt : null,
-      ...(planner || b.userId === a.userId ? { unavailable: ineffective.has(b.id), stepsIn: b.stepsIn } : {}),
+      confirmedAt: plans || b.userId === a.userId ? b.confirmedAt : null,
+      ...(plans || b.userId === a.userId ? { unavailable: ineffective.has(b.id), stepsIn: b.stepsIn } : {}),
     })),
     occupiedCount: shift.bookings.length,
-    missing: Math.max(0, shift.maxEmployees - (planner ? effective : shift.bookings.length)),
+    missing: Math.max(0, shift.maxEmployees - (plans ? effective : shift.bookings.length)),
     can: {
       edit: can(a, "EDIT_SHIFTS", branchId),
       handle: can(a, "HANDLE_REQUESTS", branchId),
