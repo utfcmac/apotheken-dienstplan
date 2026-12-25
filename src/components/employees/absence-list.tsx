@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Plus,
   Check,
   X,
   Trash2,
@@ -15,6 +14,8 @@ import {
   Filter,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TAG_ABSTAND } from "@/components/schedule/plan-rahmen";
+import { berlinDate } from "@/lib/berlin";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,24 +34,8 @@ import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { AbsenceForm, declineText, getStatusBadge, calculateDays, replacementHint } from "./absence-form";
 import { AbsenceImpact } from "./absence-impact";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { AbsenceData, EmployeeOption } from "./absence-form";
-
-// ---------- Types ----------
-
-type AbsenceResponse = {
-  absences: AbsenceData[];
-  canManage: boolean;
-  /** Eigene Person plus zugeordnete Personen, für die Einträge erlaubt sind. */
-  people: EmployeeOption[];
-  counts: {
-    all: number;
-    pending: number;
-    approved: number;
-    declined: number;
-  };
-};
-
-type FilterTab = "all" | "pending" | "approved" | "declined";
+import type { AbsenceData } from "./absence-form";
+import { useAbsences, type FilterTab } from "./use-absences";
 
 // ---------- Helpers ----------
 
@@ -80,26 +65,10 @@ export function AbsenceList() {
 
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
   const [approving, setApproving] = useState<AbsenceData | null>(null);
   const [editingAbsence, setEditingAbsence] = useState<AbsenceData | null>(null);
 
-  // Build query params
-  const queryParams = new URLSearchParams();
-  if (activeTab !== "all") {
-    queryParams.set("status", activeTab.toUpperCase());
-  }
-
-  // Fetch absences
-  const { data, isLoading, error } = useQuery<AbsenceResponse>({
-    queryKey: ["absences", activeTab],
-    placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const res = await fetch(`/api/absences?${queryParams.toString()}`);
-      if (!res.ok) throw new Error("Fehler beim Laden der Abwesenheiten");
-      return res.json();
-    },
-  });
+  const { data, isLoading, error } = useAbsences(activeTab);
 
   const absences = useMemo(() => data?.absences ?? [], [data]);
   const counts = data?.counts ?? { all: 0, pending: 0, approved: 0, declined: 0 };
@@ -116,8 +85,9 @@ export function AbsenceList() {
     );
   }, [absences, search]);
 
-  // Personen fuer das Formular - vom Server nach Freigabe begrenzt
-  const employeeOptions: EmployeeOption[] = data?.people ?? [];
+  // Ziel des Knopfs "Heute": der erste Eintrag, der noch laeuft oder bevorsteht.
+  const heute = berlinDate(), naechster = filteredAbsences.find((a) => a.dateTo.slice(0, 10) >= heute)?.id;
+  const heuteMarke = (id: string) => (id === naechster ? heute : undefined);
 
   // Nach einer Ablehnung durch den Server ist der angezeigte Stand vermutlich ueberholt.
   const showError = (err: Error) => {
@@ -189,33 +159,8 @@ export function AbsenceList() {
   const LOESCH_HINWEIS =
     "Der Eintrag wird entfernt. Ein genehmigter Zeitraum gilt danach nicht mehr als Abwesenheit.";
 
-  function handleEdit(absence: AbsenceData) {
-    setEditingAbsence(absence);
-    setShowForm(true);
-  }
-
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Abwesenheiten</h1>
-          <p className="text-sm text-muted-foreground">
-            {data?.canManage ? "Abwesenheiten eintragen und Anträge entscheiden" : "Urlaub und andere Abwesenheiten beantragen"}
-          </p>
-        </div>
-        <Button
-          size="sm"
-          onClick={() => {
-            setEditingAbsence(null);
-            setShowForm(true);
-          }}
-        >
-          <Plus className="size-4" />
-          Abwesenheit beantragen
-        </Button>
-      </div>
-
       {/* Search + Filter Tabs */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-xs">
@@ -313,7 +258,7 @@ export function AbsenceList() {
                       absence.status === "PENDING");
 
                   return (
-                    <TableRow key={absence.id}>
+                    <TableRow key={absence.id} data-tag={heuteMarke(absence.id)} className={TAG_ABSTAND}>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Avatar>
@@ -375,7 +320,7 @@ export function AbsenceList() {
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              onClick={() => handleEdit(absence)}
+                              onClick={() => setEditingAbsence(absence)}
                               title="Bearbeiten"
                             >
                               <Pencil className="size-3" />
@@ -418,7 +363,7 @@ export function AbsenceList() {
                   absence.status === "PENDING");
 
               return (
-                <Card key={absence.id} className="p-4">
+                <Card key={absence.id} data-tag={heuteMarke(absence.id)} className={cn("p-4", TAG_ABSTAND)}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <Avatar>
@@ -479,7 +424,7 @@ export function AbsenceList() {
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          onClick={() => handleEdit(absence)}
+                          onClick={() => setEditingAbsence(absence)}
                           title="Bearbeiten"
                         >
                           <Pencil className="size-3" />
@@ -527,16 +472,7 @@ export function AbsenceList() {
         )}
       </Dialog>
 
-      {/* Absence form dialog */}
-      <AbsenceForm
-        open={showForm}
-        onOpenChange={(open) => {
-          setShowForm(open);
-          if (!open) setEditingAbsence(null);
-        }}
-        absence={editingAbsence}
-        employees={employeeOptions}
-      />
+      <AbsenceForm open={!!editingAbsence} onOpenChange={(open) => !open && setEditingAbsence(null)} absence={editingAbsence} />
     </div>
   );
 }

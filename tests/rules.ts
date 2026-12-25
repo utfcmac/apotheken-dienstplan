@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /** Rechenregeln ohne Datenbank: Besetzung, Arbeitszeit, Konten, automatische Planung. */
 import assert from "node:assert/strict";
-import { creditedMinutes, netMinutes, shiftMinutes, shiftRange, isoWeek, weekdayOf } from "../src/lib/berlin";
+import { creditedMinutes, netMinutes, shiftMinutes, shiftRange, isoWeek, weekDays, weekdayOf } from "../src/lib/berlin";
+import { formatDateShort } from "../src/lib/utils/calendar";
 import { coverageIssues, needs, personIssues, satisfies, type CheckShift, type StaffingRuleInput } from "../src/lib/checks";
 import { dailyTarget, plainTarget, vacationDays, type AbsenceSpan, type Contract } from "../src/lib/balance";
 import { berlinInstant, calendar, parsePeriods } from "../src/lib/ics";
@@ -9,6 +10,7 @@ import { isPushEndpoint, noticeFor } from "../src/lib/delivery";
 import { shortages, type Staffer } from "../src/lib/absence-impact";
 import { solvePlan, type PlanInput, type PlanPerson } from "../src/lib/auto-plan";
 import { leseWoche, monatVersetzt, monatZurWoche, planPfad, wochenImMonat, wocheText, wocheVersetzt, wocheZumMonat } from "../src/lib/plan-zeitraum";
+import { abwesenheitsPfad, ersterMonat, leseAnker, leseAnsicht, spanneVon, titelVon, versetzt } from "../src/lib/abwesenheit-zeitraum";
 import { staffingRuleInput, openingHoursInput } from "../src/lib/org-structure";
 
 let n = 0;
@@ -27,6 +29,17 @@ const person = (userId: string, hours: number | null = null) => ({ userId, name:
 const kinds = (list: { kind: string }[]) => list.map((i) => i.kind).sort().join();
 
 export async function ruleTests() {
+  // --- Zeiträume der Abwesenheiten ---
+  const feb = { month: 2, year: 2028 }, spanne = (stufe: "monat" | "quartal" | "jahr") => Object.values(spanneVon(stufe, feb)).join();
+  ok(spanne("monat") === "2028-02-01,2028-02-29" && spanne("quartal") === "2028-01-01,2028-03-31" && spanne("jahr") === "2028-01-01,2028-12-31", "absence views cover whole months, quarters and years");
+  ok(spanneVon("quartal", { month: 12, year: 2026 }).bis === "2026-12-31" && ersterMonat("quartal", { month: 12, year: 2026 }).month === 10, "last quarter ends with the year");
+  ok(JSON.stringify([versetzt("monat", { month: 12, year: 2026 }, 1), versetzt("quartal", feb, -1), versetzt("jahr", feb, 1)]) === JSON.stringify([{ month: 1, year: 2027 }, { month: 11, year: 2027 }, { month: 2, year: 2029 }]), "absence views step by their own length and keep the month");
+  ok(titelVon("monat", feb) === "Februar 2028" && titelVon("quartal", { month: 7, year: 2027 }) === "3. Quartal 2027" && titelVon("jahr", feb) === "2028", "absence views name their period");
+  ok(leseAnsicht("woche") === "liste" && leseAnsicht("quartal") === "quartal" && leseAnker("13-2027", "2026-12-25").month === 12 && leseAnker("01-9999", "2026-12-25").year === 2026 && leseAnker(new URL("http://x" + abwesenheitsPfad("monat", feb)).searchParams.get("monat")).year === 2028, "absence view and month survive the address, nonsense falls back to today");
+
+  // --- Kalendertage ---
+  ok(weekDays(2027, 2).join() === WEEK.join() && weekDays(2026, 53)[6] === "2027-01-03" && weekDays(2027, 2).map(formatDateShort)[0] === "11.01.", "days of a week are plain dates, independent of the time zone");
+
   // --- Dauer ---
   const duty = shift(WEEK[0], "08:30", "08:30", ["ina"], { kind: "NIGHT_DUTY", pauseValue: 0 });
   ok(shiftMinutes(duty) === 1440 && duty.end - duty.start === 1440, "night duty with equal times lasts 24 hours");
