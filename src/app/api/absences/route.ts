@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { canStaff, requireAccess, staffHolders, staffIds } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
 import { notify } from "@/lib/planning";
+import { affectedShifts, germanSpan } from "@/lib/absence-impact";
 
 const include = {
   user: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
@@ -76,14 +77,14 @@ export async function POST(request: NextRequest) {
     const status = manages && data.status === "APPROVED" ? "APPROVED" : "PENDING";
     if (!await db.organizationMember.findFirst({ where: { organizationId: a.orgId, userId: data.userId, isActive: true } })) throw new ApiError("Nicht gefunden.", 404);
     const category = await db.absenceCategory.findFirst({ where: { id: data.categoryId, organizationId: a.orgId } });
-    if (!category) throw new ApiError("Category not found", 404);
-    if (data.dateFrom > data.dateTo) throw new ApiError("dateFrom must be before or equal to dateTo");
+    if (!category) throw new ApiError("Kategorie nicht gefunden.", 404);
+    if (data.dateFrom > data.dateTo) throw new ApiError("Enddatum liegt vor dem Beginn.");
     const absence = await db.$transaction(async (tx) => {
       const created = await tx.absence.create({ data: { userId: data.userId, categoryId: data.categoryId, dateFrom: new Date(data.dateFrom), dateTo: new Date(data.dateTo), note: data.note || null, status }, include });
       const recipients = status === "PENDING" ? await staffHolders(tx, a.orgId, data.userId, "MANAGE_ABSENCES") : [data.userId];
-      await notify(tx, a.orgId, a.userId, recipients, status === "PENDING" ? "Neuer Abwesenheitsantrag" : "Abwesenheit genehmigt", data.dateFrom + " bis " + data.dateTo + " · " + category.name);
+      await notify(tx, a.orgId, a.userId, recipients, status === "PENDING" ? "Neuer Abwesenheitsantrag" : "Abwesenheit genehmigt", germanSpan(data.dateFrom, data.dateTo) + " · " + category.name, undefined, { teaser: germanSpan(data.dateFrom, data.dateTo), link: "/employees/absences" });
       return created;
     });
-    return Response.json({ absence }, { status: 201 });
+    return Response.json({ absence, affectedShifts: status === "APPROVED" ? await affectedShifts(a, data.userId, data.dateFrom, data.dateTo) : 0 }, { status: 201 });
   });
 }

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { monthLinkForOpen } from "@/components/schedule/month-grid";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
 import { OwnAccount } from "./account";
+import { Outages, OwnOffers } from "./replacement";
 import { Requests } from "./requests";
 
 type Shift = {
@@ -112,6 +113,8 @@ export function Dashboard() {
         </Button>
       </header>
 
+      <OwnOffers />
+
       {data.manager ? <ManagerStart data={data} /> : <MitarbeiterStart data={data} action={action} />}
 
       <Requests manager={data.manager} userId={data.userId} />
@@ -157,6 +160,8 @@ function ManagerStart({ data }: { data: ManagerData }) {
           { zahl: data.unread, label: "neue Nachrichten", href: "/portal/inbox" },
         ]}
       />
+
+      <Outages />
 
       <section id="standorte" className="space-y-3" aria-labelledby="standorte-titel">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

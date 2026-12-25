@@ -85,7 +85,7 @@ function getRoleBadge(role: string) {
     case "OWNER":
       return (
         <Badge className="bg-warn/10 text-warn dark:bg-warn/20 dark:text-warn">
-          Owner
+          Inhaber
         </Badge>
       );
     case "ADMIN":
@@ -130,15 +130,17 @@ export function EmployeeList() {
     queryKey: ["employees", activeTab, search],
     queryFn: async () => {
       const res = await fetch(`/api/employees?${queryParams.toString()}`);
-      if (!res.ok) throw new Error("Fehler beim Laden der Mitarbeiter");
+      if (res.status === 403) throw new Error("Dir sind keine Mitarbeitenden zugeordnet. Zuordnungen vergibt die Administration.");
+      if (!res.ok) throw new Error("Fehler beim Laden der Mitarbeiter. Bitte versuche es erneut.");
       return res.json();
     },
+    retry: false,
   });
 
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Mitarbeiter</h1>
           <p className="text-sm text-muted-foreground">
@@ -152,7 +154,7 @@ export function EmployeeList() {
             onClick={() => router.push("/employees/absences")}
           >
             <CalendarDays className="size-4" />
-            <span className="hidden sm:inline">Abwesenheiten</span>
+            Abwesenheiten
           </Button>
           {isAdmin && <EmployeeForm />}
         </div>
@@ -187,7 +189,7 @@ export function EmployeeList() {
                 )}
               >
                 <Icon className="size-3.5" />
-                <span className="hidden sm:inline">{tab.label}</span>
+                {tab.label}
                 <span className="tabular-nums text-xs opacity-70">
                   ({count})
                 </span>
@@ -199,8 +201,8 @@ export function EmployeeList() {
 
       {/* Error */}
       {error && (
-        <Card className="p-6 text-center text-destructive">
-          Fehler beim Laden der Mitarbeiter. Bitte versuche es erneut.
+        <Card className="p-6 text-center text-muted-foreground">
+          {error.message}
         </Card>
       )}
 

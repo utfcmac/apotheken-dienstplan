@@ -31,7 +31,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
-import { AbsenceForm, getStatusBadge, calculateDays } from "./absence-form";
+import { AbsenceForm, getStatusBadge, calculateDays, replacementHint } from "./absence-form";
+import { AbsenceImpact } from "./absence-impact";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { AbsenceData, EmployeeOption } from "./absence-form";
 
 // ---------- Types ----------
@@ -82,6 +84,7 @@ export function AbsenceList() {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [approving, setApproving] = useState<AbsenceData | null>(null);
   const [editingAbsence, setEditingAbsence] = useState<AbsenceData | null>(null);
 
   // Build query params
@@ -132,9 +135,10 @@ export function AbsenceList() {
       }
       return res.json();
     },
-    onSuccess: () => {
-      toast.success("Abwesenheit genehmigt");
-      queryClient.invalidateQueries({ queryKey: ["absences"] });
+    onSuccess: (result) => {
+      toast.success("Abwesenheit genehmigt", replacementHint(result));
+      setApproving(null);
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -192,7 +196,7 @@ export function AbsenceList() {
         <div>
           <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Abwesenheiten</h1>
           <p className="text-sm text-muted-foreground">
-            Abwesenheitsanfragen verwalten und genehmigen
+            {data?.canManage ? "Abwesenheiten eintragen und Anträge entscheiden" : "Urlaub und andere Abwesenheiten beantragen"}
           </p>
         </div>
         <Button
@@ -246,7 +250,7 @@ export function AbsenceList() {
                 {tab.key === "all" && (
                   <Filter className="size-3.5" />
                 )}
-                <span className="hidden sm:inline">{tab.label}</span>
+                {tab.label}
                 <span className="tabular-nums text-xs opacity-70">
                   ({count})
                 </span>
@@ -343,7 +347,7 @@ export function AbsenceList() {
                               <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                onClick={() => approveMutation.mutate(absence.id)}
+                                onClick={() => setApproving(absence)}
                                 disabled={approveMutation.isPending}
                                 title="Genehmigen"
                               >
@@ -435,7 +439,7 @@ export function AbsenceList() {
                     </div>
                     {getStatusBadge(absence.status)}
                   </div>
-                  <div className="mt-3 flex items-center justify-between">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="text-sm text-muted-foreground tabular-nums">
                       {formatDateRange(absence.dateFrom, absence.dateTo)}
                       <span className="ml-2">
@@ -446,18 +450,20 @@ export function AbsenceList() {
                       {absence.canDecide && absence.status === "PENDING" && (
                         <>
                           <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => approveMutation.mutate(absence.id)}
+                            variant="outline"
+                            size="xs"
+                            onClick={() => setApproving(absence)}
                           >
                             <Check className="size-3.5 text-ok" />
+                            Genehmigen
                           </Button>
                           <Button
-                            variant="ghost"
-                            size="icon-xs"
+                            variant="outline"
+                            size="xs"
                             onClick={() => declineMutation.mutate(absence.id)}
                           >
                             <X className="size-3.5 text-destructive" />
+                            Ablehnen
                           </Button>
                         </>
                       )}
@@ -496,6 +502,22 @@ export function AbsenceList() {
           </div>
         </>
       )}
+
+      <Dialog open={!!approving} onOpenChange={(v) => !v && setApproving(null)}>
+        {approving && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{approving.category.name} genehmigen?</DialogTitle>
+              <DialogDescription>{approving.user.firstName} {approving.user.lastName}, {formatDateRange(approving.dateFrom, approving.dateTo)}</DialogDescription>
+            </DialogHeader>
+            <AbsenceImpact userId={approving.userId} from={approving.dateFrom.slice(0, 10)} to={approving.dateTo.slice(0, 10)} categoryId={approving.categoryId} excludeId={approving.id} />
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setApproving(null)}>Abbrechen</Button>
+              <Button disabled={approveMutation.isPending} onClick={() => approveMutation.mutate(approving.id)}><Check className="size-4" />Genehmigen</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
 
       {/* Absence form dialog */}
       <AbsenceForm

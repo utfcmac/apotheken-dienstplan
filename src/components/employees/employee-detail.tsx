@@ -94,7 +94,7 @@ function getInitials(firstName: string, lastName: string) {
 function getRoleLabel(role: string) {
   switch (role) {
     case "OWNER":
-      return "Owner";
+      return "Inhaber";
     case "ADMIN":
       return "Admin";
     case "MANAGER":
@@ -162,6 +162,7 @@ function InlineEdit({
           variant="ghost"
           size="icon-xs"
           onClick={handleSave}
+          aria-label="Speichern"
           className="text-ok"
         >
           <Check className="size-3" />
@@ -170,6 +171,7 @@ function InlineEdit({
           variant="ghost"
           size="icon-xs"
           onClick={handleCancel}
+          aria-label="Abbrechen"
           className="text-muted-foreground"
         >
           <X className="size-3" />

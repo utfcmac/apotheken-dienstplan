@@ -19,6 +19,11 @@ model User {
   profileImage   String?
   locale         String    @default("de")
   emailVerified  DateTime?
+  /// Benachrichtigungen ausserhalb der Anwendung
+  notifyPush     Boolean   @default(true)
+  notifyEmail    Boolean   @default(true)
+  /// SHA-256 des Geheimnisses im Kalender-Link; der Link selbst wird nur einmal angezeigt.
+  calendarHash   String?   @unique
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -32,6 +37,8 @@ model User {
   absences          Absence[]
   modRequests       ModRequest[]
   createdIssues     BranchIssue[]
+  pushDevices       PushDevice[]
+  shiftOffers       ShiftOffer[]
 
   @@map("users")
 }
@@ -63,6 +70,7 @@ model Organization {
   deletedAt DateTime?
 
   members           OrganizationMember[]
+  calendarPeriods   CalendarPeriod[]
   branches          Branch[]
   divisions         Division[]
   schedules         Schedule[]
@@ -311,6 +319,7 @@ model Shift {
   messages    Message[]
   bookings    Booking[]
   modRequests ModRequest[]
+  offers      ShiftOffer[]
 
   @@map("shifts")
 }
@@ -492,6 +501,10 @@ model Message {
   subject        String
   body           String
   parentId       String?
+  /// Text fuer Push und E-Mail. Leer bei persoenlichen Nachrichten: dann ohne Inhalt.
+  teaser         String?
+  /// Ziel beim Antippen
+  link           String?
   shiftId        String?
   shift          Shift?   @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   createdAt      DateTime @default(now())
@@ -506,15 +519,18 @@ model Message {
 }
 
 model MessageRecipient {
-  messageId String
-  userId    String
-  isRead    Boolean @default(false)
-  isDeleted Boolean @default(false)
+  messageId   String
+  userId      String
+  isRead      Boolean   @default(false)
+  isDeleted   Boolean   @default(false)
+  /// Zeitpunkt der Zustellung ausserhalb der Anwendung (auch, wenn kein Weg eingerichtet war).
+  deliveredAt DateTime?
 
   message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([messageId, userId])
+  @@index([deliveredAt])
   @@map("message_recipients")
 }
 
@@ -623,4 +639,73 @@ model ContractPeriod {
 
   @@unique([memberId, validFrom])
   @@map("contract_periods")
+}
+
+/// Angemeldetes Geraet fuer Push-Nachrichten.
+model PushDevice {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  label     String   @default("")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
+}
+
+/// Interne Werte des Servers, z. B. die erzeugten Schluessel fuer Push.
+model ServerSetting {
+  key   String @id
+  value String
+
+  @@map("server_settings")
+}
+
+/// Anfrage der Planung an eine Person, eine Schicht zu uebernehmen. Die erste Zusage gilt.
+model ShiftOffer {
+  id         String     @id @default(cuid())
+  shiftId    String
+  userId     String
+  askedBy    String
+  state      OfferState @default(OPEN)
+  createdAt  DateTime   @default(now())
+  answeredAt DateTime?
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([shiftId, userId])
+  @@index([userId, state])
+  @@map("shift_offers")
+}
+
+enum OfferState {
+  OPEN
+  ACCEPTED
+  DECLINED
+  CLOSED
+}
+
+/// Schulferien (nur Anzeige) und Urlaubssperren (Hinweis bei Antraegen).
+model CalendarPeriod {
+  id             String     @id @default(cuid())
+  organizationId String
+  kind           PeriodKind
+  name           String
+  dateFrom       DateTime   @db.Date
+  dateTo         DateTime   @db.Date
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, dateFrom])
+  @@map("calendar_periods")
+}
+
+enum PeriodKind {
+  SCHOOL_HOLIDAY
+  BLOCKED
 }

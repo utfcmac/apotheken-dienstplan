@@ -109,7 +109,7 @@ export function EmployeeForm() {
       <DialogTrigger asChild>
         <Button>
           <Plus className="size-4" />
-          Neue Mitarbeiter anlegen
+          Person anlegen
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">

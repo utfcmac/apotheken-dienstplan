@@ -119,7 +119,7 @@ export function DivisionForm({ division, trigger }: DivisionFormProps) {
         {trigger ?? (
           <Button>
             <Plus className="size-4" />
-            Neuen Arbeitsbereich erstellen
+            Arbeitsbereich anlegen
           </Button>
         )}
       </DialogTrigger>

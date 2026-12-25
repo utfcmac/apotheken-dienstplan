@@ -36,7 +36,7 @@ const SECONDS = 10;
 function solve(model: string): Promise<{ status: string; values: Record<string, number> }> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(join(/* turbopackIgnore: true */ process.cwd(), "workers", "highs.mjs"), { workerData: { model, seconds: SECONDS } });
-    const timer = setTimeout(() => { void worker.terminate(); reject(new Error("Automatische Planung: Zeit ueberschritten")); }, (SECONDS + 10) * 1000);
+    const timer = setTimeout(() => { void worker.terminate(); reject(new Error("Automatische Planung: Zeit überschritten")); }, (SECONDS + 10) * 1000);
     const done = () => { clearTimeout(timer); void worker.terminate(); };
     worker.once("message", (result) => { done(); resolve(result); });
     worker.once("error", (error) => { done(); reject(error); });

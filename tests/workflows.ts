@@ -12,6 +12,7 @@ import bcrypt from "bcryptjs";
 import { berlinDate, berlinTime, addDate, isoWeek, weekDate, recordMinutes } from "../src/lib/berlin";
 import { permissionTests, type TestContext, type TestPerson } from "./permissions";
 import { pharmacyTests } from "./pharmacy";
+import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
 import { ruleTests } from "./rules";
 
 async function main() {
@@ -34,6 +35,8 @@ const people = [
   // Fuer die Berechtigungsreihe (tests/permissions.ts)
   ["managerA", "MANAGER", org.id, "Anna", "Nordplan"], ["managerB", "MANAGER", org.id, "Bernd", "Suedplan"], ["viewer", "MANAGER", org.id, "Vera", "Blick"],
   ["staffA", "EMPLOYEE", org.id, "Emil", "Einser"], ["staffB", "EMPLOYEE", org.id, "Elke", "Zweier"], ["loner", "EMPLOYEE", org.id, "Edda", "Dreier"],
+  // Fuer die Ersatzsuche (tests/replacement.ts)
+  ["apoA", "EMPLOYEE", other.id, "Aylin", "Rose"], ["apoB", "EMPLOYEE", other.id, "Bodo", "Tulpe"], ["apoC", "EMPLOYEE", other.id, "Clara", "Nelke"], ["pkaD", "EMPLOYEE", other.id, "Dirk", "Lilie"],
 ] as const;
 for (const [name, role, organizationId, firstName, lastName] of people) {
   const user = await client.user.create({ data: { firstName, lastName, email: name.toLowerCase() + "@dienstplan-test.invalid", passwordHash } });
@@ -44,12 +47,13 @@ const category = await client.absenceCategory.create({ data: { organizationId: o
 const foreignCategory = await client.timeCategory.create({ data: { organizationId: other.id, name: "Privat" } });
 await client.$disconnect();
 
+startMailServer();
 const port = Number(process.env.TEST_PORT || 3305);
 const base = "http://127.0.0.1:" + port;
 // Der eigene Server (server.ts) statt "next dev": nur so laufen Socket.IO und
 // die Echtzeit-Rechtepruefung mit.
 const child = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "server.ts"], {
-  cwd: process.cwd(), windowsHide: true, env: { ...process.env, NODE_ENV: "development", NEXT_DEV_WEBPACK: "1", PORT: String(port), DATABASE_URL: url, DATABASE_POOL_MAX: "1", AUTH_SECRET: "integration-test-secret-only-0123456789abcdef", AUTH_TRUST_HOST: "true", AUTH_URL: base, APP_URL: base, ALLOW_REGISTRATION: "false", NEXT_TELEMETRY_DISABLED: "1", TZ: "Europe/Berlin" },
+  cwd: process.cwd(), windowsHide: true, env: { ...process.env, NODE_ENV: "development", NEXT_DEV_WEBPACK: "1", PORT: String(port), DATABASE_URL: url, DATABASE_POOL_MAX: "1", AUTH_SECRET: "integration-test-secret-only-0123456789abcdef", AUTH_TRUST_HOST: "true", AUTH_URL: base, APP_URL: base, ALLOW_REGISTRATION: "false", SMTP_URL: "smtp://127.0.0.1:" + SMTP_PORT, MAIL_FROM: "Dienstplan <plan@dienstplan-test.invalid>", NEXT_TELEMETRY_DISABLED: "1", TZ: "Europe/Berlin" },
   stdio: ["ignore", "pipe", "pipe"]
 });
 let serverLog = "";
@@ -209,6 +213,7 @@ try {
   const context: TestContext = { base, users, password, categoryId: category.id, check, Session: Session as unknown as TestContext["Session"], counter: () => checks };
   await permissionTests(context);
   await pharmacyTests(context);
+await replacementTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);

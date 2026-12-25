@@ -29,30 +29,30 @@ export function PortalSidebar() {
   const unreadCount = data?.count ?? 0;
 
   return (
-    <aside className="w-56 shrink-0">
+    <aside className="w-full shrink-0 md:w-56">
       <nav className="space-y-6">
         {/* Messages section */}
         <div>
-          <h3 className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="mb-2 hidden md:block px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Nachrichten
           </h3>
-          <ul className="space-y-0.5">
+          <ul className="flex gap-1 md:block md:space-y-0.5">
             {messageLinks.map((link) => {
               const Icon = link.icon;
               const active = pathname === link.href;
               return (
-                <li key={link.key}>
+                <li key={link.key} className="flex-1">
                   <Link
                     href={link.href}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                      "flex items-center gap-1.5 rounded-md px-2 md:gap-2.5 md:px-3 py-2 text-sm font-medium transition-colors",
                       active
                         ? "bg-accent text-primary dark:text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground dark:hover:bg-card dark:hover:text-muted-foreground"
                     )}
                   >
-                    <Icon className="size-4" />
-                    <span className="flex-1">{link.label}</span>
+                    <Icon className="size-4 shrink-0" />
+                    <span className="md:flex-1">{link.label}</span>
                     {link.key === "inbox" && unreadCount > 0 && (
                       <Badge variant="default" className="ml-auto h-5 min-w-5 justify-center rounded-full px-1.5 text-xs">
                         {unreadCount}

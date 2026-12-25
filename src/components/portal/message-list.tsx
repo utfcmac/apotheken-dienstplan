@@ -124,7 +124,7 @@ export function MessageList({ folder }: Props) {
   };
 
   return (
-    <div className="flex-1">
+    <div className="min-w-0 flex-1">
       {/* Header */}
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">{folderLabels[folder]}</h1>
@@ -183,7 +183,7 @@ export function MessageList({ folder }: Props) {
                 onClick={() => deleteMutation.mutate(Array.from(selected))}
               >
                 <Trash2 className="mr-1 size-4" />
-                Endgueltig löschen
+                Endgültig löschen
               </Button>
             </>
           )}
@@ -213,6 +213,7 @@ export function MessageList({ folder }: Props) {
             <Checkbox
               checked={selected.size === messages.length && messages.length > 0}
               onCheckedChange={toggleAll}
+              aria-label="Alle auswählen"
             />
             <button
               onClick={toggleAll}
@@ -236,17 +237,18 @@ export function MessageList({ folder }: Props) {
                 <Checkbox
                   checked={selected.has(msg.id)}
                   onCheckedChange={() => toggleSelect(msg.id)}
+                  aria-label={"Auswählen: " + msg.subject}
                   onClick={(e) => e.stopPropagation()}
                 />
                 <div
-                  className="flex min-w-0 flex-1 items-center gap-3"
+                  className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 md:flex-nowrap"
                   onClick={() => router.push(`/portal/inbox?id=${msg.id}`)}
                 >
                   {/* Unread indicator */}
                   <div className={cn("size-2 shrink-0 rounded-full", unread ? "bg-primary" : "bg-transparent")} />
 
                   {/* Sender/recipient */}
-                  <div className="w-36 shrink-0 truncate">
+                  <div className="min-w-0 flex-1 truncate md:w-36 md:flex-none">
                     <span className={cn("text-sm", unread && "font-semibold")}>
                       {folder === "sent"
                         ? [
@@ -260,7 +262,7 @@ export function MessageList({ folder }: Props) {
                   </div>
 
                   {/* Subject + preview */}
-                  <div className="min-w-0 flex-1">
+                  <div className="order-last w-full truncate pl-5 md:order-none md:w-auto md:min-w-0 md:flex-1 md:pl-0">
                     <span className={cn("text-sm", unread && "font-semibold")}>
                       {msg.subject}
                     </span>

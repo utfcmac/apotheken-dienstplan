@@ -356,6 +356,7 @@ export function AbsenceSettings({
                     size="icon-xs"
                     variant="ghost"
                     onClick={() => startEdit(cat)}
+                    aria-label={cat.name + " bearbeiten"}
                   >
                     <Pencil className="size-3" />
                   </Button>
@@ -363,6 +364,7 @@ export function AbsenceSettings({
                     size="icon-xs"
                     variant="ghost"
                     onClick={() => handleDelete(cat.id)}
+                    aria-label={cat.name + " löschen"}
                     disabled={deleteMutation.isPending}
                   >
                     <Trash2 className="size-3 text-destructive" />

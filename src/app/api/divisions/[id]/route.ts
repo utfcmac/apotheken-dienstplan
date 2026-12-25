@@ -113,7 +113,7 @@ export async function DELETE(
 
   if (existing.isSystem) {
     return NextResponse.json(
-      { error: "System-Arbeitsbereich kann nicht geloescht werden" },
+      { error: "System-Arbeitsbereich kann nicht gelöscht werden" },
       { status: 403 }
     );
   }

@@ -22,11 +22,31 @@ Ohne Freigabe sehen Mitarbeitende nur ihre eigenen Schichten, Zeiten und Abwesen
 1. Eine typische Woche anlegen. Verlangt eine Schicht eine Qualifikation, gilt sie für alle Plätze dieser Schicht.
 2. **Automatisch besetzen** macht einen Vorschlag für offene Plätze; einzelne Zeilen lassen sich abwählen.
 3. Hinweise über dem Plan prüfen: fehlende Mindestbesetzung, Ruhezeit unter 11 Stunden, mehr als 10 Stunden am Tag oder 48 in der Woche, fehlende Pausen, Überschreitung der Vertragszeit. Hinweise blockieren nichts.
-4. **Woche kopieren** übernimmt die Woche in kommende Wochen, auch im Wechsel. Danach veröffentlichen.
+4. **Woche kopieren** übernimmt die Woche in kommende Wochen, auch im Wechsel. Danach **Veröffentlichen**: Alle Eingeteilten bekommen eine Nachricht.
 
 Ein **Notdienst** darf 24 Stunden dauern (gleicher Beginn und gleiches Ende). Wie viele Stunden davon auf das Konto zählen, steht in der Schicht.
 
 Drucken oder als PDF speichern: Ansicht „Mitarbeiter“ → „Drucken / PDF“.
+
+## Ausfall und Ersatz
+1. Auf der Startseite **Ausfall eintragen**. Was die Leitung für andere einträgt, gilt sofort.
+2. Unter **Ausfälle** stehen alle betroffenen Schichten der nächsten vier Wochen. **Ersatz suchen** zeigt nur Personen mit passender Qualifikation, die frei sind: zuerst ohne Bedenken, dann nach niedrigstem Stundenkonto.
+3. Personen ankreuzen und fragen, oder direkt einteilen. Die erste Zusage wird automatisch eingeteilt, alle anderen Anfragen schließen sich. Gefragt werden kann nur in veröffentlichten Plänen.
+
+Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
+
+## Urlaub
+- Beim Eintragen und Genehmigen steht, ob die Mindestbesetzung noch reicht, welche Schichten betroffen sind, wer gleichzeitig fehlt und wie viel Urlaub übrig bleibt. Es wird gewarnt, nicht blockiert.
+- **Abwesenheiten → Jahr** zeigt das Team über das ganze Jahr mit Feiertagen, Schulferien, Urlaubssperren und Resturlaub. Mitarbeitende sehen dort nur sich selbst.
+- Schulferien (Kalenderdatei `.ics`) und Urlaubssperren stehen unter **Einstellungen → Abwesenheiten**.
+
+## Benachrichtigungen und Kalender
+Jede Person stellt das selbst ein: unten auf den eigenen Namen, dann **Benachrichtigungen**.
+- **Push:** auf dem jeweiligen Gerät einschalten. Nötig ist eine https-Adresse mit gültigem Zertifikat. Auf dem iPhone die Seite vorher über „Teilen → Zum Home-Bildschirm“ ablegen. Die Zustellung läuft verschlüsselt über den Dienst des Browser-Herstellers (Google, Apple, Mozilla oder Microsoft); der Server braucht dafür Internetzugang.
+- **E-Mail:** erscheint erst, wenn in `.env` die Werte `SMTP_URL` und `MAIL_FROM` stehen.
+- **Kalender:** persönlicher Link für Google, Apple oder Outlook. Wer ihn kennt, sieht die Dienste der Person. Er lässt sich jederzeit erneuern oder abschalten.
+
+Gründe von Abwesenheiten und Inhalte persönlicher Nachrichten verlassen den Dienstplan dabei nicht.
 
 ## So rechnen die Konten
 - Tagessoll = Wochenstunden geteilt durch die Zahl der Arbeitstage, nur an vereinbarten Arbeitstagen.

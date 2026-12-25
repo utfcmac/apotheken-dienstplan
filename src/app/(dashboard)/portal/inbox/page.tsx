@@ -17,7 +17,7 @@ function InboxContent() {
     return <MessageDetail />;
   }
 
-  return <div className="flex-1">{shiftId && <><Button className="mb-4" onClick={() => setCompose(true)}>Nachricht zur Schicht verfassen</Button><ComposeMessage open={compose} onOpenChange={setCompose} shiftId={shiftId} defaultSubject="Nachricht zu deiner Schicht" /></>}<MessageList folder="inbox" /></div>;
+  return <div className="min-w-0 flex-1">{shiftId && <><Button className="mb-4" onClick={() => setCompose(true)}>Nachricht zur Schicht verfassen</Button><ComposeMessage open={compose} onOpenChange={setCompose} shiftId={shiftId} defaultSubject="Nachricht zu deiner Schicht" /></>}<MessageList folder="inbox" /></div>;
 }
 
 export default function InboxPage() {

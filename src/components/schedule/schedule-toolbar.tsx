@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getISOWeek } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Printer, Table2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Printer, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -86,8 +86,6 @@ export function ScheduleToolbar({
   const shifts = schedule?.shifts ?? [];
   const offenePlätze = shifts.reduce((summe, shift) => summe + (shift.missing ?? Math.max(0, shift.maxEmployees - (shift.occupiedCount ?? shift.bookings.length))), 0);
   const fehlendeBestätigungen = shifts.reduce((summe, shift) => summe + shift.bookings.filter((b) => !b.confirmedAt).length, 0);
-  const thursday = weekDate(year, weekNumber, 4);
-  const monat = thursday.slice(5, 7) + "-" + thursday.slice(0, 4);
 
   return (
     <div className="sticky top-[var(--kopf-hoehe)] z-20 -mx-4 mb-4 border-b bg-background px-4 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
@@ -122,14 +120,6 @@ export function ScheduleToolbar({
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {standort !== "ohne" && (
-            <Button variant="outline" size="sm" asChild>
-              <Link href={`/schedule/month/${monat}${suffix}`}>
-                <CalendarDays className="size-3.5" />
-                Monat
-              </Link>
-            </Button>
-          )}
           <ViewSwitcher kw={formatKW(weekNumber, year)} standort={standort} />
         </div>
       </div>

@@ -30,7 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-/** Moegliche Empfaenger - der Server liefert nur Personen, die man sehen darf. */
+/** Moegliche Empfänger - der Server liefert nur Personen, die man sehen darf. */
 interface Recipient {
   id: string;
   firstName: string;
@@ -117,14 +117,14 @@ export function ComposeMessage({ open, onOpenChange, defaultRecipientIds, defaul
         <div className="space-y-4">
           {/* Recipients */}
           <div>
-            <Label>Empfaenger</Label>
+            <Label>Empfänger</Label>
             {employees.length > 1 && <Button type="button" size="sm" variant="ghost" onClick={() => setRecipientIds(employees.map(e => e.id))}>Alle {employees.length} auswählen</Button>}
             <div className="mt-1.5">
               <Popover open={recipientPickerOpen} onOpenChange={setRecipientPickerOpen}>
                 <PopoverTrigger asChild>
                   <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border px-3 py-2 cursor-pointer hover:border-primary/40">
                     {selectedEmployees.length === 0 ? (
-                      <span className="text-sm text-muted-foreground">Empfaenger auswaehlen...</span>
+                      <span className="text-sm text-muted-foreground">Empfänger auswählen...</span>
                     ) : (
                       selectedEmployees.map((emp) => (
                         <Badge key={emp.id} variant="secondary" className="gap-1">

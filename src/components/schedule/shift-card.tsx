@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Pause, Plus, Users, X } from "lucide-react";
+import { Loader2, Pause, Plus, UserRoundSearch, Users, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
+import { ReplacementDialog } from "@/components/workforce/replacement";
 import { EmployeePicker } from "./employee-picker";
 import { WishRequestButton, WishCountBadge } from "./wish-plan";
 import type { ShiftData, ScheduleLayout } from "@/types/schedule";
@@ -46,6 +48,7 @@ export function ShiftCard({
   userWishRequest,
 }: ShiftCardProps) {
   const queryClient = useQueryClient();
+  const [replacing, setReplacing] = useState(false);
   const bookedCount = shift.occupiedCount ?? shift.bookings.length;
   const isFull = bookedCount >= shift.maxEmployees;
   const emptySlots = Math.max(0, shift.maxEmployees - bookedCount);
@@ -285,7 +288,9 @@ export function ShiftCard({
                 {booking.user.firstName} {booking.user.lastName}
                 {/* Nur für die Planung: zaehlt nicht als wirksame Besetzung. */}
                 {booking.unavailable && (
-                  <span className="ml-1 text-[11px] font-medium text-destructive">· nicht verfügbar</span>
+                  canEdit
+                    ? <button type="button" className="ml-1 text-[11px] font-medium text-destructive underline underline-offset-2" onClick={() => setReplacing(true)}>· nicht verfügbar, Ersatz</button>
+                    : <span className="ml-1 text-[11px] font-medium text-destructive">· nicht verfügbar</span>
                 )}
               </span>
               {canUnbook && (
@@ -324,9 +329,9 @@ export function ShiftCard({
               >
                 <button
                   type="button"
-                  className="-mx-1 flex w-full cursor-pointer items-center gap-2 rounded-sm px-1 py-0.5 transition-colors hover:bg-muted"
+                  className="-mx-1 flex w-full cursor-pointer items-center gap-2 rounded-sm px-1 py-0.5 text-left transition-colors hover:bg-muted"
                 >
-                  <span className="flex size-6 items-center justify-center rounded-full border border-dashed border-border">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-dashed border-border">
                     <Plus className="size-3 text-muted-foreground" />
                   </span>
                   <span className="text-[12px] text-muted-foreground">
@@ -371,6 +376,13 @@ export function ShiftCard({
             Platz
           </button>
         )}
+        {canEdit && emptySlots > 0 && (
+          <button type="button" className="flex w-full items-center gap-1.5 pt-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground" onClick={() => setReplacing(true)}>
+            <UserRoundSearch className="size-3" />
+            Wer kann?
+          </button>
+        )}
+        {replacing && <ReplacementDialog shiftId={shift.id} onClose={() => setReplacing(false)} />}
       </div>
     </div>
   );

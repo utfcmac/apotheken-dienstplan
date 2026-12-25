@@ -11,6 +11,7 @@ import {
   type SettingsSection,
 } from "@/components/settings/settings-sidebar";
 import { TimeSettings } from "@/components/settings/time-settings";
+import { PeriodSettings } from "@/components/settings/period-settings";
 import { AbsenceSettings } from "@/components/settings/absence-settings";
 import { AccountSettings } from "@/components/settings/account-settings";
 
@@ -116,7 +117,7 @@ export default function SettingsPage() {
   // Loading settings
   if (isLoading) {
     return (
-      <div className="flex gap-6">
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
         <SettingsSidebar
           activeSection={activeSection}
           onSectionChange={setActiveSection}
@@ -131,7 +132,7 @@ export default function SettingsPage() {
   // Error
   if (error || !data) {
     return (
-      <div className="flex gap-6">
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
         <SettingsSidebar
           activeSection={activeSection}
           onSectionChange={setActiveSection}
@@ -160,7 +161,7 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <div className="flex gap-6">
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
         {/* Sidebar - hidden on mobile, shown on md+ */}
         <div className="hidden md:block">
           <SettingsSidebar
@@ -172,11 +173,12 @@ export default function SettingsPage() {
         {/* Mobile section selector */}
         <div className="md:hidden w-full">
           <select
+            aria-label="Bereich"
             value={activeSection}
             onChange={(e) =>
               setActiveSection(e.target.value as SettingsSection)
             }
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm mb-4"
+            className="w-full rounded-md border bg-background px-3 py-2 text-sm"
           >
             <option value="time">Stundenkonto</option>
             <option value="absences">Abwesenheiten</option>
@@ -195,6 +197,7 @@ export default function SettingsPage() {
           )}
 
           {activeSection === "absences" && (
+            <div className="space-y-6">
             <AbsenceSettings
               categories={data.absenceCategories}
               holidayCountry={holidayCountry}
@@ -202,6 +205,8 @@ export default function SettingsPage() {
               onUpdateSettings={handleUpdate}
               isSaving={updateMutation.isPending}
             />
+            <PeriodSettings />
+            </div>
           )}
 
           {activeSection === "account" && (

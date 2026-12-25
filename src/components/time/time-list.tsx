@@ -286,7 +286,7 @@ export function TimeList() {
             aria-label="Stoppuhr anzeigen"
           >
             <Timer className="size-4" />
-            <span className="hidden sm:inline">Stoppuhr</span>
+            Stoppuhr
           </Button>
           <Button
             size="sm"
@@ -311,13 +311,13 @@ export function TimeList() {
       {/* Month navigation */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" onClick={navigatePrev}>
+          <Button variant="outline" size="icon-sm" onClick={navigatePrev} aria-label="Voriger Monat">
             <ChevronLeft className="size-4" />
           </Button>
           <span className="text-lg font-semibold capitalize min-w-[160px] text-center">
             {monthLabel}
           </span>
-          <Button variant="outline" size="icon-sm" onClick={navigateNext}>
+          <Button variant="outline" size="icon-sm" onClick={navigateNext} aria-label="Nächster Monat">
             <ChevronRight className="size-4" />
           </Button>
         </div>

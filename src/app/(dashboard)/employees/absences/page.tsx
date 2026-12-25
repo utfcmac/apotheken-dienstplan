@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CalendarDays, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AbsenceList } from "@/components/employees/absence-list";
-import { AbsenceCalendar } from "@/components/employees/absence-calendar";
+import { YearOverview } from "@/components/employees/year-overview";
 import { OwnAccount } from "@/components/workforce/account";
 import { Availability } from "@/components/workforce/availability";
 
@@ -24,7 +24,7 @@ export default function AbsencesPage() {
             onClick={() => setViewMode("list")}
           >
             <List className="size-3.5" />
-            <span className="hidden sm:inline">Liste</span>
+            Liste
           </Button>
           <Button
             variant={viewMode === "calendar" ? "default" : "ghost"}
@@ -32,12 +32,12 @@ export default function AbsencesPage() {
             onClick={() => setViewMode("calendar")}
           >
             <CalendarDays className="size-3.5" />
-            <span className="hidden sm:inline">Kalender</span>
+            Jahr
           </Button>
         </div>
       </div>
 
-      {viewMode === "list" ? <AbsenceList /> : <AbsenceCalendar />}
+      {viewMode === "list" ? <AbsenceList /> : <YearOverview />}
       <OwnAccount />
       <Availability />
     </div>

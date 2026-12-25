@@ -95,12 +95,13 @@ export async function checkAssignment(tx: Tx, shift: PlannedShift, userId: strin
 }
 
 /**
- * Eine Nachricht je Empfaenger: niemand erfaehrt ueber eine Benachrichtigung,
- * wer sie sonst noch bekommen hat.
+ * Eine Nachricht je Empfaenger: so sieht niemand, wer sonst noch benachrichtigt
+ * wurde. teaser geht auch per Push und E-Mail hinaus; ohne Angabe der Text.
+ * Bei Abwesenheiten den Grund dort weglassen.
  */
-export async function notify(tx: Tx, organizationId: string, senderId: string, recipientIds: string[], subject: string, text: string, shiftId?: string) {
+export async function notify(tx: Tx, organizationId: string, senderId: string, recipientIds: string[], subject: string, text: string, shiftId?: string, out: { teaser?: string; link?: string } = {}) {
   const ids = [...new Set(recipientIds)].filter(id => id !== senderId);
-  for (const userId of ids) await tx.message.create({ data: { organizationId, senderId, subject, body: text, shiftId, recipients: { create: [{ userId }] } } });
+  for (const userId of ids) await tx.message.create({ data: { organizationId, senderId, subject, body: text, teaser: out.teaser ?? text, link: out.link ?? (shiftId ? "/dashboard" : "/portal/inbox"), shiftId, recipients: { create: [{ userId }] } } });
   return ids;
 }
 
@@ -117,6 +118,7 @@ export async function assign(tx: Tx, a: Access, shiftId: string, userId: string)
   if (shift.bookings.length >= shift.maxEmployees) throw new ApiError("Schicht ist bereits besetzt.", 409);
   const warnings = await checkAssignment(tx, shift, userId);
   if (warnings.length) throw new ApiError(warnings.join(" "), 409);
+  await tx.shiftOffer.updateMany({ where: { shiftId, userId, state: "OPEN" }, data: { state: "CLOSED" } });
   const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId }, include: { user: { select: publicUser } } });
   if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftRange(shift).date + ": " + shift.shiftFrom + "–" + shift.shiftTo + ". Bitte bestätigen.", shiftId);
   return { booking, shift };

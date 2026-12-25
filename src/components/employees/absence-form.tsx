@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AbsenceImpact } from "./absence-impact";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 
 // ---------- Types ----------
@@ -67,6 +68,7 @@ interface AbsenceFormProps {
   employees?: EmployeeOption[];
   defaultDateFrom?: string;
   defaultDateTo?: string;
+  title?: string;
 }
 
 // ---------- Helpers ----------
@@ -77,6 +79,12 @@ function calculateDays(from: string, to: string): number {
   if (isNaN(dateFrom.getTime()) || isNaN(dateTo.getTime())) return 0;
   const diffTime = dateTo.getTime() - dateFrom.getTime();
   return Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+}
+
+/** Hinweis nach dem Eintragen, wenn dadurch Schichten unbesetzt sind. */
+export function replacementHint(result?: { affectedShifts?: number }) {
+  const n = result?.affectedShifts ?? 0;
+  return n ? { description: `${n} ${n === 1 ? "Schicht braucht" : "Schichten brauchen"} Ersatz – siehe Startseite unter „Ausfälle“.`, duration: 8000 } : undefined;
 }
 
 function getStatusBadge(status: string) {
@@ -118,6 +126,7 @@ function AbsenceEditor({
   employees = [],
   defaultDateFrom,
   defaultDateTo,
+  title,
 }: AbsenceFormProps) {
   const isEdit = !!absence;
   const queryClient = useQueryClient();
@@ -125,6 +134,7 @@ function AbsenceEditor({
 
   // Form state
   const [userId, setUserId] = useState(absence?.userId || currentMember?.user.id || "");
+  const forOther = userId !== currentMember?.user.id;
   const [categoryId, setCategoryId] = useState(absence?.categoryId || "");
   const [dateFrom, setDateFrom] = useState(
     absence?.dateFrom.slice(0,10) || defaultDateFrom || berlinDate()
@@ -158,6 +168,8 @@ function AbsenceEditor({
           dateFrom,
           dateTo,
           note: note.trim() || undefined,
+          // Eintraege fuer andere sind keine Antraege, sie gelten sofort.
+          ...(forOther ? { status: "APPROVED" } : {}),
         }),
       });
       if (!res.ok) {
@@ -166,9 +178,9 @@ function AbsenceEditor({
       }
       return res.json();
     },
-    onSuccess: () => {
-      toast.success("Abwesenheit erstellt");
-      queryClient.invalidateQueries({ queryKey: ["absences"] });
+    onSuccess: (result: { affectedShifts?: number }) => {
+      toast.success(forOther ? "Abwesenheit eingetragen" : "Antrag gesendet", replacementHint(result));
+      queryClient.invalidateQueries();
       onOpenChange(false);
     },
     onError: (error: Error) => {
@@ -191,9 +203,9 @@ function AbsenceEditor({
       }
       return res.json();
     },
-    onSuccess: () => {
-      toast.success("Abwesenheit aktualisiert");
-      queryClient.invalidateQueries({ queryKey: ["absences"] });
+    onSuccess: (result?: { affectedShifts?: number }) => {
+      toast.success("Abwesenheit aktualisiert", replacementHint(result));
+      queryClient.invalidateQueries();
       onOpenChange(false);
     },
     onError: (error: Error) => {
@@ -242,12 +254,12 @@ function AbsenceEditor({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {isEdit ? "Abwesenheit bearbeiten" : "Abwesenheit beantragen"}
+              {title ?? (isEdit ? "Abwesenheit bearbeiten" : "Abwesenheit beantragen")}
             </DialogTitle>
             <DialogDescription>
               {isEdit
                 ? "Bearbeite die Abwesenheitsanfrage."
-                : "Erstelle eine neue Abwesenheitsanfrage."}
+                : forOther ? "Gilt sofort, eine Freigabe ist nicht mehr nötig." : "Dein Antrag geht an die Leitung."}
             </DialogDescription>
           </DialogHeader>
 
@@ -343,6 +355,8 @@ function AbsenceEditor({
               </p>
             )}
 
+            {(!isEdit || absence?.status === "PENDING") && <AbsenceImpact userId={userId} from={dateFrom} to={dateTo} categoryId={categoryId} excludeId={absence?.id} />}
+
             {/* Note */}
             <div className="space-y-1.5">
               <Label htmlFor="absence-note">Notiz (optional)</Label>
@@ -397,7 +411,7 @@ function AbsenceEditor({
                 </Button>
                 <Button type="submit" disabled={isPending}>
                   {isPending && <Loader2 className="size-4 animate-spin" />}
-                  {isEdit ? "Speichern" : "Beantragen"}
+                  {isEdit ? "Speichern" : forOther ? "Eintragen" : "Beantragen"}
                 </Button>
               </div>
             </div>

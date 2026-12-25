@@ -258,13 +258,13 @@ export function HoursTable({ month, year }: HoursTableProps) {
       {/* Month navigation */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" onClick={navigatePrev}>
+          <Button variant="outline" size="icon-sm" onClick={navigatePrev} aria-label="Voriger Monat">
             <ChevronLeft className="size-4" />
           </Button>
           <span className="text-lg font-semibold min-w-[200px] text-center">
             {MONTH_NAMES_DISPLAY[month - 1]} {year}
           </span>
-          <Button variant="outline" size="icon-sm" onClick={navigateNext}>
+          <Button variant="outline" size="icon-sm" onClick={navigateNext} aria-label="Nächster Monat">
             <ChevronRight className="size-4" />
           </Button>
         </div>

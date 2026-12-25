@@ -212,13 +212,13 @@ export function WeekNav({ weekNumber, year, baseUrl = "/schedule/flexible", stan
       {/* Main navigation row */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" onClick={navigatePrev}>
+          <Button variant="outline" size="icon-sm" onClick={navigatePrev} aria-label="Vorige Woche">
             <ChevronLeft className="h-4 w-4" />
           </Button>
 
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-muted-foreground" />
-            <span className="app-kennzahl text-[19px]">
+            <span className="app-kennzahl text-[19px] whitespace-nowrap">
               KW {String(weekNumber).padStart(2, "0")}
             </span>
             <span className="text-border" aria-hidden="true">|</span>
@@ -230,7 +230,7 @@ export function WeekNav({ weekNumber, year, baseUrl = "/schedule/flexible", stan
             )}
           </div>
 
-          <Button variant="outline" size="icon-sm" onClick={navigateNext}>
+          <Button variant="outline" size="icon-sm" onClick={navigateNext} aria-label="Nächste Woche">
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -245,6 +245,7 @@ export function WeekNav({ weekNumber, year, baseUrl = "/schedule/flexible", stan
             min={1}
             max={53}
             placeholder="KW"
+            aria-label="Kalenderwoche"
             value={jumpKW}
             onChange={(e) => setJumpKW(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -254,6 +255,7 @@ export function WeekNav({ weekNumber, year, baseUrl = "/schedule/flexible", stan
             variant="outline"
             size="icon-sm"
             onClick={handleJumpKW}
+            aria-label="Zur Kalenderwoche springen"
             disabled={!jumpKW}
           >
             <ArrowRight className="h-3.5 w-3.5" />

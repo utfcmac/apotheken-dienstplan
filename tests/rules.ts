@@ -1,8 +1,12 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /** Rechenregeln ohne Datenbank: Besetzung, Arbeitszeit, Konten, automatische Planung. */
 import assert from "node:assert/strict";
 import { creditedMinutes, netMinutes, shiftMinutes, shiftRange, isoWeek, weekdayOf } from "../src/lib/berlin";
 import { coverageIssues, needs, personIssues, satisfies, type CheckShift, type StaffingRuleInput } from "../src/lib/checks";
 import { dailyTarget, plainTarget, vacationDays, type AbsenceSpan, type Contract } from "../src/lib/balance";
+import { berlinInstant, calendar, parsePeriods } from "../src/lib/ics";
+import { isPushEndpoint, noticeFor } from "../src/lib/delivery";
+import { shortages, type Staffer } from "../src/lib/absence-impact";
 import { solvePlan, type PlanInput, type PlanPerson } from "../src/lib/auto-plan";
 import { staffingRuleInput, openingHoursInput } from "../src/lib/org-structure";
 
@@ -88,5 +92,24 @@ export async function ruleTests() {
   const big = WEEK.slice(0, 6).flatMap((d) => ["08:00", "09:00", "10:00"].flatMap((f) => [open(d, f, String(Number(f.slice(0, 2)) + 5).padStart(2, "0") + ":00", 3), open(d, "13:00", "19:00", 2)]));
   const started = Date.now(), large = await run(big, { people: team, needs: needs(WEEK, Object.fromEntries(["1", "2", "3", "4", "5", "6"].map((d) => [d, [["08:00", "19:00"]]])), [rule], new Set()) });
   ok(large.length > 60 && Date.now() - started < 20000, `large week with 25 people solved (${large.length} places, ${Date.now() - started} ms)`);
+
+  // Kalender und Benachrichtigungen
+  const at = (d: string, h: number) => berlinInstant(Date.parse(d) / 60000 + h * 60).toISOString();
+  ok(at("2027-01-11", 8) === "2027-01-11T07:00:00.000Z" && at("2027-07-01", 8) === "2027-07-01T06:00:00.000Z" && at("2027-03-28", 8) === "2027-03-28T06:00:00.000Z", "calendar times respect daylight saving time");
+  const feed = calendar("Test", [{ id: "1", start: 0, end: 60, title: "Früh, Spät; " + "ä".repeat(60), location: null }]);
+  ok(feed.split("\r\n").every((l) => Buffer.byteLength(l) <= 75) && feed.replace(/\r\n /g, "").includes("SUMMARY:Früh\\, Spät\\; " + "ä".repeat(60)), "calendar lines are folded and escaped");
+  ok(JSON.stringify(parsePeriods("BEGIN:VEVENT\nDTSTART;VALUE=DATE:20270201\nDTEND;VALUE=DATE:20270206\nSUMMARY:Ferien\nEND:VEVENT\nBEGIN:VEVENT\nSUMMARY:kaputt\nEND:VEVENT")) === '[{"name":"Ferien","dateFrom":"2027-02-01","dateTo":"2027-02-05"}]', "whole-day end is exclusive, broken entries are skipped");
+  ok(isPushEndpoint("https://web.push.apple.com/abc") && isPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/x") && !["http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.org/x", "https://127.0.0.1/x", "https://fcm.googleapis.com:8443/x", "x"].some(isPushEndpoint), "only known push services are contacted");
+  ok(!JSON.stringify(noticeFor({ subject: "Geheim", teaser: null, link: null })).includes("Geheim"), "personal messages are announced without content");
+
+  // Urlaubspruefung
+  const mk = (userId: string, days = [1, 2, 3, 4, 5]): Staffer => ({ userId, qualifications: ["Apotheker"], works: (d) => days.includes(weekdayOf(d)) });
+  const market = { opening: Object.fromEntries(["1", "2", "3", "4", "5"].map((d) => [d, [["08:00", "18:00"]]])) as any, rules: [rule] };
+  const left = (staff: Staffer[], branches = [market], away = (_u: string, _d: string) => false, free = new Set<string>()) => shortages(WEEK, "a", staff, away, branches, free);
+  ok(left([mk("a")]).length === 1 && left([mk("a")])[0].left === 0 && left([mk("a")])[0].days === 5, "last pharmacist: the whole week is one shortage");
+  ok(left([mk("a"), mk("b"), mk("c")]).length === 0 && left([mk("a"), mk("b")])[0].left === 1, "enough people: no warning, exactly enough: hint");
+  ok(left([mk("a"), mk("b"), mk("c")], [market, market])[0].need === 2, "requirements of several locations add up");
+  ok(left([mk("a"), mk("b", [1, 2])]).some((s) => s.left === 0 && s.from === "2027-01-13" && s.days === 3), "part-time days of others are considered");
+  ok(left([mk("a")], [market], undefined, new Set(WEEK)).length === 0 && left([mk("a", [1])])[0].days === 1, "holidays and own days off are ignored");
   console.log("RULES: " + n + " checks passed.");
 }

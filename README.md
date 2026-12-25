@@ -1,6 +1,6 @@
 # Apotheken-Dienstplan
 
-Dienstplan, Abwesenheiten und Zeiterfassung für Apotheken – selbst gehostet, ohne externe Dienste.
+Dienstplan, Abwesenheiten und Zeiterfassung für Apotheken – selbst gehostet. Externe Dienste braucht es nur für freiwillige Benachrichtigungen (Push, E-Mail).
 
 Basiert auf [Schichtplaner](https://github.com/lennystepn-hue/schichtplaner) (MIT-Lizenz, siehe `LICENSE`).
 

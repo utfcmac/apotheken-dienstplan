@@ -46,7 +46,7 @@ export async function GET() {
 const createDivisionSchema = z.object({
   title: z.string().min(1, "Titel ist erforderlich").max(100, "Titel darf maximal 100 Zeichen haben"),
   description: z.string().max(500).optional().nullable(),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Ungueltige Farbe"),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Ungültige Farbe"),
 });
 
 export async function POST(request: NextRequest) {

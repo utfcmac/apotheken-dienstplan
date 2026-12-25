@@ -4,6 +4,7 @@ import next from "next";
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import { decode } from "next-auth/jwt";
 import { db } from "./src/lib/db";
+import { deliverPending } from "./src/lib/delivery";
 import { extendHolidays } from "./src/lib/holiday-calendar";
 import { allowedRooms, type RealtimeSession } from "./src/lib/realtime";
 
@@ -166,6 +167,9 @@ app.prepare().then(() => {
   const feiertage = () => void extendHolidays().catch((error) => console.error("Feiertage konnten nicht ergaenzt werden", error));
   feiertage();
   setInterval(feiertage, 24 * 60 * 60_000).unref();
+
+  // Neue Nachrichten per Push und E-Mail zustellen.
+  setInterval(() => void deliverPending().catch((error) => console.error("Zustellung fehlgeschlagen", error)), 5_000).unref();
 
   const pruefung = setInterval(() => void alleAbgleichen(), RECHTE_PRUEFUNG_MS);
   pruefung.unref();

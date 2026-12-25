@@ -4,7 +4,7 @@ import { useState, useCallback, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  EyeOff,
+  Send,
   Filter,
   Settings2,
   FileText,
@@ -16,8 +16,6 @@ import {
   Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Popover,
@@ -68,7 +66,8 @@ export function VisibilityToggle({
       if (!res.ok) throw new Error("Fehler beim Aktualisieren");
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_result, published) => {
+      toast.success(published ? "Plan veröffentlicht" : "Plan ist wieder ein Entwurf");
       queryClient.invalidateQueries({ queryKey: ["schedule"] });
     },
     onError: () => {
@@ -87,8 +86,8 @@ export function VisibilityToggle({
             </>
           ) : (
             <>
-              <EyeOff className="size-3.5" />
-              Unsichtbar
+              <Send className="size-3.5" />
+              Veröffentlichen
             </>
           )}
         </Button>
@@ -99,8 +98,8 @@ export function VisibilityToggle({
             <p className="text-sm font-medium">Sichtbarkeit</p>
             <p className="text-xs text-muted-foreground">
               {isPublic
-                ? "Der Schichtplan ist für alle Mitarbeiter sichtbar."
-                : "Der Schichtplan ist nur für Manager sichtbar. Mitarbeiter können ihn nicht einsehen."}
+                ? "Das Team sieht diesen Plan. Änderungen werden den Betroffenen gemeldet."
+                : "Noch ein Entwurf, den nur die Planung sieht. Beim Veröffentlichen bekommen alle Eingeteilten eine Nachricht."}
             </p>
           </div>
           {!isPublic && luecken > 0 && (
@@ -108,17 +107,9 @@ export function VisibilityToggle({
               Achtung: {luecken} {luecken === 1 ? "Besetzungslücke" : "Besetzungslücken"} in dieser Woche.
             </p>
           )}
-          <div className="flex items-center justify-between">
-            <Label htmlFor="visibility-switch" className="text-sm">
-              {isPublic ? "Öffentlich" : "Privat"}
-            </Label>
-            <Switch
-              id="visibility-switch"
-              checked={isPublic}
-              onCheckedChange={(checked) => mutation.mutate(checked)}
-              disabled={mutation.isPending}
-            />
-          </div>
+          <Button size="sm" className="w-full" variant={isPublic ? "outline" : "default"} disabled={mutation.isPending} onClick={() => mutation.mutate(!isPublic)}>
+            {isPublic ? "Zurück in den Entwurf" : "Jetzt veröffentlichen"}
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

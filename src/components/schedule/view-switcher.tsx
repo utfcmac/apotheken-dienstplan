@@ -61,6 +61,7 @@ export function ViewSwitcher({ kw, month, standort }: ViewSwitcherProps) {
             key={view.key}
             href={view.href}
             aria-current={isActive ? "page" : undefined}
+            aria-label={view.label}
             className={cn(
               "flex h-8 items-center gap-1.5 border-l px-3 text-[13px] font-medium transition-colors first:border-l-0",
               isActive ? "bg-[var(--flaeche-vertieft)] text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"

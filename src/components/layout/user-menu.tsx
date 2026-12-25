@@ -4,7 +4,8 @@ import { signOut } from "next-auth/react";
 import { useState } from "react";
 import { useTheme } from "next-themes";
 import { PasswordDialog } from "./password-dialog";
-import { KeyRound, LogOut, Moon, Sun } from "lucide-react";
+import { NotificationsDialog } from "./notifications-dialog";
+import { Bell, KeyRound, LogOut, Moon, Sun } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +30,7 @@ export function UserMenu({
 }) {
   const { data: member } = useCurrentMember();
   const { theme, setTheme } = useTheme();
+  const [notifications, setNotifications] = useState(false);
   const [password, setPassword] = useState(false);
 
   const firstName = member?.user.firstName ?? "";
@@ -39,6 +41,7 @@ export function UserMenu({
   return (
     <>
     <PasswordDialog open={password} onOpenChange={setPassword} />
+    <NotificationsDialog open={notifications} onOpenChange={setNotifications} />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -115,6 +118,10 @@ export function UserMenu({
             <Moon className="mr-2 size-4" />
           )}
           {theme === "dark" ? "Hellmodus" : "Dunkelmodus"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setNotifications(true)}>
+          <Bell className="mr-2 size-4" />
+          Benachrichtigungen
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setPassword(true)}>
           <KeyRound className="mr-2 size-4" />
