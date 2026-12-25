@@ -10,7 +10,7 @@ import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
 import { ErrorMessage } from "@/components/workforce/client";
 import { PrintButton } from "./print-button";
 import { plaetzeFehlen, UNBESETZT_RAHMEN, UNBESETZT_TEXT } from "./unbesetzt";
-import { creditedMinutes } from "@/lib/berlin";
+import { planStunden, type PlanStunden } from "@/lib/plan-stunden";
 import type { ScheduleData, ShiftData, BookingUser } from "@/types/schedule";
 
 interface EmployeeGridProps {
@@ -24,7 +24,7 @@ interface EmployeeGridProps {
 type EmployeeRow = {
   user: BookingUser;
   dayShifts: Record<number, ShiftData[]>;
-  totalHours: number;
+  summe: PlanStunden;
 };
 
 function getInitials(firstName: string, lastName: string): string {
@@ -50,7 +50,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
 
   // Build employee rows
   const employees = useMemo(() => {
-    const userMap = new Map<string, EmployeeRow>();
+    const userMap = new Map<string, EmployeeRow>(), summen = planStunden(shifts);
 
     for (const shift of shifts) {
       for (const booking of shift.bookings) {
@@ -58,12 +58,11 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
           userMap.set(booking.userId, {
             user: booking.user,
             dayShifts: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] },
-            totalHours: 0,
+            summe: summen.get(booking.userId)!,
           });
         }
         const row = userMap.get(booking.userId)!;
         row.dayShifts[shift.dayOfWeek].push(shift);
-        row.totalHours += creditedMinutes(shift) / 60;
       }
     }
 
@@ -202,8 +201,9 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                 {/* Total hours */}
                 <td className="px-3 py-2 align-middle text-center">
                   <span className="text-xs font-semibold">
-                    {stundenText(emp.totalHours)}
+                    {stundenText(emp.summe.stunden)}
                   </span>
+                  {emp.summe.ausfall > 0 && <span className="block text-[10px] whitespace-nowrap text-muted-foreground">{stundenText(emp.summe.ausfall)} fallen aus</span>}
                 </td>
               </tr>
             ))}
