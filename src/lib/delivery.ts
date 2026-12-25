@@ -111,7 +111,7 @@ export async function deliverPending(): Promise<number> {
     await db.messageRecipient.updateMany({ where: { deliveredAt: null, OR: rows.map((r) => ({ messageId: r.messageId, userId: r.userId })) }, data: { deliveredAt: new Date() } });
     const jobs = rows.flatMap((r) => {
       const active = r.user.memberships.some((m) => m.organizationId === r.message.organizationId);
-      if (!active || r.isRead || Date.now() - r.message.createdAt.getTime() > MAX_AGE_MS) return [];
+      if (!active || r.isRead || r.removedAt || Date.now() - r.message.createdAt.getTime() > MAX_AGE_MS) return [];
       const notice = noticeFor(r.message);
       return [
         ...(r.user.notifyPush ? [...r.user.pushDevices.map((d) => () => push(d, notice)), ...reachable(r.user.appSessions, r.user.sessionVersion).map((p) => () => sendToPhone(p, notice))] : []),

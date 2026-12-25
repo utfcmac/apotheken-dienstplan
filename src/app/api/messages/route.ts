@@ -3,7 +3,7 @@ import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSee, requireAccess, visiblePeople } from "@/lib/access";
-import { recipientsFor, shiftVisibleForMessage } from "@/lib/messages";
+import { ownCopy, recipientsFor, removeCopies, shiftVisibleForMessage } from "@/lib/messages";
 import { emitToUsers } from "@/lib/emit";
 
 const sender = { select: { id: true, firstName: true, lastName: true, profileImage: true } } as const;
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
       const [messages, people] = await Promise.all([
         db.message.findMany({
           where: { organizationId: a.orgId, senderId: a.userId, senderDeleted: false },
-          include: { sender, recipients: { include: { user: { select: { id: true, firstName: true, lastName: true } } } } },
+          include: { sender, recipients: { select: { userId: true, isRead: true, user: { select: { id: true, firstName: true, lastName: true } } } } },
           orderBy: { createdAt: "desc" },
         }),
         visiblePeople(a),
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     }
     const deleted = folder === "trash";
     const messages = await db.message.findMany({
-      where: { organizationId: a.orgId, recipients: { some: { userId: a.userId, isDeleted: deleted } } },
+      where: { organizationId: a.orgId, recipients: { some: { ...ownCopy(a.userId), isDeleted: deleted } } },
       include: { sender, recipients: { where: { userId: a.userId }, select: { isRead: true, isDeleted: true } } },
       orderBy: { createdAt: "desc" },
     });
@@ -49,14 +49,11 @@ export async function DELETE(request: NextRequest) {
     const { ids } = await body(request, emptySchema);
     const deleted = await serial(async (tx) => {
       const own = await tx.messageRecipient.findMany({
-        where: { messageId: { in: ids }, userId: a.userId, isDeleted: true, message: { organizationId: a.orgId } },
+        where: { messageId: { in: ids }, ...ownCopy(a.userId), isDeleted: true, message: { organizationId: a.orgId } },
         select: { messageId: true },
       });
-      const messageIds = own.map((r) => r.messageId);
-      await tx.messageRecipient.deleteMany({ where: { messageId: { in: messageIds }, userId: a.userId } });
-      // Ohne Kopien verschwindet die Nachricht ganz.
-      await tx.message.deleteMany({ where: { id: { in: messageIds }, senderDeleted: true, recipients: { none: {} } } });
-      return messageIds.length;
+      await removeCopies(tx, a.userId, own.map((r) => r.messageId));
+      return own.length;
     });
     if (!deleted) throw new ApiError("Hier liegt nichts mehr im Papierkorb. Bitte neu laden.", 404);
     return { deleted };
