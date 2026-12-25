@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { refreshMessageCounts } from "@/lib/hooks/use-unread-count";
 import { ComposeMessage } from "./compose-message";
 
 interface Recipient {
@@ -75,7 +76,7 @@ export function MessageList({ folder }: Props) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messages"] });
+      refreshMessageCounts(queryClient);
       setSelected(new Set());
     },
   });
@@ -89,7 +90,7 @@ export function MessageList({ folder }: Props) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messages"] });
+      refreshMessageCounts(queryClient);
       setSelected(new Set());
       toast.success("Nachrichten gelöscht");
     },

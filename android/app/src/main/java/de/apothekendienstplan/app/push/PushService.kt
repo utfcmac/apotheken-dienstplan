@@ -47,6 +47,17 @@ class PushService : FirebaseMessagingService() {
 
 const val LINK = "link"
 private const val CHANNEL = "dienstplan"
+/** Kennzeichen der Benachrichtigungen, deren Inhalt die App selbst zeigt. */
+private const val IN_APP = "in-app"
+
+/** Diese Ziele zeigt die App selbst, alles andere oeffnet der Browser. */
+fun opensInApp(link: String) = link.startsWith("/dashboard") || link.startsWith("/employees/absences") || !link.startsWith("/")
+
+/** Wer die App oeffnet, sieht diese Neuigkeiten dort. Sonst bliebe die Zahl am App-Symbol stehen. Nachrichten fuer den Browser bleiben. */
+fun clearSeenNews(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.activeNotifications.filter { it.tag == IN_APP }.forEach { manager.cancel(it.tag, it.id) }
+}
 
 fun createChannel(context: Context) {
     val channel = NotificationChannel(CHANNEL, "Dienstplan", NotificationManager.IMPORTANCE_HIGH).apply { description = "Neue Schichten, Anfragen zum Einspringen und Entscheidungen zu Anträgen" }
@@ -65,6 +76,7 @@ fun showNews(context: Context, news: News) {
     // Auf dem Sperrbildschirm ohne Inhalt, wenn das Handy vertrauliche Inhalte verbirgt.
     val hidden: Notification = builder().setContentTitle("Neuigkeit im Dienstplan").build()
     NotificationManagerCompat.from(context).notify(
+        if (opensInApp(news.link)) IN_APP else null,
         id,
         builder().setContentTitle(news.title).setContentText(news.text).setStyle(NotificationCompat.BigTextStyle().bigText(news.text))
             .setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)

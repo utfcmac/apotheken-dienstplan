@@ -21,6 +21,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.apothekendienstplan.app.push.LINK
+import de.apothekendienstplan.app.push.clearSeenNews
+import de.apothekendienstplan.app.push.opensInApp
 import de.apothekendienstplan.app.ui.Actions
 import de.apothekendienstplan.app.ui.DienstplanTheme
 import de.apothekendienstplan.app.ui.HomeScreen
@@ -59,6 +61,7 @@ class MainActivity : ComponentActivity() {
                 // Beim Oeffnen und bei jeder Rueckkehr in die App den Plan auffrischen.
                 LifecycleStartEffect(Unit) {
                     model.refresh()
+                    clearSeenNews(this@MainActivity)
                     onStopOrDispose { }
                 }
                 val actions = remember {
@@ -91,7 +94,7 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(LINK)
         when {
             link.startsWith("/employees/absences") -> model.show(Tab.ABSENCES)
-            link.startsWith("/dashboard") || !link.startsWith("/") -> model.show(Tab.SHIFTS)
+            opensInApp(link) -> model.show(Tab.SHIFTS)
             else -> lifecycleScope.launch {
                 if (model.state.first { it !is UiState.Opening } !is UiState.SignedIn) return@launch
                 try {

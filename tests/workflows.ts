@@ -180,6 +180,15 @@ try {
   const message = (await admin.request("/api/messages", "POST", { subject: "Schichtinfo", body: "Bitte Pforte nutzen.", recipientIds: [users.employee.id], shiftId: shift.id }, 201)).message;
   await employee.request("/api/messages/" + message.id);
   check((await admin.request("/api/messages?folder=sent")).messages.find((m:any) => m.id === message.id).recipients[0].isRead, "message read status persisted");
+  const unreadCount = async (person: typeof admin) => (await person.request("/api/messages/unread-count")).count as number;
+  const unreadBefore = await unreadCount(admin);
+  await employee.request("/api/messages/" + message.id + "/reply", "POST", { body: "Mache ich." }, 201);
+  check(await unreadCount(admin) === unreadBefore + 1, "a reply counts as unread");
+  check((await admin.request("/api/messages/" + message.id)).message.replies.length === 1, "thread shows the reply");
+  check(await unreadCount(admin) === unreadBefore, "reading the thread also marks its replies as read");
+  await admin.request("/api/messages/" + message.id + "/reply", "POST", { body: "Danke." }, 201);
+  const unreadEmployee = await unreadCount(employee), reading = (await employee.request("/api/messages/" + message.id)).message;
+  check(reading.recipients.every((r:any) => r.isRead) && await unreadCount(employee) === unreadEmployee - 1, "opened message is shown as read right away");
   check((await employee.request("/api/dashboard")).own.length > 0, "employee home has own upcoming shifts");
   check((await admin.request("/api/dashboard")).manager, "administrator home uses manager view");
   await employee.request("/api/employees/" + users.employee.memberId + "/contracts", "POST", { validFrom: today, hoursPerWeek: 1, workDays: [1] }, 404);

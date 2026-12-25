@@ -13,8 +13,15 @@ export async function GET(_request: Request, context: Context) {
     const a = await requireAccess();
     const { id } = await context.params;
     const involved = { OR: [{ senderId: a.userId }, { recipients: { some: { userId: a.userId } } }] };
+    const where = { id, organizationId: a.orgId, ...involved };
+    if (!await db.message.count({ where })) throw new ApiError("Not found", 404);
+    // Der Verlauf zeigt auch die Antworten, sie gelten damit ebenfalls als gelesen.
+    await db.messageRecipient.updateMany({
+      where: { userId: a.userId, isRead: false, message: { organizationId: a.orgId, OR: [{ id }, { parentId: id }] } },
+      data: { isRead: true },
+    });
     const message = await db.message.findFirst({
-      where: { id, organizationId: a.orgId, ...involved },
+      where,
       include: {
         sender: person,
         recipients: { include: { user: person } },
@@ -23,7 +30,6 @@ export async function GET(_request: Request, context: Context) {
       },
     });
     if (!message) throw new ApiError("Not found", 404);
-    await db.messageRecipient.updateMany({ where: { messageId: id, userId: a.userId }, data: { isRead: true } });
     return { message: { ...message, ...recipientsFor(message.recipients, await visiblePeople(a), a.userId) } };
   });
 }

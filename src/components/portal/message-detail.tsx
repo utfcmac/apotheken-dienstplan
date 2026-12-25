@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
+import { refreshMessageCounts } from "@/lib/hooks/use-unread-count";
 
 interface UserInfo {
   id: string;
@@ -59,11 +60,17 @@ export function MessageDetail() {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
 
-  const { data, isLoading } = useQuery<{ message: MessageFull }>({
+  const { data, isLoading, dataUpdatedAt } = useQuery<{ message: MessageFull }>({
     queryKey: ["messages", "detail", messageId],
     queryFn: () => fetch(`/api/messages/${messageId}`).then((r) => r.json()),
     enabled: !!messageId,
   });
+
+  // Der Server hat die Nachricht beim Laden als gelesen markiert.
+  const readId = data?.message?.id;
+  useEffect(() => {
+    if (readId) refreshMessageCounts(queryClient);
+  }, [readId, dataUpdatedAt, queryClient]);
 
   const replyMutation = useMutation({
     mutationFn: async () => {
@@ -94,7 +101,7 @@ export function MessageDetail() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messages"] });
+      refreshMessageCounts(queryClient);
       toast.success("In den Papierkorb verschoben");
       router.push("/portal/inbox");
     },
