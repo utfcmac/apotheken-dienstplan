@@ -3,6 +3,7 @@ import { api, body, serial, ApiError } from "@/lib/api";
 import { canSeeTime, requireAccess } from "@/lib/access";
 import { timeChange, snapshot, correctionTeaser, timeReviewers, validatedTimeChange } from "@/lib/time-service";
 import { notify } from "@/lib/planning";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -18,7 +19,7 @@ export async function PATCH(request: Request, context: Context) {
       await validatedTimeChange(tx, a.orgId, record, data);
       if (await tx.timeCorrection.findFirst({ where: { recordId: id, status: "PENDING" } })) throw new ApiError("Für diese Buchung wartet bereits eine Korrektur auf Freigabe.", 409);
       const correction = await tx.timeCorrection.create({ data: { organizationId: a.orgId, recordId: id, requesterId: a.userId, reason, before: snapshot(record), proposed: data } });
-      await notify(tx, a.orgId, a.userId, await timeReviewers(tx, a.orgId, record), "Zeitkorrektur zur Freigabe", reason, undefined, { teaser: correctionTeaser(record.date) });
+      await notify(tx, a.orgId, a.userId, await timeReviewers(tx, a.orgId, record), "Zeitkorrektur zur Freigabe", reason, undefined, { teaser: correctionTeaser(record.date), link: sprungziel.korrektur(correction.id) });
       return { record, correction, pending: true };
     });
   });

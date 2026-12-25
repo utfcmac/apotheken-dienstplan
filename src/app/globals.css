@@ -413,6 +413,14 @@
   }
 }
 
+/* Eintrag, zu dem ein Link aus einer E-Mail oder Benachrichtigung fuehrt. */
+[data-ziel] { scroll-margin-top: calc(var(--kopf-hoehe) + 8px); }
+@media screen {
+  [data-markiert] { outline: 3px solid var(--security); outline-offset: -3px; border-radius: 4px; }
+  /* Balken im Kalender sind zu flach fuer einen Rahmen im Inneren. */
+  button[data-markiert] { outline-offset: 2px; z-index: 5; }
+}
+
 /* Druck: nur der Plan, Querformat. */
 @media print {
   @page { size: A4 landscape; margin: 10mm; }

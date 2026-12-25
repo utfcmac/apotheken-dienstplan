@@ -3,6 +3,7 @@ import { api, body, serial, ApiError } from "@/lib/api";
 import { assertCan, branchHolders, requireAccess } from "@/lib/access";
 import { notify } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
+import { sprungziel } from "@/lib/sprungziele";
 
 const updateScheduleSchema = z.object({
   isPublic: z.boolean().optional(),
@@ -33,7 +34,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         // Wer den Plan sehen oder Schichten anfragen darf, plus alle Eingeteilten.
         const audience = [...await branchHolders(tx, a.orgId, existing.branchId, ["VIEW_SCHEDULE", "REQUEST_SHIFTS"], false), ...booked];
         const where = existing.branch ? existing.branch.name + ", " : "";
-        await notify(tx, a.orgId, a.userId, audience, schedule.isPublic ? "Dienstplan veröffentlicht" : "Dienstplan zurückgezogen", where + "KW " + schedule.weekNumber + "/" + schedule.year + (schedule.isPublic ? " ist jetzt verfügbar." : " wird überarbeitet."));
+        await notify(tx, a.orgId, a.userId, audience, schedule.isPublic ? "Dienstplan veröffentlicht" : "Dienstplan zurückgezogen", where + "KW " + schedule.weekNumber + "/" + schedule.year + (schedule.isPublic ? " ist jetzt verfügbar." : " wird überarbeitet."), undefined, { link: sprungziel.woche(schedule) });
       }
       return { schedule, booked };
     });

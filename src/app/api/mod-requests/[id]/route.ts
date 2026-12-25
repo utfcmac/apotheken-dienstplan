@@ -3,6 +3,7 @@ import { api, body, serial, ApiError } from "@/lib/api";
 import { branchHolders, can, requireAccess } from "@/lib/access";
 import { assign, checkAssignment, notify, shiftInclude, shiftText } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -25,7 +26,7 @@ export async function PATCH(request: Request, context: Context) {
         if (r.shift.bookings.some(b => b.userId === a.userId)) warnings.push("Bereits zugewiesen.");
         if (warnings.length) throw new ApiError(warnings.join(" "), 409);
         const updated = await tx.modRequest.update({ where: { id }, data: { targetUserId: a.userId } });
-        await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Schichttausch zur Freigabe", "Jemand möchte die angebotene Schicht übernehmen: " + shiftText(r.shift) + ".", r.shiftId);
+        await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Schichttausch zur Freigabe", "Jemand möchte die angebotene Schicht übernehmen: " + shiftText(r.shift) + ".", r.shiftId, { link: sprungziel.antrag(id) });
         return { updated, branchId, affected: [a.userId, r.userId] };
       }
       if (!handler || !data.state) throw new ApiError("Nur die Planung dieses Standorts darf Anträge entscheiden.", 403);

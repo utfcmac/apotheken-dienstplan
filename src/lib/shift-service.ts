@@ -5,6 +5,7 @@ import { timeSchema } from "./api";
 import { loadObstacles, notify, shiftInclude, shiftText } from "./planning";
 import { isoWeek, weekDate, addDate, shiftRange } from "./berlin";
 import { assertCan, branchHolders, type Access } from "./access";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Tx = Prisma.TransactionClient;
 
@@ -64,7 +65,7 @@ export async function createShifts(tx: Tx, a: Access, data: z.output<typeof shif
   for (let w = 0; w < repeatWeeks; w++) {
     const target = w === 0 ? schedule : await ensureSchedule(tx, a.orgId, branch.id, isoWeek(addDate(weekDate(schedule.year, schedule.weekNumber), w * 7)));
     for (const dayOfWeek of days) shifts.push(await tx.shift.create({ data: { ...base, scheduleId: target.id, dayOfWeek }, include: shiftInclude }));
-    if (target.isPublic) await notify(tx, a.orgId, a.userId, audience, "Neue offene Schichten", branch.name + ": Im veröffentlichten Dienstplan KW " + target.weekNumber + "/" + target.year + " gibt es neue Schichten.");
+    if (target.isPublic) await notify(tx, a.orgId, a.userId, audience, "Neue offene Schichten", branch.name + ": Im veröffentlichten Dienstplan KW " + target.weekNumber + "/" + target.year + " gibt es neue Schichten.", undefined, { link: sprungziel.offeneSchichten });
   }
   return shifts;
 }

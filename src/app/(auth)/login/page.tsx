@@ -7,6 +7,7 @@ import { APP_NAME, Wortmarke } from "@/components/layout/wortmarke";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { zielNachAnmeldung } from "@/lib/sprungziele";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,7 +30,7 @@ export default function LoginPage() {
       setError("Ungültige Anmeldedaten");
       setLoading(false);
     } else {
-      router.push("/dashboard");
+      router.push(zielNachAnmeldung(window.location.search, window.location.hash));
     }
   }
 

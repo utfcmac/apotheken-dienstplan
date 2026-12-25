@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { NextResponse, type NextRequest } from "next/server";
+import { anmeldePfad } from "@/lib/sprungziele";
 
 /**
  * Seiten duerfen nur Skripte ausfuehren, die der Server selbst mit dem
@@ -22,6 +23,8 @@ function page(req: NextRequest) {
   ].join("; ");
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
+  // Fuer die Umleitung zur Anmeldung im Seitenrahmen.
+  headers.set("x-pfad", req.nextUrl.pathname + req.nextUrl.search);
   headers.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
@@ -39,7 +42,7 @@ export const proxy = auth((req) => {
   if (pathname.startsWith("/api/") && req.headers.get("authorization")?.startsWith("Bearer ")) return NextResponse.next();
 
   if (!isPublic && !req.auth) {
-    return NextResponse.redirect(new URL("/login", req.url));
+    return NextResponse.redirect(new URL(pathname.startsWith("/api/") ? "/login" : anmeldePfad(pathname + req.nextUrl.search), req.url));
   }
 
   return pathname.startsWith("/api/") ? NextResponse.next() : page(req);

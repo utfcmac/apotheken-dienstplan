@@ -5,6 +5,7 @@ import { canStaff, requireAccess, type Access } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
 import { notify } from "@/lib/planning";
 import { affectedShifts, germanSpan, requireSpan } from "@/lib/absence-impact";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Context = { params: Promise<{ id: string }> };
 const include = {
@@ -56,7 +57,7 @@ export async function PATCH(request: Request, context: Context) {
         },
         include,
       });
-      if (data.status && data.status !== absence.status) await notify(tx, a.orgId, a.userId, [absence.userId], "Abwesenheitsantrag " + (data.status === "APPROVED" ? "genehmigt" : data.status === "DECLINED" ? "abgelehnt" : "zur Prüfung"), germanSpan(result.dateFrom.toISOString(), result.dateTo.toISOString()), undefined, { link: "/employees/absences" });
+      if (data.status && data.status !== absence.status) await notify(tx, a.orgId, a.userId, [absence.userId], "Abwesenheitsantrag " + (data.status === "APPROVED" ? "genehmigt" : data.status === "DECLINED" ? "abgelehnt" : "zur Prüfung"), germanSpan(result.dateFrom.toISOString(), result.dateTo.toISOString()), undefined, { link: sprungziel.abwesenheit(result) });
       return result;
     });
     return { absence: updated, affectedShifts: data.status === "APPROVED" ? await affectedShifts(a, updated.userId, updated.dateFrom.toISOString().slice(0, 10), updated.dateTo.toISOString().slice(0, 10)) : 0 };

@@ -50,8 +50,12 @@ private const val CHANNEL = "dienstplan"
 /** Kennzeichen der Benachrichtigungen, deren Inhalt die App selbst zeigt. */
 private const val IN_APP = "in-app"
 
+/** Freigaben und Antraege stehen zwar auf der Startseite, bearbeiten lassen sie sich aber nur im Browser. */
+private val BROWSER_ONLY = listOf("/dashboard#antrag-", "/dashboard#korrektur-", "/dashboard#stunden-")
+private val SCREENS = listOf("/dashboard", "/schedule/employee", "/employees/absences", "/time")
+
 /** Diese Ziele zeigt die App selbst, alles andere oeffnet der Browser. */
-fun opensInApp(link: String) = link.startsWith("/dashboard") || link.startsWith("/employees/absences") || link.startsWith("/time") || !link.startsWith("/")
+fun opensInApp(link: String) = !link.startsWith("/") || (SCREENS.any(link::startsWith) && BROWSER_ONLY.none(link::startsWith))
 
 /** Wer die App oeffnet, sieht diese Neuigkeiten dort. Sonst bliebe die Zahl am App-Symbol stehen. Nachrichten fuer den Browser bleiben. */
 fun clearSeenNews(context: Context) {

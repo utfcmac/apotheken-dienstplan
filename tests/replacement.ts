@@ -121,6 +121,7 @@ export async function replacementTests(t: TestContext) {
   // Zustellung
   check(await until(() => mails.some((m) => m.includes(users.apoB.email) && decode(m).includes("Kannst du einspringen?"))), "request to step in is sent by e-mail");
   const text = mails.map(decode).join("\n");
+  check(text.includes("/dashboard#schicht-" + wed.id) && text.includes("/schedule/flexible/") && text.includes("#abwesenheit-"), "e-mails link to the shift, the plan and the leave they are about");
   check(!text.includes("Krank"), "e-mails never contain the reason of an absence");
   await admin.request("/api/messages", "POST", { subject: "Vertraulich", body: "Geheimer Inhalt", recipientIds: [users.pkaD.id] }, 201);
   check(await until(() => mails.some((m) => m.includes(users.pkaD.email) && decode(m).includes("Neue Nachricht"))) && !mails.map(decode).join("").includes("Geheimer Inhalt"), "personal messages are only announced");

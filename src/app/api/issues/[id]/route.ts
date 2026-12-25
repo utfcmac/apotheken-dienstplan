@@ -4,6 +4,8 @@ import { can, requireAccess } from "@/lib/access";
 import { issueAssignees } from "@/lib/overview";
 import { issuePatch, issueSelect } from "@/lib/issues";
 import { notify } from "@/lib/planning";
+import { berlinDate } from "@/lib/berlin";
+import { sprungziel } from "@/lib/sprungziele";
 
 /** Standortmeldung aendern: Status, Zustaendigkeit, Text - nur mit Recht am Standort der Meldung. */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -28,7 +30,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         },
         select: issueSelect,
       });
-      if (assigneeUserId) await notify(tx, a.orgId, a.userId, [assigneeUserId], "Standortmeldung zugewiesen", existing.branch.name + ": " + updated.title, undefined, { teaser: existing.branch.name });
+      if (assigneeUserId) await notify(tx, a.orgId, a.userId, [assigneeUserId], "Standortmeldung zugewiesen", existing.branch.name + ": " + updated.title, undefined, { teaser: existing.branch.name, link: sprungziel.meldung(existing.branchId, id, berlinDate()) });
       return updated;
     });
     return { issue };

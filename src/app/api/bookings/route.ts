@@ -6,6 +6,7 @@ import { addDate, shiftRange } from "@/lib/berlin";
 import { emitToBranch } from "@/lib/emit";
 import { db } from "@/lib/db";
 import { planIssues } from "@/lib/plan-checks";
+import { sprungziel } from "@/lib/sprungziele";
 
 const input = z.object({ shiftId: z.string().min(1), userId: z.string().min(1) });
 
@@ -45,7 +46,7 @@ export async function DELETE(request: Request) {
       if (!booking) throw new ApiError("Zuweisung nicht gefunden.", 404);
       assertCan(a, "EDIT_SHIFTS", booking.shift.schedule.branchId);
       await tx.booking.delete({ where: { id: booking.id } });
-      if (booking.shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [data.userId], "Schichtzuweisung aufgehoben", "Du bist nicht mehr eingeteilt: " + shiftText(booking.shift) + ".", data.shiftId);
+      if (booking.shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [data.userId], "Schichtzuweisung aufgehoben", "Du bist nicht mehr eingeteilt: " + shiftText(booking.shift) + ".", data.shiftId, { link: sprungziel.woche(booking.shift.schedule, shiftRange(booking.shift).date) });
       return booking.shift.schedule.branchId;
     });
     emitToBranch(a.orgId, branchId, "booking:changed", [data.userId]);

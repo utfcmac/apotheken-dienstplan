@@ -261,7 +261,7 @@ export function AbsenceList() {
                       absence.status === "PENDING");
 
                   return (
-                    <TableRow key={absence.id} data-tag={heuteMarke(absence.id)} className={TAG_ABSTAND}>
+                    <TableRow key={absence.id} data-ziel={"abwesenheit-" + absence.id} data-tag={heuteMarke(absence.id)} className={TAG_ABSTAND}>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Avatar>
@@ -366,7 +366,7 @@ export function AbsenceList() {
                   absence.status === "PENDING");
 
               return (
-                <Card key={absence.id} data-tag={heuteMarke(absence.id)} className={cn("p-4", TAG_ABSTAND)}>
+                <Card key={absence.id} data-ziel={"abwesenheit-" + absence.id} data-tag={heuteMarke(absence.id)} className={cn("p-4", TAG_ABSTAND)}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <Avatar>

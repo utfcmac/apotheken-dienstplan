@@ -8,6 +8,7 @@ import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
 import { personIssues } from "./checks";
 import { shiftsAround, toCheckShift, weekDays } from "./plan-checks";
 import { assign, assignableUserIds, assignmentObstacles, checkAssignment, ineffectiveBookings, loadAssignmentData, loadObstacles, notify, publicUser, shiftInclude, shiftText, type Obstacle, type ShiftWithRelations } from "./planning";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Tx = Prisma.TransactionClient;
 
@@ -188,7 +189,7 @@ export async function closeIfFull(tx: Tx, a: Access, shiftId: string) {
   if (await freePlace(tx, a.orgId, shift)) return [];
   const open = await tx.shiftOffer.findMany({ where: { shiftId, state: "OPEN" }, select: { userId: true } });
   await tx.shiftOffer.updateMany({ where: { shiftId, state: "OPEN" }, data: { state: "CLOSED" } });
-  await notify(tx, a.orgId, a.userId, open.map((o) => o.userId), "Schicht ist vergeben", shiftText(shift) + " ist inzwischen besetzt. Danke fürs Prüfen.", shiftId);
+  await notify(tx, a.orgId, a.userId, open.map((o) => o.userId), "Schicht ist vergeben", shiftText(shift) + " ist inzwischen besetzt. Danke fürs Prüfen.", shiftId, { link: sprungziel.woche(shift.schedule, shiftRange(shift).date) });
   return open.map((o) => o.userId);
 }
 
@@ -247,7 +248,7 @@ export async function askForAll(tx: Tx, a: Access, shiftIds: string[], userIds: 
     if (own.length === 1) { await notify(tx, a.orgId, a.userId, [userId], ASK, shiftText(own[0]) + ". " + FIRST_WINS, own[0].id); continue; }
     const [from, to] = [own[0], own[own.length - 1]].map((s) => shiftText(s).split(", ")[1]);
     await notify(tx, a.orgId, a.userId, [userId], ASK, `Es geht um ${own.length} Schichten:\n${own.map(shiftText).join("\n")}\n\nDu kannst jede einzeln zusagen oder absagen. ${FIRST_WINS}`, undefined,
-      { teaser: `${own.length} Schichten${from === to ? " am " + from : ` zwischen ${from} und ${to}`} ${FIRST_WINS}`, link: "/dashboard" });
+      { teaser: `${own.length} Schichten${from === to ? " am " + from : ` zwischen ${from} und ${to}`} ${FIRST_WINS}`, link: sprungziel.einspringen });
   }
   const hit = new Set([...asked.values()].flat());
   return { people: [...asked.keys()], shifts: hit.size, branchIds: [...new Set([...hit].map((s) => s.schedule.branchId))] };
@@ -271,7 +272,7 @@ export async function ownOffers(a: Access) {
   if (!coming.length) return [];
   const known = await loadAssignmentData(db, a.orgId, coming.map(({ o }) => o.shift), [a.userId]);
   return coming.map((x) => ({ ...x, obstacles: assignmentObstacles(known, x.o.shift, a.userId) })).filter((x) => !isBlocked(x.obstacles))
-    .map(({ o, r, obstacles }) => ({ id: o.id, hint: obstacles.length ? `Deine Angabe für diesen Tag: ${reasons(obstacles.map((x) => x.short))}.` : null, date: r.date, endsNextDay: minuteOfDay(o.shift.shiftFrom) + shiftMinutes(o.shift) > 1440, shiftFrom: o.shift.shiftFrom, shiftTo: o.shift.shiftTo, title: o.shift.title, kind: o.shift.kind, branch: o.shift.schedule.branch && { name: o.shift.schedule.branch.name, address: o.shift.schedule.branch.address } }));
+    .map(({ o, r, obstacles }) => ({ id: o.id, shiftId: o.shiftId, hint: obstacles.length ? `Deine Angabe für diesen Tag: ${reasons(obstacles.map((x) => x.short))}.` : null, date: r.date, endsNextDay: minuteOfDay(o.shift.shiftFrom) + shiftMinutes(o.shift) > 1440, shiftFrom: o.shift.shiftFrom, shiftTo: o.shift.shiftTo, title: o.shift.title, kind: o.shift.kind, branch: o.shift.schedule.branch && { name: o.shift.schedule.branch.name, address: o.shift.schedule.branch.address } }));
 }
 
 /** Antwort auf eine Anfrage. Die Zusage teilt sofort ein - die Planung hat die Person ja gefragt. */
@@ -288,7 +289,7 @@ export async function answer(tx: Tx, a: Access, offerId: string, accept: boolean
     await tx.booking.update({ where: { id: booking.id }, data: { confirmedAt: new Date() } });
   }
   await tx.shiftOffer.update({ where: { id: offerId }, data: { state: accept ? "ACCEPTED" : "DECLINED", answeredAt: new Date() } });
-  await notify(tx, a.orgId, a.userId, [offer.askedBy], accept ? "Zusage: " + name + " springt ein" : "Absage von " + name, shiftText(shift), shift.id);
+  await notify(tx, a.orgId, a.userId, [offer.askedBy], accept ? "Zusage: " + name + " springt ein" : "Absage von " + name, shiftText(shift), shift.id, { link: sprungziel.planung(shift) });
   const closed = accept ? await closeIfFull(tx, a, shift.id) : [];
   return { branchId: shift.schedule.branchId, affected: [a.userId, offer.askedBy, ...closed] };
 }

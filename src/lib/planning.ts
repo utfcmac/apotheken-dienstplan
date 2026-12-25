@@ -5,6 +5,7 @@ import { clock, norm, satisfies } from "./checks";
 import { can, type Access } from "./access";
 import { audit, fullName } from "./audit";
 import { grantOwnBranch } from "./own-branch";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Tx = Prisma.TransactionClient;
 
@@ -131,11 +132,12 @@ export async function loadObstacles(tx: Tx, shift: PlannedShift, userId: string)
 /**
  * Eine Nachricht je Empfaenger: so sieht niemand, wer sonst noch benachrichtigt
  * wurde. teaser geht auch per Push und E-Mail hinaus; ohne Angabe der Text.
- * Bei Abwesenheiten den Grund dort weglassen.
+ * Bei Abwesenheiten den Grund dort weglassen. link fuehrt zu der Stelle, um die
+ * es geht (sprungziele.ts), ohne Angabe zur Schicht oder zur Nachricht selbst.
  */
 export async function notify(tx: Tx, organizationId: string, senderId: string, recipientIds: string[], subject: string, text: string, shiftId?: string, out: { teaser?: string; link?: string } = {}) {
   const ids = [...new Set(recipientIds)].filter(id => id !== senderId);
-  for (const userId of ids) await tx.message.create({ data: { organizationId, senderId, subject, body: text, teaser: out.teaser ?? text, link: out.link ?? (shiftId ? "/dashboard" : "/portal/inbox"), shiftId, recipients: { create: [{ userId }] } } });
+  for (const userId of ids) await tx.message.create({ data: { organizationId, senderId, subject, body: text, teaser: out.teaser ?? text, link: out.link ?? (shiftId ? sprungziel.schicht(shiftId) : null), shiftId, recipients: { create: [{ userId }] } } });
   return ids;
 }
 

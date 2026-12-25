@@ -12,6 +12,7 @@ import { generateVAPIDKeys, sendNotification } from "web-push";
 import { activeSince } from "./app-session";
 import { db } from "./db";
 import { sendToPhone, type PhoneTarget } from "./firebase";
+import { sprungziel } from "./sprungziele";
 
 /** Nur Zustelldienste der Browser - der Server ruft sonst beliebige Adressen auf. */
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
@@ -48,10 +49,11 @@ function mail(): Transporter {
 
 export type Notice = { title: string; text: string; link: string };
 /** Was nach aussen geht. Persoenliche Nachrichten erscheinen ohne Betreff und Inhalt. */
-export function noticeFor(m: { subject: string; teaser: string | null; link: string | null }): Notice {
+export function noticeFor(m: { id: string; subject: string; teaser: string | null; link: string | null }): Notice {
+  const link = m.link ?? sprungziel.nachricht(m.id);
   return m.teaser === null
-    ? { title: "Neue Nachricht", text: "Du hast eine neue Nachricht im Dienstplan.", link: "/portal/inbox" }
-    : { title: m.subject, text: m.teaser, link: m.link ?? "/portal/inbox" };
+    ? { title: "Neue Nachricht", text: "Du hast eine neue Nachricht im Dienstplan.", link }
+    : { title: m.subject, text: m.teaser, link };
 }
 
 type Device = { id: string; endpoint: string; p256dh: string; auth: string };
@@ -102,7 +104,7 @@ export async function deliverPending(): Promise<number> {
       take: 200,
       orderBy: { message: { createdAt: "asc" } },
       include: {
-        message: { select: { subject: true, teaser: true, link: true, createdAt: true, organizationId: true } },
+        message: { select: { id: true, subject: true, teaser: true, link: true, createdAt: true, organizationId: true } },
         user: { select: { id: true, email: true, firstName: true, notifyPush: true, notifyEmail: true, pushDevices: true, sessionVersion: true, appSessions: phoneSelect, memberships: { where: { isActive: true, isActivated: true }, select: { organizationId: true } } } },
       },
     });

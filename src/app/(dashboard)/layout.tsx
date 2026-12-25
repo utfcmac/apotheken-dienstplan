@@ -6,18 +6,21 @@ import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MainContainer } from "@/components/layout/main-container";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { Sprungmarke } from "@/components/layout/sprungmarke";
 import { TopNav } from "@/components/layout/top-nav";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { SocketProvider } from "@/components/providers/socket-provider";
 import { getCurrentMember } from "@/lib/auth-helpers";
+import { anmeldePfad } from "@/lib/sprungziele";
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  if (!(await getCurrentMember())) redirect("/login");
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const kopf = await headers();
+  if (!(await getCurrentMember())) redirect(anmeldePfad(kopf.get("x-pfad") ?? "/"));
+  const nonce = kopf.get("x-nonce") ?? undefined;
   return (
     <SessionProvider>
       <ThemeProvider attribute="class" defaultTheme="light" enableSystem nonce={nonce}>
@@ -37,6 +40,7 @@ export default async function DashboardLayout({
               </div>
             </div>
             <MobileNav />
+            <Sprungmarke />
             <Toaster
               position="top-right"
               // Meldungen tragen die Flaechen und Linien der Oberflaeche.

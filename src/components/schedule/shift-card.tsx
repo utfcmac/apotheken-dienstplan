@@ -177,6 +177,7 @@ export function ShiftCard({
 
   return (
     <div
+      data-ziel={"schicht-" + shift.id}
       className={cn(
         "group overflow-hidden rounded-[var(--radius)] border bg-card transition-colors",
         // Rangfolge: unbesetzt faellt auf, fehlende Bestätigung bleibt

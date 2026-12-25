@@ -7,6 +7,7 @@ import { berlinDate, validDate } from "@/lib/berlin";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/planning";
 import { staffMember } from "@/lib/staff";
+import { sprungziel } from "@/lib/sprungziele";
 
 /**
  * Ohne Angabe: offene Meldungen, die man entscheiden darf. Mit memberId: alle
@@ -61,8 +62,8 @@ export async function POST(request: Request) {
       if (await tx.balanceEntry.findFirst({ where: { ...same, status: { not: "DECLINED" } } })) throw new ApiError("Genau das ist schon eingetragen.", 409);
       const created = await tx.balanceEntry.create({ data: { ...same, createdBy: a.userId, ...(direct ? { status: "APPROVED" as const, reviewedBy: a.userId, reviewedAt: new Date() } : {}) } });
       const what = `${signedDuration(data.minutes)} am ${german(data.date)}`;
-      if (direct) await notify(tx, a.orgId, a.userId, [target.userId], "Stundenkonto geändert", `${what}: ${data.reason}`, undefined, { teaser: what, link: "/time" });
-      else await notify(tx, a.orgId, a.userId, await staffHolders(tx, a.orgId, target.userId, "EDIT_PROFILE"), data.minutes > 0 ? "Überstunden zur Freigabe" : "Minusstunden zur Freigabe", `${what}: ${data.reason}`, undefined, { teaser: what, link: "/dashboard" });
+      if (direct) await notify(tx, a.orgId, a.userId, [target.userId], "Stundenkonto geändert", `${what}: ${data.reason}`, undefined, { teaser: what, link: sprungziel.eigeneStunden(created.id) });
+      else await notify(tx, a.orgId, a.userId, await staffHolders(tx, a.orgId, target.userId, "EDIT_PROFILE"), data.minutes > 0 ? "Überstunden zur Freigabe" : "Minusstunden zur Freigabe", `${what}: ${data.reason}`, undefined, { teaser: what, link: sprungziel.stundenFreigabe(created.id) });
       return created;
     });
     return { entry: entryView(entry) };

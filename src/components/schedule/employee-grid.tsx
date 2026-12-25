@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { isToday } from "date-fns";
+import { format, isToday } from "date-fns";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn, stundenText } from "@/lib/utils";
@@ -117,6 +117,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                 return (
                   <th
                     key={idx}
+                    data-ziel={"tag-" + format(date, "yyyy-MM-dd")}
                     className={cn(
                       "border-r px-3 py-2 text-center text-xs font-semibold min-w-[100px] print:min-w-0",
                       today && "bg-[var(--flaeche-heute)] text-primary"

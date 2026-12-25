@@ -6,6 +6,7 @@ import { coverageIssues, needs, personIssues, satisfies, type CheckShift, type S
 import { dailyTarget, plainTarget, vacationDays, type AbsenceSpan, type Contract } from "../src/lib/balance";
 import { berlinInstant, calendar, parsePeriods } from "../src/lib/ics";
 import { isPushEndpoint, noticeFor } from "../src/lib/delivery";
+import { anmeldePfad, linkText, sprungziel, zielNachAnmeldung } from "../src/lib/sprungziele";
 import { shortages, type Staffer } from "../src/lib/absence-impact";
 import { solvePlan, type PlanInput, type PlanPerson } from "../src/lib/auto-plan";
 import { leseWoche, monatVersetzt, monatZurWoche, planPfad, wochenImMonat, wocheText, wocheVersetzt, wocheZumMonat } from "../src/lib/plan-zeitraum";
@@ -110,7 +111,17 @@ export async function ruleTests() {
   ok(feed.split("\r\n").every((l) => Buffer.byteLength(l) <= 75) && feed.replace(/\r\n /g, "").includes("SUMMARY:Früh\\, Spät\\; " + "ä".repeat(60)), "calendar lines are folded and escaped");
   ok(JSON.stringify(parsePeriods("BEGIN:VEVENT\nDTSTART;VALUE=DATE:20270201\nDTEND;VALUE=DATE:20270206\nSUMMARY:Ferien\nEND:VEVENT\nBEGIN:VEVENT\nSUMMARY:kaputt\nEND:VEVENT")) === '[{"name":"Ferien","dateFrom":"2027-02-01","dateTo":"2027-02-05"}]', "whole-day end is exclusive, broken entries are skipped");
   ok(isPushEndpoint("https://web.push.apple.com/abc") && isPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/x") && !["http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.org/x", "https://127.0.0.1/x", "https://fcm.googleapis.com:8443/x", "x"].some(isPushEndpoint), "only known push services are contacted");
-  ok(!JSON.stringify(noticeFor({ subject: "Geheim", teaser: null, link: null })).includes("Geheim"), "personal messages are announced without content");
+  const personal = noticeFor({ id: "m1", subject: "Geheim", teaser: null, link: null });
+  ok(!JSON.stringify(personal).includes("Geheim") && personal.link === "/portal/inbox?id=m1", "personal messages are announced without content and open directly");
+
+  // Links in E-Mails und Benachrichtigungen
+  const leave = (status: string) => sprungziel.abwesenheit({ id: "x", dateFrom: new Date("2027-02-01"), status });
+  ok(leave("PENDING") === "/employees/absences?ansicht=monat&monat=02-2027#abwesenheit-x" && leave("DECLINED").includes("ansicht=liste"), "leave opens the calendar of its month, declined leave the list");
+  ok(sprungziel.planung({ id: "s", schedule: { weekNumber: 2, year: 2027, branchId: "b" } }) === "/schedule/flexible/02-2027?standort=b#schicht-s" && sprungziel.woche({ weekNumber: 2, year: 2027 }, "2027-01-11") === "/schedule/employee/02-2027#tag-2027-01-11", "plan links name week, branch and shift");
+  const goal = leave("PENDING").split("#")[0], after = (ziel: string) => zielNachAnmeldung("?ziel=" + encodeURIComponent(ziel), "");
+  ok(zielNachAnmeldung(new URL(anmeldePfad(goal), "http://x").search, "#abwesenheit-x") === leave("PENDING") && zielNachAnmeldung("", "#antrag-1") === "/dashboard#antrag-1" && anmeldePfad("/dashboard") === "/login", "login leads back to the linked place");
+  ok(linkText(leave("PENDING")) === "In den Abwesenheiten ansehen" && linkText("/dashboard") === "Startseite öffnen" && linkText("/portal/inbox") === null && linkText(null) === null, "messages offer a button only when there is somewhere to go");
+  ok(["https://evil.example/x", "//evil.example", "/\\evil.example", "/\t/evil.example", "/.//evil.example", "javascript:alert(1)", "/login?ziel=/x", "/api/me", "evil"].every((z) => after(z) === "/dashboard"), "login never leads to another website");
 
   // Urlaubspruefung
   const mk = (userId: string, days = [1, 2, 3, 4, 5]): Staffer => ({ userId, qualifications: ["Apotheker"], works: (d) => days.includes(weekdayOf(d)) });

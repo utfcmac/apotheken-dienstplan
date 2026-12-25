@@ -7,6 +7,7 @@ import { assignmentProblems, checkAssignment, loadAssignmentData, notify, shiftI
 import { emitToBranch } from "@/lib/emit";
 import { shiftRange } from "@/lib/berlin";
 import { nowMinutes } from "@/lib/replacement";
+import { sprungziel } from "@/lib/sprungziele";
 
 type RequestRow = Prisma.ModRequestGetPayload<{ include: { user: { select: { id: true; firstName: true; lastName: true } }; shift: { include: typeof shiftInclude } } }>;
 
@@ -96,11 +97,11 @@ export async function POST(request: Request) {
       const old = await tx.modRequest.findUnique({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } } });
       if (old?.state === "OPEN") throw new ApiError("Es besteht bereits ein offener Antrag.", 409);
       const record = await tx.modRequest.upsert({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } }, create: { ...data, userId: a.userId }, update: { kind: data.kind, note: data.note, state: "OPEN", targetUserId: null, sentAt: new Date() } });
-      const deciders = await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]);
-      await notify(tx, a.orgId, a.userId, deciders, "Neuer Schichtantrag", data.kind === "SWAP" ? "Zum Tausch angeboten: " + shiftText(shift) + "." : "Angefragt wurde die offene Schicht " + shiftText(shift) + ".", shift.id);
+      const deciders = await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), out = { link: sprungziel.antrag(record.id) };
+      await notify(tx, a.orgId, a.userId, deciders, "Neuer Schichtantrag", data.kind === "SWAP" ? "Zum Tausch angeboten: " + shiftText(shift) + "." : "Angefragt wurde die offene Schicht " + shiftText(shift) + ".", shift.id, out);
       if (data.kind !== "SWAP") return { record, branchId };
       const able = await swapTakers(tx, a, shift);
-      await notify(tx, a.orgId, a.userId, able.filter((id) => !deciders.includes(id)), "Schicht zu übernehmen", "Zum Tausch angeboten: " + shiftText(shift) + ". Wenn du sie übernehmen möchtest: im Browser auf der Startseite unter „Anträge und Schichttausch“.", shift.id);
+      await notify(tx, a.orgId, a.userId, able.filter((id) => !deciders.includes(id)), "Schicht zu übernehmen", "Zum Tausch angeboten: " + shiftText(shift) + ". Wenn du sie übernehmen möchtest: im Browser auf der Startseite unter „Anträge und Schichttausch“.", shift.id, out);
       return { record, branchId, informed: able.length };
     });
     emitToBranch(a.orgId, result.branchId, "booking:changed", [a.userId]);

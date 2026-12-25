@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useSprungmarke } from "@/components/layout/sprungmarke";
 import { TakeoverDialog } from "@/components/schedule/takeover";
 import { plaetzeFehlen } from "@/components/schedule/unbesetzt";
 import { monthLinkForOpen } from "@/components/schedule/month-grid";
@@ -285,9 +286,10 @@ function Tausch({ shift, action, size = "xs" }: { shift: OwnShift; action: Actio
 
 function EigeneZeile({ shift, userId, action }: { shift: OwnShift; userId: string; action: Action }) {
   const eigene = shift.bookings.find((b) => b.userId === userId);
-  if (!eigene || eigene.unavailable) return <SchichtZeile shift={shift} warnung={eigene ? "Abwesend" : undefined} />;
+  if (!eigene || eigene.unavailable) return <SchichtZeile ziel shift={shift} warnung={eigene ? "Abwesend" : undefined} />;
   return (
     <SchichtZeile
+      ziel
       shift={shift}
       aktion={
         <span className="flex flex-wrap items-center gap-1">
@@ -306,7 +308,7 @@ function MitarbeiterStart({ data, action }: { data: EmployeeData; action: Action
 
   return (
     <>
-      <section className="app-panel p-4">
+      <section data-ziel={nächste && "schicht-" + nächste.id} className="app-panel p-4">
         <h2 className="app-label">Deine nächste Schicht</h2>
         {nächste ? (
           <div className="mt-2 space-y-3">
@@ -351,6 +353,7 @@ function MitarbeiterStart({ data, action }: { data: EmployeeData; action: Action
         <Abschnitt titel="Weitere eigene Schichten" leer="Keine weiteren Schichten geplant." eintraege={data.own.slice(1)} render={(s) => <EigeneZeile key={s.id} shift={s} userId={data.userId} action={action} />} />
         <Abschnitt
           titel="Offene Schichten für dich"
+          ziel="offene-schichten"
           leer="Aktuell keine passenden offenen Schichten an deinen freigegebenen Standorten."
           eintraege={data.open}
           render={(s) => (
@@ -412,11 +415,11 @@ function HandlungsLeiste({ eintraege }: { eintraege: { zahl: number | null; labe
   );
 }
 
-function Abschnitt<T extends Shift>({ titel, leer, eintraege, render }: { titel: string; leer: string; eintraege: T[]; render: (shift: T) => React.ReactNode }) {
-  const [alle, setAlle] = useState(false);
-  const sichtbar = alle || eintraege.length <= 9 ? eintraege : eintraege.slice(0, 8);
+function Abschnitt<T extends Shift>({ titel, ziel, leer, eintraege, render }: { titel: string; ziel?: string; leer: string; eintraege: T[]; render: (shift: T) => React.ReactNode }) {
+  const [alle, setAlle] = useState(false), marke = useSprungmarke();
+  const sichtbar = alle || eintraege.length <= 9 || eintraege.slice(8).some((s) => marke === "schicht-" + s.id) ? eintraege : eintraege.slice(0, 8);
   return (
-    <section className="app-panel overflow-hidden">
+    <section data-ziel={ziel} className="app-panel overflow-hidden">
       <div className="app-panel-kopf flex items-center justify-between gap-3 border-b px-4 py-2.5">
         <h2 className="text-[14px] font-semibold tracking-[-0.02em]">{titel}</h2>
         {eintraege.length > 0 && <span className="app-kennzahl text-[13px] text-muted-foreground">{eintraege.length}</span>}
@@ -431,9 +434,9 @@ function Abschnitt<T extends Shift>({ titel, leer, eintraege, render }: { titel:
   );
 }
 
-function SchichtZeile({ shift, namen, warnung, fehlt, aktion }: { shift: Shift; namen?: string; warnung?: string; fehlt?: boolean; aktion?: React.ReactNode }) {
+function SchichtZeile({ shift, namen, warnung, fehlt, aktion, ziel }: { shift: Shift; /** Eigene Schicht: Links aus Nachrichten fuehren hierher. */ ziel?: boolean; namen?: string; warnung?: string; fehlt?: boolean; aktion?: React.ReactNode }) {
   return (
-    <article className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors hover:bg-[var(--flaeche-kopf)]">
+    <article data-ziel={ziel ? "schicht-" + shift.id : undefined} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors hover:bg-[var(--flaeche-kopf)]">
       <span className="tabular text-[14px] font-medium">{dateLabel(shift.date)} · {shift.shiftFrom}–{shift.shiftTo}</span>
       <span className="basis-full text-[14px] text-muted-foreground sm:min-w-0 sm:flex-1 sm:basis-32 sm:truncate">
         {[shift.title, shift.branch?.name].filter(Boolean).join(" · ") || "Schicht"}

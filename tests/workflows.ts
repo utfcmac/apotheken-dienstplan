@@ -113,6 +113,8 @@ try {
   const admin = new Session(), employee = new Session(), replacement = new Session(), foreign = new Session(), anonymous = new Session();
   await admin.login(users.admin.email); await employee.login(users.employee.email); await replacement.login(users.replacement.email); await foreign.login(users.foreign.email);
   await anonymous.request("/api/branches", "GET", undefined, 307);
+  const guarded = await fetch(base + "/employees/absences?ansicht=monat&monat=02-2027", { redirect: "manual" });
+  check(guarded.status === 307 && guarded.headers.get("location")!.endsWith("/login?ziel=" + encodeURIComponent("/employees/absences?ansicht=monat&monat=02-2027")), "the login page remembers the linked place");
   await employee.request("/api/branches", "POST", { name: "Nicht erlaubt" }, 403);
   await admin.request("/api/branches", "POST", { name: "" }, 400);
   const branch = (await admin.request("/api/branches", "POST", { name: "Testobjekt Nord", address: "Teststraße 1", meetingPoint: "Pforte", positions: ["Sicherheit"], notes: "Beim Schichtleiter melden." })).branch;

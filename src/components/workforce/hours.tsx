@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useSprungmarke } from "@/components/layout/sprungmarke";
 import { berlinDate } from "@/lib/berlin";
 import { cn } from "@/lib/utils";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
@@ -30,7 +31,7 @@ function Decide({ id, action }: { id: string; action: ReturnType<typeof useActio
  */
 export function HourEntries({ memberId, className }: { memberId: string; className?: string }) {
   const query = useQuery({ queryKey: ["balance-entries", memberId], queryFn: () => json<Own>("/api/balance-entries?memberId=" + memberId) });
-  const action = useAction(), [open, setOpen] = useState(false), [all, setAll] = useState(false), data = query.data;
+  const action = useAction(), [open, setOpen] = useState(false), [all, setAll] = useState(false), data = query.data, marke = useSprungmarke();
   if (query.error) return <ErrorMessage error={query.error} />;
   if (!data?.enabled) return null;
   const save = (e: React.FormEvent<HTMLFormElement>) => {
@@ -38,7 +39,7 @@ export function HourEntries({ memberId, className }: { memberId: string; classNa
     const f = new FormData(e.currentTarget), minutes = Number(f.get("hours") || 0) * 60 + Number(f.get("minutes") || 0);
     action.mutateAsync({ url: "/api/balance-entries", data: { memberId, date: f.get("date"), minutes: f.get("kind") === "minus" ? -minutes : minutes, reason: f.get("reason") }, message: data.direct ? "Stunden eingetragen" : "Meldung gesendet" }).then(() => setOpen(false)).catch(() => {});
   };
-  const shown = all ? data.entries : data.entries.slice(0, 5);
+  const shown = all || data.entries.slice(5).some((e) => marke === "stunden-" + e.id) ? data.entries : data.entries.slice(0, 5);
   return (
     <div className={cn("space-y-3 p-4 text-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -60,7 +61,7 @@ export function HourEntries({ memberId, className }: { memberId: string; classNa
       {!data.entries.length ? <p className="text-muted-foreground">Noch keine Einträge.</p> : (
         <ul className="divide-y divide-[var(--linie-fein)]">
           {shown.map((e) => (
-            <li key={e.id} className="space-y-2 py-2.5">
+            <li key={e.id} data-ziel={"stunden-" + e.id} className="space-y-2 py-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <p className="tabular"><span className="font-semibold">{signedDuration(e.minutes)}</span> · {fullDate(e.date)}</p>
                 <p className={cn("text-[12.5px]", e.status === "APPROVED" ? "text-ok" : e.status === "DECLINED" ? "text-destructive" : "text-muted-foreground")}>{STATUS[e.status]}{e.status === "APPROVED" && e.date === berlinDate() ? " · zählt ab morgen" : ""}</p>
@@ -84,7 +85,7 @@ export function PendingHours() {
   return (
     <Card className="p-4"><h3 className="text-[14px] font-semibold tracking-[-0.02em]">Über- und Minusstunden</h3>
       {!query.data.entries.length ? <p className="text-sm text-muted-foreground">Keine offenen Meldungen.</p> : query.data.entries.map((e) => (
-        <div key={e.id} className="space-y-2 border-t py-3">
+        <div key={e.id} data-ziel={"stunden-" + e.id} className="space-y-2 border-t py-3">
           <p className="font-medium">{e.user.firstName} {e.user.lastName} · <span className="tabular">{signedDuration(e.minutes)}</span></p>
           <p className="break-words text-sm">{fullDate(e.date)} · {e.reason}</p>
           <Decide id={e.id} action={action} />

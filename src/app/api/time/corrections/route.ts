@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { canSeeTime, requireAccess, timeScope } from "@/lib/access";
 import { branchForTime, correctionTeaser, timeChange, validatedTimeChange } from "@/lib/time-service";
 import { notify } from "@/lib/planning";
+import { sprungziel } from "@/lib/sprungziele";
 
 /**
  * Korrekturen zu Buchungen, die man jetzt noch sehen darf - eigene sowie
@@ -49,7 +50,7 @@ export async function PATCH(request: Request) {
         if (branchId && branchId !== updated.branchId) await tx.timeRecord.update({ where: { id: updated.id }, data: { branchId } });
       }
       const correction = await tx.timeCorrection.update({ where: { id }, data: { status, reviewedBy: a.userId, reviewedAt: new Date() } });
-      await notify(tx, a.orgId, a.userId, [c.record.userId], status === "APPROVED" ? "Zeitkorrektur genehmigt" : "Zeitkorrektur abgelehnt", c.reason, undefined, { teaser: correctionTeaser(c.record.date) });
+      await notify(tx, a.orgId, a.userId, [c.record.userId], status === "APPROVED" ? "Zeitkorrektur genehmigt" : "Zeitkorrektur abgelehnt", c.reason, undefined, { teaser: correctionTeaser(c.record.date), link: sprungziel.korrektur(id) });
       return { correction };
     });
   });

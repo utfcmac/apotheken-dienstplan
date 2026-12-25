@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import {
   ArrowLeft,
+  ArrowRight,
   Reply,
   RotateCcw,
   Trash2,
@@ -20,6 +22,7 @@ import { Separator } from "@/components/ui/separator";
 import { json } from "@/components/workforce/client";
 import { toast } from "sonner";
 import { refreshMessageCounts } from "@/lib/hooks/use-unread-count";
+import { linkText } from "@/lib/sprungziele";
 
 interface UserInfo {
   id: string;
@@ -42,6 +45,8 @@ interface MessageFull {
   body: string;
   createdAt: string;
   parentId: string | null;
+  /** Stelle im Programm, um die es geht (sprungziele.ts). */
+  link: string | null;
   sender: UserInfo;
   recipients: {
     userId: string;
@@ -177,6 +182,12 @@ export function MessageDetail({ folder = "inbox" }: { folder?: "inbox" | "sent" 
         <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
           {msg.body}
         </div>
+        {/* Die Stelle ist fuer die Empfaenger bestimmt, der Absender darf sie nicht unbedingt sehen. */}
+        {folder !== "sent" && msg.link && linkText(msg.link) && (
+          <Button asChild className="mt-5">
+            <Link href={msg.link}>{linkText(msg.link)}<ArrowRight className="size-4" /></Link>
+          </Button>
+        )}
 
         {/* Replies */}
         {msg.replies.length > 0 && (

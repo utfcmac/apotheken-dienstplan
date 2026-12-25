@@ -181,7 +181,7 @@ function CandidateRow({ person: c, askable, chosen, onToggle, children }: { pers
   );
 }
 
-type OwnOffer = { id: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; kind: string; hint: string | null; branch: { name: string; address: string | null } | null };
+type OwnOffer = { id: string; shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; kind: string; hint: string | null; branch: { name: string; address: string | null } | null };
 /** Anfragen an die angemeldete Person, mit Antwort per Antippen. */
 export function OwnOffers() {
   const query = useQuery({ queryKey: ["dashboard", "offers"], queryFn: () => json<{ offers: OwnOffer[] }>("/api/offers") });
@@ -190,11 +190,11 @@ export function OwnOffers() {
   if (!offers.length) return null;
   const reply = (id: string, accept: boolean) => action.mutate({ url: "/api/offers/" + id, method: "PATCH", data: { accept }, message: accept ? "Danke! Du bist eingeteilt." : "Absage gesendet" }, { onError: () => { void query.refetch(); } });
   return (
-    <section className="app-panel overflow-hidden border-primary/50">
+    <section data-ziel="einspringen" className="app-panel overflow-hidden border-primary/50">
       <h2 className="app-panel-kopf border-b px-4 py-2.5 text-[15px] font-semibold tracking-[-0.02em]">Kannst du einspringen?</h2>
       <ul className="divide-y divide-[var(--linie-fein)]">
         {offers.map((o) => (
-          <li key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <li key={o.id} data-ziel={"schicht-" + o.shiftId} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1"><p className="tabular text-[15px] font-medium">{dateLabel(o.date)} · {o.shiftFrom}–{o.shiftTo}</p><p className="text-[13px] text-muted-foreground">{[o.kind === "NIGHT_DUTY" && "Notdienst", o.title, o.branch?.name, o.branch?.address].filter(Boolean).join(" · ")}</p>{o.hint && <p className="text-[13px] font-medium text-warn">{o.hint}</p>}</div>
             <div className={cn("flex w-full gap-2 sm:w-auto")}>
               <Button className="flex-1" disabled={action.isPending} onClick={() => reply(o.id, true)}><Check className="size-4" />Ja, ich komme</Button>

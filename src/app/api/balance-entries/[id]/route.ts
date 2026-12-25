@@ -3,6 +3,7 @@ import { api, body, serial, ApiError } from "@/lib/api";
 import { canStaff, requireAccess } from "@/lib/access";
 import { requirePlanCounts, signedDuration } from "@/lib/balance-entries";
 import { notify } from "@/lib/planning";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -18,7 +19,7 @@ export async function PATCH(request: Request, context: Context) {
       if (entry.status !== "PENDING") throw new ApiError("Darüber wurde schon entschieden.", 409);
       await requirePlanCounts(a.orgId, tx);
       await tx.balanceEntry.update({ where: { id }, data: { status, reviewedBy: a.userId, reviewedAt: new Date() } });
-      await notify(tx, a.orgId, a.userId, [entry.userId], (entry.minutes > 0 ? "Überstunden " : "Minusstunden ") + (status === "APPROVED" ? "genehmigt" : "abgelehnt"), `${signedDuration(entry.minutes)} am ${entry.date.toISOString().slice(0, 10).split("-").reverse().join(".")}`, undefined, { link: "/time" });
+      await notify(tx, a.orgId, a.userId, [entry.userId], (entry.minutes > 0 ? "Überstunden " : "Minusstunden ") + (status === "APPROVED" ? "genehmigt" : "abgelehnt"), `${signedDuration(entry.minutes)} am ${entry.date.toISOString().slice(0, 10).split("-").reverse().join(".")}`, undefined, { link: sprungziel.eigeneStunden(id) });
       return { status };
     });
   });

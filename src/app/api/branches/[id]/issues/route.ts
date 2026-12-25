@@ -4,6 +4,8 @@ import { assertCan, requireAccess, type Access } from "@/lib/access";
 import { issueAssignees } from "@/lib/overview";
 import { issueInput, issueSelect } from "@/lib/issues";
 import { notify } from "@/lib/planning";
+import { berlinDate } from "@/lib/berlin";
+import { sprungziel } from "@/lib/sprungziele";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -40,7 +42,7 @@ export async function POST(request: Request, context: Context) {
       const created = await tx.branchIssue.create({ data: { organizationId: a.orgId, branchId: branch.id, title: data.title, description: data.description, assigneeMemberId: assignee?.memberId ?? null, createdById: a.userId }, select: issueSelect });
       if (assignee) {
         const target = await tx.organizationMember.findUniqueOrThrow({ where: { id: assignee.memberId }, select: { userId: true } });
-        await notify(tx, a.orgId, a.userId, [target.userId], "Standortmeldung zugewiesen", branch.name + ": " + data.title, undefined, { teaser: branch.name });
+        await notify(tx, a.orgId, a.userId, [target.userId], "Standortmeldung zugewiesen", branch.name + ": " + data.title, undefined, { teaser: branch.name, link: sprungziel.meldung(branch.id, created.id, berlinDate()) });
       }
       return created;
     });
