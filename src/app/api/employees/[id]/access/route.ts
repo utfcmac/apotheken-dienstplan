@@ -43,7 +43,7 @@ export async function GET(_request: Request, context: Context) {
       member: { id: target.id, role: target.role, name: target.user.firstName + " " + target.user.lastName },
       allowedBranchRights: allowedBranchRights(target.role),
       allowedStaffRights: allowedStaffRights(target.role),
-      grants: grants.map((g) => ({ branchId: g.branchId, rights: normalizeBranchRights(g.rights, target.role), updatedAt: g.updatedAt })),
+      grants: grants.map((g) => ({ branchId: g.branchId, rights: normalizeBranchRights(g.rights, target.role), updatedAt: g.updatedAt })).filter((g) => g.rights.length),
       branches,
       staff: staff.map((s) => ({ memberId: s.employee.id, role: s.employee.role, isActive: s.employee.isActive, name: s.employee.user.firstName + " " + s.employee.user.lastName, rights: normalizeStaffRights(s.rights, target.role), updatedAt: s.updatedAt })),
       candidates: candidates.map((c) => ({ memberId: c.id, role: c.role, name: c.user.firstName + " " + c.user.lastName })),
@@ -79,10 +79,7 @@ export async function PUT(request: Request, context: Context) {
         const rights = normalizeBranchRights(data.rights, target.role);
         if (data.rights.some((r) => !allowedBranchRights(target.role).includes(r))) throw new ApiError("Diese Rolle kann einzelne der gewählten Rechte nicht erhalten.", 400);
         await audit(tx, a, rights.length ? `Rechte am Standort ${branch.name}: ${labels(BRANCH_RIGHTS, rights)}` : `Rechte am Standort ${branch.name} entzogen`, target.user);
-        if (!rights.length) {
-          await tx.branchAccess.deleteMany({ where: { memberId: target.id, branchId: branch.id } });
-          return { rights };
-        }
+        // Entzogen heisst: leerer Eintrag. So vergibt grantOwnBranch die Freigabe nicht von selbst neu.
         await tx.branchAccess.upsert({
           where: { memberId_branchId: { memberId: target.id, branchId: branch.id } },
           create: { organizationId: a.orgId, memberId: target.id, branchId: branch.id, rights },

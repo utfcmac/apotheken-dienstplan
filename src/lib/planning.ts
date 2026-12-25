@@ -4,6 +4,7 @@ import { addDate, isoWeek, minuteOfDay, overlaps, rangeMinutes, shiftMinutes, sh
 import { clock, norm, satisfies } from "./checks";
 import { can, type Access } from "./access";
 import { audit, fullName } from "./audit";
+import { grantOwnBranch } from "./own-branch";
 
 type Tx = Prisma.TransactionClient;
 
@@ -160,6 +161,7 @@ export async function assign(tx: Tx, a: Access, shiftId: string, userId: string,
   if (stepsIn) await tx.shiftOffer.updateMany({ where: { shiftId, userId }, data: { state: "ACCEPTED", answeredAt: new Date() } });
   else await tx.shiftOffer.updateMany({ where: { shiftId, userId, state: "OPEN" }, data: { state: "CLOSED" } });
   const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId, stepsIn }, include: { user: { select: publicUser } } });
+  await grantOwnBranch(tx, a.orgId, [userId], shift.schedule.branchId);
   if (stepsIn && userId !== a.userId) await audit(tx, a, "Zusage zum Einspringen eingetragen (" + shiftText(shift) + ")", booking.user);
   if (shift.schedule.isPublic && stepsIn) await notify(tx, a.orgId, a.userId, [userId], "Du springst ein", shiftText(shift) + ". " + fullName(a.member.user) + " hat deine Zusage eingetragen. Bitte bestätigen.", shiftId);
   else if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftText(shift) + ". Bitte bestätigen.", shiftId);
