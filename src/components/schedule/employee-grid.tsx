@@ -105,11 +105,12 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
   return (
     <>
       {leiste}
-      <div className="app-panel overflow-x-auto">
+      {/* Ab 660 px Platz passt die Woche samt Stunden ohne Schieben; bis 1000 px dafuer enger und ohne Kuerzel. */}
+      <div className="app-panel @container overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
             <tr className="app-panel-kopf">
-              <th className="border-r px-3 py-2 text-left text-xs font-semibold text-muted-foreground w-44">
+              <th className="border-r px-3 py-2 text-left text-xs font-semibold text-muted-foreground w-44 @min-[660px]:@max-[1000px]:w-auto @min-[660px]:@max-[1000px]:px-2">
                 Mitarbeiter
               </th>
               {weekDates.map((date, idx) => {
@@ -118,7 +119,7 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
                   <th
                     key={idx}
                     className={cn(
-                      "border-r px-3 py-2 text-center text-xs font-semibold min-w-[100px] print:min-w-0",
+                      "border-r px-1 py-2 text-center text-xs font-semibold min-w-[100px] @min-[660px]:min-w-0 print:min-w-0",
                       today && "bg-[var(--flaeche-heute)] text-primary"
                     )}
                   >
@@ -129,7 +130,7 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
                   </th>
                 );
               })}
-              <th className="px-3 py-2 text-center text-xs font-semibold text-muted-foreground w-20">
+              <th className="px-3 py-2 text-center text-xs font-semibold text-muted-foreground w-20 @min-[660px]:@max-[1000px]:w-auto @min-[660px]:@max-[1000px]:px-1">
                 Stunden
               </th>
             </tr>
@@ -138,14 +139,14 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
             {employees.map((emp) => (
               <tr key={emp.user.id} className="border-t hover:bg-muted/10 transition-colors">
                 {/* Employee name */}
-                <td className="border-r px-3 py-2 align-middle">
+                <td className="border-r px-3 py-2 align-middle @min-[660px]:@max-[1000px]:px-2">
                   <div className="flex items-center gap-2">
-                    <Avatar size="sm">
+                    <Avatar size="sm" className="@min-[660px]:@max-[1000px]:hidden">
                       <AvatarFallback className="text-[9px]">
                         {getInitials(emp.user.firstName, emp.user.lastName)}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="text-xs font-medium truncate max-w-[120px]">
+                    <div className="text-xs font-medium truncate max-w-[120px] @min-[660px]:@max-[1000px]:whitespace-normal">
                       {emp.user.firstName} {emp.user.lastName}
                     </div>
                   </div>
@@ -161,7 +162,7 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
                     <td
                       key={day}
                       className={cn(
-                        "border-r px-2 py-1.5 align-middle text-center min-w-[100px] print:min-w-0",
+                        "border-r px-2 py-1.5 align-middle text-center min-w-[100px] @min-[660px]:min-w-0 @min-[660px]:@max-[1000px]:px-0.5 print:min-w-0",
                         today && "bg-primary/[0.03]"
                       )}
                     >
@@ -178,14 +179,14 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
                               className="text-[11px] rounded bg-muted px-1.5 py-0.5 inline-block whitespace-nowrap"
                             >
                               {/* Bereichsfarbe als Punkt wie auf den Schichtkarten, Schrift bleibt lesbar. */}
-                              {shift.division && <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full align-middle print:[print-color-adjust:exact]" style={{ backgroundColor: shift.division.color }} />}
-                              <span className={cn(faelltAus && "line-through")}>{shift.shiftFrom}–{shift.shiftTo}</span>{shift.kind === "NIGHT_DUTY" && " Notdienst"}
+                              {shift.division && <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full align-middle @min-[660px]:@max-[790px]:mx-auto @min-[660px]:@max-[790px]:mt-0.5 @min-[660px]:@max-[790px]:block print:[print-color-adjust:exact]" style={{ backgroundColor: shift.division.color }} />}
+                              <span className={cn(faelltAus && "line-through")}>{shift.shiftFrom}–{shift.shiftTo}</span>{shift.kind === "NIGHT_DUTY" && <span className="block">Notdienst</span>}
                               {faelltAus && <span className="block font-medium text-destructive">fällt aus</span>}
                               {faelltAus && buchung?.hoursCount && <span className="block text-muted-foreground">Stunden zählen</span>}
                               {buchung?.stepsIn && !faelltAus && <span className="block text-muted-foreground">springt ein</span>}
                               {/* In der zusammengefuehrten Sicht steht der Standort dabei. */}
                               {!standort && shift.branch && (
-                                <span className="block max-w-[110px] truncate text-[10px] text-muted-foreground">{shift.branch.name}</span>
+                                <span className="block max-w-[110px] truncate @min-[660px]:@max-[790px]:max-w-[62px] text-[10px] text-muted-foreground">{shift.branch.name}</span>
                               )}
                             </div>
                             );
@@ -197,26 +198,26 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
                 })}
 
                 {/* Total hours */}
-                <td className="px-3 py-2 align-middle text-center">
+                <td className="px-3 py-2 align-middle text-center @min-[660px]:@max-[1000px]:px-1">
                   <span className="text-xs font-semibold">
                     {stundenText(emp.summe.stunden)}
                   </span>
-                  {emp.summe.ausfall > 0 && <span className="block text-[10px] whitespace-nowrap text-muted-foreground">{stundenText(emp.summe.ausfall)} fallen aus</span>}
+                  {emp.summe.ausfall > 0 && <span className="block text-[10px] whitespace-nowrap text-muted-foreground @min-[660px]:@max-[1000px]:whitespace-normal">{stundenText(emp.summe.ausfall)} fallen aus</span>}
                 </td>
               </tr>
             ))}
             {/* Offene Plaetze haben keine Person und bekaemen sonst in dieser Ansicht keine Zeile. */}
             {unbesetzt.length > 0 && (
               <tr className="border-t">
-                <th scope="row" className={cn("border-r px-3 py-2 text-left align-middle text-xs", UNBESETZT_TEXT)}>Unbesetzt</th>
+                <th scope="row" className={cn("border-r px-3 py-2 text-left align-middle text-xs @min-[660px]:@max-[1000px]:px-2", UNBESETZT_TEXT)}>Unbesetzt</th>
                 {weekDates.map((date, idx) => (
-                  <td key={idx} className={cn("min-w-[100px] border-r px-2 py-1.5 text-center align-middle print:min-w-0", date === todayDate && "bg-primary/[0.03]")}>
+                  <td key={idx} className={cn("min-w-[100px] border-r px-2 py-1.5 text-center align-middle @min-[660px]:min-w-0 @min-[660px]:@max-[1000px]:px-0.5 print:min-w-0", date === todayDate && "bg-primary/[0.03]")}>
                     <div className="space-y-1">
                       {unbesetzt.filter((s) => s.dayOfWeek === idx + 1).map((s) => (
-                        <div key={s.id} title={[s.branch?.name, s.title].filter(Boolean).join(" · ")} className={cn("mx-auto w-fit rounded border px-1.5 py-0.5 text-[11px]", UNBESETZT_RAHMEN)}>
-                          <span className="tabular">{s.shiftFrom}–{s.shiftTo}</span>{s.kind === "NIGHT_DUTY" && " Notdienst"}
+                        <div key={s.id} title={[s.branch?.name, s.title].filter(Boolean).join(" · ")} className={cn("mx-auto w-fit rounded border px-1.5 py-0.5 text-[11px] whitespace-nowrap @min-[660px]:@max-[790px]:px-1", UNBESETZT_RAHMEN)}>
+                          <span className="tabular">{s.shiftFrom}–{s.shiftTo}</span>{s.kind === "NIGHT_DUTY" && <span className="block">Notdienst</span>}
                           <span className={cn("block", UNBESETZT_TEXT)}>{plaetzeFehlen(s.missing ?? 0)}</span>
-                          {!standort && s.branch && <span className="block max-w-[110px] truncate text-[10px] text-muted-foreground">{s.branch.name}</span>}
+                          {!standort && s.branch && <span className="block max-w-[110px] truncate @min-[660px]:@max-[790px]:max-w-[62px] text-[10px] text-muted-foreground">{s.branch.name}</span>}
                         </div>
                       ))}
                     </div>
