@@ -245,7 +245,8 @@ try {
   await employee.request("/api/time/" + time.id, "DELETE", undefined, 409);
   console.log("SUCCESS: " + checks + " assertions / HTTP checks passed.");
 
-  const context: TestContext = { base, users, password, categoryId: category.id, check, Session: Session as unknown as TestContext["Session"], counter: () => checks };
+  const context: TestContext = { base, users, password, categoryId: category.id, check, Session: Session as unknown as TestContext["Session"], counter: () => checks,
+    countMessages: async (ids) => (await sql.query<{ n: number }>(`SELECT count(*)::int AS n FROM "messages" WHERE "id" = ANY($1)`, [ids])).rows[0].n };
   await permissionTests(context);
   await pharmacyTests(context);
 await replacementTests(context);

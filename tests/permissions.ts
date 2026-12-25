@@ -17,6 +17,8 @@ export type TestContext = {
   check: (value: unknown, message: string) => void;
   Session: new () => SessionLike;
   counter: () => number;
+  /** Zahl der Nachrichten direkt in der Datenbank. */
+  countMessages: (ids: string[]) => Promise<number>;
 };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

@@ -541,6 +541,8 @@ model MessageRecipient {
   userId      String
   isRead      Boolean   @default(false)
   isDeleted   Boolean   @default(false)
+  /// Endgueltig geloescht: fuer diese Person weg, der Absender behaelt Empfaenger und Lesestand.
+  removedAt   DateTime?
   /// Zeitpunkt der Zustellung ausserhalb der Anwendung (auch, wenn kein Weg eingerichtet war).
   deliveredAt DateTime?
 

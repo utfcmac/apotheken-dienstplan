@@ -1,7 +1,24 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { can, canSee, type Access } from "./access";
 
-type Recipient = { userId: string; isRead: boolean; isDeleted: boolean; user?: { id: string; firstName: string; lastName: string; profileImage?: string | null } };
+type Recipient = { userId: string; isRead: boolean; user?: { id: string; firstName: string; lastName: string; profileImage?: string | null } };
+
+/** Die eigene Kopie, solange sie nicht endgueltig geloescht ist. */
+export const ownCopy = (userId: string) => ({ userId, removedAt: null });
+
+/** Nachrichten, die eine Person noch hat: als Absender oder Empfaenger. */
+export const involving = (userId: string) => ({ OR: [{ senderId: userId, senderDeleted: false }, { recipients: { some: ownCopy(userId) } }] });
+
+/**
+ * Loescht die eigenen Kopien endgueltig. Der Absender sieht weiterhin, wer die
+ * Nachricht bekommen und gelesen hat. Hat niemand mehr eine Kopie, verschwindet
+ * die Nachricht samt Inhalt.
+ */
+export async function removeCopies(tx: Prisma.TransactionClient, userId: string, messageIds: string[]) {
+  await tx.messageRecipient.updateMany({ where: { messageId: { in: messageIds }, ...ownCopy(userId) }, data: { isDeleted: true, removedAt: new Date() } });
+  await tx.message.deleteMany({ where: { id: { in: messageIds }, senderDeleted: true, recipients: { none: { removedAt: null } } } });
+}
 
 /**
  * Empfaengerliste fuer die Ausgabe: nur Personen, die die betrachtende Person
