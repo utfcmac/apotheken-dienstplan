@@ -10,8 +10,6 @@ import { cn } from "@/lib/utils";
 import { weekDate } from "@/lib/berlin";
 import { formatDateShort, formatKW, getCurrentKW, getWeekDates } from "@/lib/utils/calendar";
 import type { ScheduleAccess, ScheduleData, ScheduleResponse } from "@/types/schedule";
-import { AISuggestButton } from "./ai-suggest-button";
-import { LiveMode } from "./live-mode";
 import { BriefingButton, DivisionFilter, OptionsMenu, VisibilityToggle } from "./schedule-options";
 import { ViewSwitcher } from "./view-switcher";
 import { WishFilterToggle } from "./wish-plan";
@@ -42,7 +40,7 @@ function maxISOWeek(year: number): number {
 function Kennwert({ zahl, label, warnung }: { zahl: number; label: string; warnung?: boolean }) {
   return (
     <span className="flex items-baseline gap-1.5 px-3 first:pl-0">
-      <span className={cn("akro-kennzahl text-[15px]", warnung && zahl > 0 ? "text-destructive" : "text-foreground")}>{zahl}</span>
+      <span className={cn("app-kennzahl text-[15px]", warnung && zahl > 0 ? "text-destructive" : "text-foreground")}>{zahl}</span>
       <span className="text-[12.5px] text-muted-foreground">{label}</span>
     </span>
   );
@@ -108,10 +106,10 @@ export function ScheduleToolbar({
           </div>
 
           <div className="min-w-0">
-            <p className="akro-label truncate">
-              {standort === "ohne" ? "Altbestand" : (branch?.customer?.name ?? "Ohne Kunde") + " · " + (branch?.name ?? "")}
+            <p className="app-label truncate">
+              {standort === "ohne" ? "Altbestand" : (branch?.name ?? "")}
             </p>
-            <h1 className="akro-kennzahl text-[21px] leading-none">
+            <h1 className="app-kennzahl text-[21px] leading-none">
               KW {String(weekNumber).padStart(2, "0")}
               <span className="ml-2 text-[13px] font-normal tracking-normal text-muted-foreground">
                 {formatDateShort(weekDates[0])}.–{formatDateShort(weekDates[6])}.{year}
@@ -171,7 +169,7 @@ export function ScheduleToolbar({
               <PopoverContent align="end" className="w-64 space-y-2 p-3">
                 {access?.edit && (
                   <>
-                    <p className="akro-label">Darstellung</p>
+                    <p className="app-label">Darstellung</p>
                     <OptionsMenu scheduleId={schedule.id} settingsLayout={schedule.settingsLayout} showTitle={schedule.showTitle} showPauses={schedule.showPauses} />
                   </>
                 )}
@@ -182,10 +180,8 @@ export function ScheduleToolbar({
                     Klassische Tabelle
                   </Link>
                 </Button>
-                <p className="akro-label pt-1">Weitere Werkzeuge</p>
+                <p className="app-label pt-1">Weitere Werkzeuge</p>
                 <BriefingButton scheduleId={schedule.id} isManager={!!access?.edit} />
-                {access?.edit && <LiveMode scheduleId={schedule.id} isManager />}
-                {isAdmin && <AISuggestButton scheduleId={schedule.id} />}
                 {access?.viewTime && standort !== "ohne" && (
                   <Button variant="outline" size="sm" className="w-full justify-start gap-1.5" asChild>
                     <Link href={`/api/reporting/export?standort=${encodeURIComponent(standort)}`}>

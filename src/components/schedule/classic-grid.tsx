@@ -90,10 +90,10 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
   }
 
   return (
-    <div className="akro-panel overflow-x-auto">
+    <div className="app-panel overflow-x-auto">
       <table className="w-full border-collapse">
         <thead>
-          <tr className="akro-panel-kopf">
+          <tr className="app-panel-kopf">
             <th className="border-r px-3 py-2 text-left text-xs font-semibold text-muted-foreground w-32">
               Schicht
             </th>
@@ -197,8 +197,8 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
 
 function ClassicGridSkeleton() {
   return (
-    <div className="akro-panel overflow-hidden">
-      <div className="akro-panel-kopf px-3 py-2 flex gap-4">
+    <div className="app-panel overflow-hidden">
+      <div className="app-panel-kopf px-3 py-2 flex gap-4">
         <Skeleton className="h-4 w-20" />
         {Array.from({ length: 7 }).map((_, i) => (
           <Skeleton key={i} className="h-4 w-16" />

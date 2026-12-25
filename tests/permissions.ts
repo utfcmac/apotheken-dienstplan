@@ -1,5 +1,5 @@
 /*
- * Berechtigungen nach Kunde, Standort und Zustaendigkeit - geprueft ueber
+ * Berechtigungen nach Standort und Zustaendigkeit - geprueft ueber
  * die echte API und echte Socket.IO-Verbindungen. Laeuft als zweiter Teil
  * von tests/workflows.ts (gleicher Server, gleiche In-Memory-Datenbank).
  */
@@ -43,17 +43,11 @@ export async function permissionTests(t: TestContext) {
     return socket;
   }
 
-  // --- Struktur: Kunden und Standorte ------------------------------------
-  const customer = async (name: string) => (await admin.request("/api/customers", "POST", { name })).customer;
-  const k1 = await customer("Kunde Eins"), k2 = await customer("Kunde Zwei");
-  await mA.request("/api/customers", "POST", { name: "Darf nicht" }, 403);
-  const branch = async (customerId: string, name: string) => (await admin.request("/api/branches", "POST", { customerId, name })).branch;
-  const b1 = await branch(k1.id, "Standort Eins"), b2 = await branch(k2.id, "Standort Zwei"), b3 = await branch(k1.id, "Standort Monat");
-  await mA.request("/api/branches", "POST", { customerId: k1.id, name: "Darf nicht" }, 403);
-  const foreignCustomer = (await foreign.request("/api/customers", "POST", { name: "Fremdkunde" })).customer;
-  const foreignBranch = (await foreign.request("/api/branches", "POST", { customerId: foreignCustomer.id, name: "Fremdobjekt" })).branch;
-  await admin.request("/api/branches", "POST", { customerId: foreignCustomer.id, name: "Mischung" }, 404);
-  await admin.request("/api/branches", "PATCH", { id: b1.id, customerId: foreignCustomer.id }, 404);
+  // --- Struktur: Standorte ---------------------------------------------
+  const branch = async (name: string) => (await admin.request("/api/branches", "POST", { name })).branch;
+  const b1 = await branch("Standort Eins"), b2 = await branch("Standort Zwei"), b3 = await branch("Standort Monat");
+  await mA.request("/api/branches", "POST", { name: "Darf nicht" }, 403);
+  const foreignBranch = (await foreign.request("/api/branches", "POST", { name: "Fremdobjekt" })).branch;
 
   // --- Freigaben ---------------------------------------------------------
   const grant = (member: string, branchId: string, rights: string[], expected = 200) => admin.request("/api/employees/" + member + "/access", "PUT", { kind: "branch", branchId, rights }, expected);
@@ -74,15 +68,11 @@ export async function permissionTests(t: TestContext) {
   check((await admin.request("/api/employees/" + users.staffA.memberId + "/access")).managers.some((m: any) => m.memberId === users.managerA.memberId), "employee access shows the responsible managers");
 
   // --- Admin sieht alles, Manager nur Freigegebenes -----------------------
-  const all = await admin.request("/api/customers");
-  check([b1, b2, b3].every((b) => all.customers.some((c: any) => c.branches.some((x: any) => x.id === b.id))), "admin sees all customers and locations");
   const adminHome = await admin.request("/api/dashboard");
-  check([b1, b2, b3].every((b) => adminHome.overview.customers.some((c: any) => c.branches.some((x: any) => x.id === b.id))), "admin start page shows all locations");
-  const aCustomers = await mA.request("/api/customers");
-  check(aCustomers.customers.length === 1 && aCustomers.customers[0].id === k1.id && aCustomers.customers[0].branches.map((b: any) => b.id).join() === b1.id && !("notes" in aCustomers.customers[0]), "manager A sees only the granted customer and location");
+  check([b1, b2, b3].every((b) => adminHome.overview.branches.some((x: any) => x.id === b.id)), "admin start page shows all locations");
   check((await mA.request("/api/branches")).branches.map((b: any) => b.id).join() === b1.id, "manager A location list is scoped");
   const aHome = await mA.request("/api/dashboard");
-  check(aHome.overview.customers.length === 1 && aHome.overview.customers[0].branches.map((b: any) => b.id).join() === b1.id && aHome.overview.legacyShifts === null, "manager A start page shows only the granted location");
+  check(aHome.overview.branches.map((b: any) => b.id).join() === b1.id && aHome.overview.legacyShifts === null, "manager A start page shows only the granted location");
   check(typeof aHome.counts.pendingRequests === "number" && typeof aHome.counts.pendingAbsences === "number" && typeof aHome.counts.openIssues === "number", "start page counts what manager A is responsible for");
   const bHome = await mB.request("/api/dashboard");
   check(bHome.counts.pendingRequests === null && bHome.counts.pendingAbsences === null && bHome.counts.pendingCorrections === null && bHome.counts.openIssues === null, "start page shows no counters without the matching right");
@@ -106,7 +96,6 @@ export async function permissionTests(t: TestContext) {
   await mA.request("/api/bookings", "POST", { shiftId: shiftB.id, userId: users.staffA.id }, 404);
   await mA.request("/api/schedules/" + planB.id, "PATCH", { isPublic: true }, 404);
   await mA.request("/api/schedules/" + planB.id + "/briefing", "GET", undefined, 404);
-  await mA.request("/api/live?scheduleId=" + planB.id, "GET", undefined, 404);
   await mA.request("/api/branches/" + b2.id + "/month", "GET", undefined, 404);
   await mA.request("/api/branches/" + b2.id + "/issues", "GET", undefined, 404);
   await mA.request("/api/shifts/" + shiftA.id, "PATCH", { branchId: b2.id }, 404);
@@ -147,7 +136,7 @@ export async function permissionTests(t: TestContext) {
   check(profile.user.email === users.staffA.email && !profile.permissions.editPersonnel && !profile.permissions.admin, "manager A sees the assigned profile without edit rights");
   check(profile.targetHoursPerWeek === null && profile.employmentType === null && !("activationToken" in profile), "profile right shows no contract data");
   await mA.request("/api/employees/" + users.staffA.memberId, "PATCH", { targetHoursPerWeek: 10 }, 403);
-  await mA.request("/api/employees/" + users.staffA.memberId, "PATCH", { email: "neu@akro-test.invalid" }, 403);
+  await mA.request("/api/employees/" + users.staffA.memberId, "PATCH", { email: "neu@dienstplan-test.invalid" }, 403);
   await mA.request("/api/employees/" + users.staffB.memberId, "GET", undefined, 404);
   await mA.request("/api/employees/" + users.loner.memberId, "GET", undefined, 404);
   await mA.request("/api/employees/" + users.staffB.memberId + "/notes", "POST", { text: "Fremd" }, 404);
@@ -219,9 +208,9 @@ export async function permissionTests(t: TestContext) {
   await viewer.request("/api/branches/" + b1.id + "/issues", "GET", undefined, 403);
   await sA.request("/api/branches/" + b1.id + "/issues", "GET", undefined, 404);
   await loner.request("/api/issues/" + issue.id, "PATCH", { status: "RESOLVED" }, 404);
-  const cardsBefore = (await admin.request("/api/dashboard")).overview.customers.flatMap((c: any) => c.branches).find((b: any) => b.id === b1.id);
+  const cardsBefore = (await admin.request("/api/dashboard")).overview.branches.find((b: any) => b.id === b1.id);
   check(cardsBefore.issuesOpen === 1 && typeof cardsBefore.openSlots === "number", "location card counts issues separately from open places");
-  check((await viewer.request("/api/dashboard")).overview.customers.flatMap((c: any) => c.branches).find((b: any) => b.id === b1.id).issuesOpen === null, "issues stay hidden without the right");
+  check((await viewer.request("/api/dashboard")).overview.branches.find((b: any) => b.id === b1.id).issuesOpen === null, "issues stay hidden without the right");
   const resolved = (await mA.request("/api/issues/" + issue.id, "PATCH", { status: "RESOLVED" })).issue;
   check(resolved.status === "RESOLVED" && resolved.resolvedAt, "resolving an issue records the time");
 
@@ -229,7 +218,7 @@ export async function permissionTests(t: TestContext) {
   check((await loner.request(weekPath)).schedule.shifts.length === 0, "employee without grant sees no foreign shifts");
   await loner.request(plan(b1), "GET", undefined, 404);
   await loner.request("/api/branches/" + b1.id + "/month", "GET", undefined, 404);
-  check((await loner.request("/api/branches")).branches.length === 0 && (await loner.request("/api/customers")).customers.length === 0, "employee without grant sees no customers or locations");
+  check((await loner.request("/api/branches")).branches.length === 0, "employee without grant sees no locations");
   await loner.request("/api/employees", "GET", undefined, 403);
   await loner.request("/api/employees/" + users.staffA.memberId, "GET", undefined, 404);
   check((await loner.request("/api/absences")).absences.every((x: any) => x.userId === users.loner.id), "employee sees no foreign absences");
@@ -314,9 +303,8 @@ export async function permissionTests(t: TestContext) {
   await mA.request(plan(b1), "GET", undefined, 404);
   await mA.request("/api/shifts/" + shiftA.id, "PATCH", { title: "Nach Entzug" }, 404);
   await mA.request("/api/branches/" + b1.id + "/issues", "GET", undefined, 404);
-  check((await mA.request("/api/customers")).customers.length === 0, "revoked grant removes the customer card");
   const revokedHome = await mA.request("/api/dashboard");
-  check(revokedHome.overview.customers.length === 0 && revokedHome.counts.openSlots === null && revokedHome.counts.openIssues === null, "revoked grant removes location cards and counters from the start page");
+  check(revokedHome.overview.branches.length === 0 && revokedHome.counts.openSlots === null && revokedHome.counts.openIssues === null, "revoked grant removes location cards and counters from the start page");
   check(!(await mA.request("/api/messages/recipients")).recipients.some((r: any) => r.id === users.staffA.id), "revoked grants remove message recipients");
   await mA.request("/api/messages", "POST", { subject: "Nach Entzug", body: "Test", recipientIds: [users.staffA.id] }, 403);
   signals.length = 0;

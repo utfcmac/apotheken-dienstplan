@@ -6,7 +6,7 @@ import { can, type Access } from "./access";
 type Tx = Prisma.TransactionClient;
 
 export const publicUser = { id: true, firstName: true, lastName: true, nickname: true, profileImage: true } as const;
-export const branchView = { id: true, name: true, address: true, meetingPoint: true, notes: true, positions: true, isActive: true, customer: { select: { id: true, name: true } } } as const;
+export const branchView = { id: true, name: true, address: true, meetingPoint: true, notes: true, positions: true, isActive: true } as const;
 export const shiftInclude = {
   schedule: { include: { branch: { select: branchView } } },
   division: true,
@@ -131,7 +131,7 @@ export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set
     date: range.date, endsNextDay: rangeMinutes(shift.shiftFrom, shift.shiftTo) + Number(shift.shiftFrom.slice(0, 2)) * 60 + Number(shift.shiftFrom.slice(3)) > 1440,
     isPublic: shift.schedule.isPublic,
     branchId,
-    branch: branch ? { id: branch.id, name: branch.name, address: branch.address, meetingPoint: branch.meetingPoint, notes: branch.notes, customer: branch.customer } : null,
+    branch: branch ? { id: branch.id, name: branch.name, address: branch.address, meetingPoint: branch.meetingPoint, notes: branch.notes } : null,
     division: shift.division ? { id: shift.division.id, title: shift.division.title, color: shift.division.color } : null,
     bookings: shift.bookings.filter(b => fullPlan || b.userId === a.userId).map(b => ({
       id: b.id, shiftId: b.shiftId, userId: b.userId, bookedAt: b.bookedAt, user: b.user,

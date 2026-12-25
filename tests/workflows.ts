@@ -21,9 +21,9 @@ const socket = new PGLiteSocketServer({ db: sql, host: "127.0.0.1", port: 55439 
 await socket.start();
 const url = "postgresql://postgres:postgres@127.0.0.1:55439/postgres";
 const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max: 1 }) });
-const password = "AkroTest2026!Only";
+const password = "ApoTest2026!Only";
 const passwordHash = await bcrypt.hash(password, 10);
-const org = await client.organization.create({ data: { name: "AKRO Integrationstest" } });
+const org = await client.organization.create({ data: { name: "Integrationstest" } });
 const other = await client.organization.create({ data: { name: "Andere Organisation" } });
 const users: Record<string, TestPerson> = {};
 const people = [
@@ -33,7 +33,7 @@ const people = [
   ["staffA", "EMPLOYEE", org.id, "Emil", "Einser"], ["staffB", "EMPLOYEE", org.id, "Elke", "Zweier"], ["loner", "EMPLOYEE", org.id, "Edda", "Dreier"],
 ] as const;
 for (const [name, role, organizationId, firstName, lastName] of people) {
-  const user = await client.user.create({ data: { firstName, lastName, email: name.toLowerCase() + "@akro-test.invalid", passwordHash } });
+  const user = await client.user.create({ data: { firstName, lastName, email: name.toLowerCase() + "@dienstplan-test.invalid", passwordHash } });
   const m = await client.organizationMember.create({ data: { userId: user.id, organizationId, role, isActivated: true, position: "Sicherheit", qualifications: ["Erste Hilfe"] } });
   users[name] = { id: user.id, email: user.email, memberId: m.id, firstName, lastName };
 }
@@ -46,7 +46,7 @@ const base = "http://127.0.0.1:" + port;
 // Der eigene Server (server.ts) statt "next dev": nur so laufen Socket.IO und
 // die Echtzeit-Rechtepruefung mit.
 const child = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "server.ts"], {
-  cwd: process.cwd(), windowsHide: true, env: { ...process.env, NODE_ENV: "development", NEXT_DEV_WEBPACK: "1", PORT: String(port), DATABASE_URL: url, DATABASE_POOL_MAX: "1", AUTH_SECRET: "integration-test-secret-only-0123456789abcdef", AUTH_TRUST_HOST: "true", AUTH_URL: base, APP_URL: base, AI_ENABLED: "false", ALLOW_REGISTRATION: "false", NEXT_TELEMETRY_DISABLED: "1", TZ: "Europe/Berlin" },
+  cwd: process.cwd(), windowsHide: true, env: { ...process.env, NODE_ENV: "development", NEXT_DEV_WEBPACK: "1", PORT: String(port), DATABASE_URL: url, DATABASE_POOL_MAX: "1", AUTH_SECRET: "integration-test-secret-only-0123456789abcdef", AUTH_TRUST_HOST: "true", AUTH_URL: base, APP_URL: base, ALLOW_REGISTRATION: "false", NEXT_TELEMETRY_DISABLED: "1", TZ: "Europe/Berlin" },
   stdio: ["ignore", "pipe", "pipe"]
 });
 let serverLog = "";
@@ -93,10 +93,8 @@ try {
   await admin.login(users.admin.email); await employee.login(users.employee.email); await replacement.login(users.replacement.email); await foreign.login(users.foreign.email);
   await anonymous.request("/api/branches", "GET", undefined, 307);
   await employee.request("/api/branches", "POST", { name: "Nicht erlaubt" }, 403);
-  // Ein Standort gehoert immer zu einem Kunden derselben Organisation.
-  const customer = (await admin.request("/api/customers", "POST", { name: "Kunde Nord" })).customer;
-  await admin.request("/api/branches", "POST", { name: "Ohne Kunde" }, 400);
-  const branch = (await admin.request("/api/branches", "POST", { customerId: customer.id, name: "Testobjekt Nord", address: "Teststraße 1", meetingPoint: "Pforte", positions: ["Sicherheit"], notes: "Beim Schichtleiter melden." })).branch;
+  await admin.request("/api/branches", "POST", { name: "" }, 400);
+  const branch = (await admin.request("/api/branches", "POST", { name: "Testobjekt Nord", address: "Teststraße 1", meetingPoint: "Pforte", positions: ["Sicherheit"], notes: "Beim Schichtleiter melden." })).branch;
   await foreign.request("/api/branches", "PATCH", { id: branch.id, name: "Fremdzugriff" }, 404);
   const today = berlinDate(), day = addDate(today, 2), week = isoWeek(day), dow = (new Date(day).getUTCDay()+6)%7+1;
   const weekPath = "/api/schedules?kw=" + week.weekNumber + "&year=" + week.year;
@@ -177,7 +175,7 @@ try {
   check((await admin.request("/api/dashboard")).manager, "administrator home uses manager view");
   await employee.request("/api/employees/" + users.employee.memberId, "PATCH", { targetHoursPerWeek: 1 }, 403);
   await admin.request("/api/employees/" + users.employee.memberId, "PATCH", { targetHoursPerWeek: 30, qualifications: ["Erste Hilfe", "Brandschutz"] });
-  const newPeople = await admin.request("/api/employees", "POST", { employees: [{ firstName: "Neu", lastName: "Test", email: "new@akro-test.invalid", role: "EMPLOYEE" }] }, 201);
+  const newPeople = await admin.request("/api/employees", "POST", { employees: [{ firstName: "Neu", lastName: "Test", email: "new@dienstplan-test.invalid", role: "EMPLOYEE" }] }, 201);
   check(!JSON.stringify(newPeople).includes("activationToken"), "created accounts do not expose activation tokens");
   const invite = await admin.request("/api/employees/" + newPeople.members[0].id + "/invite", "POST");
   const token = new URL(invite.url).searchParams.get("token");
@@ -187,15 +185,15 @@ try {
   // eigene Organisation, erreicht keine fremden Stammdaten - und nach dem
   // Deaktivieren kommt es nicht mehr hinein.
   const eingeladen = new Session();
-  await eingeladen.login("new@akro-test.invalid");
+  await eingeladen.login("new@dienstplan-test.invalid");
   check((await eingeladen.request("/api/me")).organizationId === org.id, "activated employee belongs only to the inviting organization");
   await eingeladen.request("/api/employees/" + users.admin.memberId, "PATCH", { targetHoursPerWeek: 5 }, 404);
   await admin.request("/api/employees/" + newPeople.members[0].id, "PATCH", { isActive: false });
   await eingeladen.request("/api/me", "GET", undefined, 401);
-  await new Session().loginFails("new@akro-test.invalid", "deactivated employee cannot sign in");
+  await new Session().loginFails("new@dienstplan-test.invalid", "deactivated employee cannot sign in");
   await admin.request("/api/shifts/" + conflict.id, "DELETE");
   check((await employee.request(weekPath)).schedule.shifts.every((s:any) => s.id !== conflict.id), "deleted shift removed from plan");
-  check((await admin.request("/api/branches")).branches.some((b:any) => b.id === branch.id && b.isActive && b.customer?.id === customer.id), "location list is connected to database");
+  check((await admin.request("/api/branches")).branches.some((b:any) => b.id === branch.id && b.isActive), "location list is connected to database");
   await employee.request("/api/employees", "GET", undefined, 403);
   const directory = await admin.request("/api/employees");
   check(!JSON.stringify(directory).includes("activationToken") && !JSON.stringify(directory).includes("passwordHash"), "directory excludes authentication secrets");
@@ -209,7 +207,7 @@ try {
   await permissionTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
-    console.log("BROWSER_PREVIEW " + base + " — admin@akro-test.invalid / " + password);
+    console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);
     await new Promise<void>(resolve => { process.on("SIGTERM",resolve); process.on("SIGINT",resolve); });
   }
 } catch (error) {

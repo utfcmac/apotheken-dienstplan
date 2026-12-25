@@ -20,7 +20,7 @@ function ExportForm({ open, onOpenChange, defaultMonth, defaultYear, standort }:
       const res = await fetch("/api/reporting/export?month=" + Number(month) + "&year=" + year + (standort ? "&standort=" + encodeURIComponent(standort) : ""));
       if (!res.ok) throw new Error((await res.json()).error || "Export fehlgeschlagen.");
       const url = URL.createObjectURL(await res.blob()), link = document.createElement("a");
-      link.href = url; link.download = "AKRO-Stunden-" + period + ".csv"; link.click();
+      link.href = url; link.download = "Stunden-" + period + ".csv"; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       onOpenChange(false);
       toast.success("CSV heruntergeladen.");

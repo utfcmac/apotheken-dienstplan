@@ -40,20 +40,20 @@ export async function GET(request: Request) {
     return serial(async tx => {
       if (standort) {
         const legacy = standort === LEGACY;
-        const branch = legacy ? null : await tx.branch.findFirst({ where: { id: standort, organizationId: a.orgId }, select: { id: true, name: true, isActive: true, customerId: true, customer: { select: { id: true, name: true } } } });
+        const branch = legacy ? null : await tx.branch.findFirst({ where: { id: standort, organizationId: a.orgId }, select: { id: true, name: true, isActive: true } });
         if (legacy ? !a.isAdmin : !branch) throw new ApiError("Nicht gefunden.", 404);
         const branchId = branch?.id ?? null;
         const access = scheduleAccess(a, branchId);
         if (!access.view && !access.request) throw new ApiError("Nicht gefunden.", 404);
         let schedule = await tx.schedule.findFirst({ where: { organizationId: a.orgId, branchId, weekNumber, year, deletedAt: null } });
-        if (!schedule && branch && access.edit && branch.isActive && branch.customerId) schedule = await ensureSchedule(tx, a.orgId, branch.id, { weekNumber, year });
+        if (!schedule && branch && access.edit && branch.isActive) schedule = await ensureSchedule(tx, a.orgId, branch.id, { weekNumber, year });
         const visible = schedule && (access.planner || schedule.isPublic);
         const shifts = visible ? (await tx.shift.findMany({ where: { scheduleId: schedule!.id, deletedAt: null }, include: shiftInclude, orderBy: [{ dayOfWeek: "asc" }, { shiftFrom: "asc" }] })).filter(visibleFor(a)) : [];
         const ineffective = access.planner ? await ineffectiveBookings(tx, a.orgId, shifts) : new Set<string>();
         const base = schedule && visible ? schedule : { id: "", isPublic: false, settingsLayout: "LAYOUT_1" as const, showTitle: true, showPauses: true };
         return {
           schedule: { id: base.id, organizationId: a.orgId, branchId, weekNumber, year, isPublic: base.isPublic, settingsLayout: base.settingsLayout, showTitle: base.showTitle, showPauses: base.showPauses, shifts: shifts.map(s => shiftView(s, a, ineffective)) },
-          branch: branch ? { id: branch.id, name: branch.name, isActive: branch.isActive, customer: branch.customer, plannable: branch.isActive && !!branch.customerId } : null,
+          branch: branch ? { id: branch.id, name: branch.name, isActive: branch.isActive, plannable: branch.isActive } : null,
           access,
         };
       }

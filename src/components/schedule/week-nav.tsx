@@ -182,7 +182,7 @@ export function WeekNav({ weekNumber, year, baseUrl = "/schedule/flexible", stan
 
       {/* Expanded KW list for selected month */}
       {expandedMonth && (
-        <div className="flex items-center gap-1 flex-wrap akro-panel p-2">
+        <div className="flex items-center gap-1 flex-wrap app-panel p-2">
           {getMonthKWs(expandedMonth.month, expandedMonth.year).map((kw) => {
             const isSelected =
               kw.weekNumber === weekNumber && kw.year === year;
@@ -218,7 +218,7 @@ export function WeekNav({ weekNumber, year, baseUrl = "/schedule/flexible", stan
 
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-muted-foreground" />
-            <span className="akro-kennzahl text-[19px]">
+            <span className="app-kennzahl text-[19px]">
               KW {String(weekNumber).padStart(2, "0")}
             </span>
             <span className="text-border" aria-hidden="true">|</span>

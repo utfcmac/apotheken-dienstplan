@@ -156,22 +156,6 @@ export function useSocket() {
     }
   }, []);
 
-  // Join a schedule room (for per-schedule events like live mode)
-  const joinSchedule = useCallback((scheduleId: string) => {
-    const s = getOrCreateSocket();
-    if (s.connected) {
-      s.emit("join:schedule", scheduleId);
-    }
-  }, []);
-
-  // Leave a schedule room
-  const leaveSchedule = useCallback((scheduleId: string) => {
-    const s = getOrCreateSocket();
-    if (s.connected) {
-      s.emit("leave:schedule", scheduleId);
-    }
-  }, []);
-
   const status = useSyncExternalStore(
     subscribeStatus,
     getStatusSnapshot,
@@ -182,8 +166,6 @@ export function useSocket() {
     status,
     subscribe,
     emit,
-    joinSchedule,
-    leaveSchedule,
     isConnected: status === "connected",
   };
 }

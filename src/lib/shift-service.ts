@@ -24,13 +24,12 @@ export const shiftInput = z.object({
 /** Aenderung einzelner Felder - ohne Standardwerte (Zod setzt sie sonst auch bei .partial()). */
 export const shiftPatch = z.object(shiftFields).partial();
 
-/** Ein Standort, an dem geplant werden darf: gleiche Organisation, Recht, aktiv, einem Kunden zugeordnet. */
+/** Ein Standort, an dem geplant werden darf: gleiche Organisation, Recht, aktiv. */
 export async function plannableBranch(tx: Tx, a: Access, branchId: string) {
   const branch = await tx.branch.findFirst({ where: { id: branchId, organizationId: a.orgId } });
   if (!branch) throw new ApiError("Standort nicht gefunden.", 404);
   assertCan(a, "EDIT_SHIFTS", branch.id);
   if (!branch.isActive) throw new ApiError("Der Standort ist nicht aktiv.", 409);
-  if (!branch.customerId) throw new ApiError("Der Standort ist noch keinem Kunden zugeordnet. Bitte zuerst unter Einsatzorte einen Kunden festlegen.", 409);
   return branch;
 }
 

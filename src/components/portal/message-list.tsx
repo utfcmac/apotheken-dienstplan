@@ -207,7 +207,7 @@ export function MessageList({ folder }: Props) {
           </p>
         </div>
       ) : (
-        <div className="divide-y akro-panel">
+        <div className="divide-y app-panel">
           {/* Select all */}
           <div className="flex items-center gap-3 px-4 py-2 bg-muted/50">
             <Checkbox

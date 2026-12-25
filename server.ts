@@ -4,7 +4,7 @@ import next from "next";
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import { decode } from "next-auth/jwt";
 import { db } from "./src/lib/db";
-import { allowedRooms, canJoinSchedule, type RealtimeSession } from "./src/lib/realtime";
+import { allowedRooms, type RealtimeSession } from "./src/lib/realtime";
 
 const dev = process.env.NODE_ENV !== "production";
 // Bindeadresse im Container, nicht die oeffentliche Adresse.
@@ -110,8 +110,8 @@ app.prepare().then(() => {
 
   /**
    * Raeume einer Verbindung an die aktuellen Rechte angleichen. Ohne gueltige
-   * Mitgliedschaft wird die Verbindung getrennt; entzogene Standorte und
-   * Live-Raeume werden verlassen. Laeuft bei der Verbindung, bei jedem
+   * Mitgliedschaft wird die Verbindung getrennt; entzogene Standorte
+   * werden verlassen. Laeuft bei der Verbindung, bei jedem
    * Client-Ereignis, nach Rechteaenderungen und regelmaessig.
    */
   async function abgleichen(socket: Socket): Promise<boolean> {
@@ -127,9 +127,7 @@ app.prepare().then(() => {
     }
     for (const room of [...socket.rooms]) {
       if (room === socket.id) continue;
-      if (room.startsWith("schedule:")) {
-        if (!(await canJoinSchedule(session, room.slice("schedule:".length)))) socket.leave(room);
-      } else if (!allowed.has(room)) {
+      if (!allowed.has(room)) {
         socket.leave(room);
       }
     }
@@ -161,38 +159,13 @@ app.prepare().then(() => {
       await abgleichen(socket);
     });
 
-    socket.on("join:schedule", async (scheduleId: string) => {
-      if (typeof scheduleId !== "string") return;
-      if (!(await abgleichen(socket))) return;
-      if (await canJoinSchedule(session, scheduleId)) socket.join(`schedule:${scheduleId}`);
-    });
-
-    socket.on("leave:schedule", (scheduleId: string) => {
-      if (typeof scheduleId !== "string") return;
-      socket.leave(`schedule:${scheduleId}`);
-    });
-
-    // ---- Live-mode events (forwarded to schedule room) ----
-    // Nur weiterleiten, wenn der Client den Raum noch betreten darf; weiter
-    // gegeben wird nur die Plan-ID, keine Personen.
-    async function weiterleiten(event: string, data: unknown) {
-      const scheduleId = (data as { scheduleId?: unknown } | null)?.scheduleId;
-      if (typeof scheduleId !== "string") return;
-      if (!(await abgleichen(socket))) return;
-      if (!socket.rooms.has(`schedule:${scheduleId}`)) return;
-      socket.to(`schedule:${scheduleId}`).emit(event, { scheduleId });
-    }
-
-    socket.on("live:started", (data: unknown) => weiterleiten("live:started", data));
-    socket.on("live:stopped", (data: unknown) => weiterleiten("live:stopped", data));
-    socket.on("live:booking", (data: unknown) => weiterleiten("live:booking", data));
   });
 
   const pruefung = setInterval(() => void alleAbgleichen(), RECHTE_PRUEFUNG_MS);
   pruefung.unref();
 
   (globalThis as Record<string, unknown>).__socketIO = io;
-  (globalThis as Record<string, unknown>).__akroRefreshRealtime = alleAbgleichen;
+  (globalThis as Record<string, unknown>).__refreshRealtime = alleAbgleichen;
 
   httpServer.listen(port, bindAdresse, () => {
     console.log(`> Ready on http://${bindAdresse}:${port}`);

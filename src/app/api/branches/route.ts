@@ -16,14 +16,10 @@ export async function GET(request: Request) {
     const branches = await db.branch.findMany({
       where: { organizationId: a.orgId, ...(ids ? { id: { in: ids } } : {}) },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, address: true, meetingPoint: true, notes: true, positions: true, isActive: true, customerId: true, customer: { select: { id: true, name: true } } },
+      select: { id: true, name: true, address: true, meetingPoint: true, notes: true, positions: true, isActive: true },
     });
     return { branches };
   });
-}
-
-async function checkCustomer(orgId: string, customerId: string) {
-  if (!await db.customer.findFirst({ where: { id: customerId, organizationId: orgId } })) throw new ApiError("Kunde nicht gefunden.", 404);
 }
 
 export async function POST(request: Request) {
@@ -31,7 +27,6 @@ export async function POST(request: Request) {
     const a = await requireAccess();
     requireAdmin(a);
     const data = await body(request, branchInput);
-    await checkCustomer(a.orgId, data.customerId);
     return { branch: await db.branch.create({ data: { ...data, organizationId: a.orgId } }) };
   });
 }
@@ -41,7 +36,6 @@ export async function PATCH(request: Request) {
     const a = await requireAccess();
     requireAdmin(a);
     const { id, ...data } = await body(request, branchPatch);
-    if (data.customerId) await checkCustomer(a.orgId, data.customerId);
     const result = await db.branch.updateMany({ where: { id, organizationId: a.orgId }, data });
     if (!result.count) throw new ApiError("Einsatzort nicht gefunden.", 404);
     return { success: true };

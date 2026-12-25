@@ -236,7 +236,7 @@ export function AbsenceCalendar() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="size-3 rounded-sm shrink-0 bg-accent border border-blue-300" />
+                <span className="size-3 rounded-sm shrink-0 bg-accent border border-primary/40" />
                 <span className="text-sm text-muted-foreground">Feiertag</span>
               </div>
             </div>
@@ -394,7 +394,7 @@ function DayCell({
     >
       {dayNum}
       {holiday && !absence && (
-        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 size-1 rounded-full bg-blue-500" />
+        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 size-1 rounded-full bg-primary" />
       )}
     </button>
   );

@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
+import { APP_NAME } from "@/components/layout/wortmarke";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: {
-    default: "AKRO Schichtplaner",
-    template: "%s | AKRO Schichtplaner",
-  },
-  description: "Dienst- und Schichtplanung der AKRO GmbH",
-  icons: { icon: "/akro/img/favicon.svg" },
+  title: { default: APP_NAME, template: "%s | " + APP_NAME },
+  description: "Dienstplan, Abwesenheiten und Zeiterfassung für Apotheken",
   metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
-  openGraph: {
-    title: "AKRO Schichtplaner",
-    description: "Dienst- und Schichtplanung der AKRO GmbH",
-    type: "website",
-  },
+  // Interne Anwendung: nicht in Suchmaschinen aufnehmen.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
@@ -22,9 +16,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // data-brand wie im AKRO-Designsystem: die App laeuft unter der
-    // Dachmarke und damit in AKRO-Blau.
-    <html lang="de" data-brand="group" suppressHydrationWarning>
+    <html lang="de" suppressHydrationWarning>
       <body className="antialiased">{children}</body>
     </html>
   );

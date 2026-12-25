@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { DEFAULT_ABSENCE_CATEGORIES } from "@/lib/defaults";
 import { isRegistrationOpen, passwordSchema } from "@/lib/security";
 
 const registerSchema = z.object({
@@ -63,6 +64,7 @@ export async function POST(req: Request) {
             isActivated: true,
           },
         },
+        absenceCategories: { create: DEFAULT_ABSENCE_CATEGORIES },
         divisions: {
           create: {
             title: "Alle",

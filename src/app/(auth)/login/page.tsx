@@ -3,7 +3,7 @@
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import Image from "next/image";
+import { APP_NAME, Wortmarke } from "@/components/layout/wortmarke";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,35 +36,21 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Markenseite: der Verlauf der Dachmarke, einmal und gross. */}
-      <aside className="akro-marke-verlauf akro-auf-marke hidden flex-col justify-between p-10 lg:flex">
-        <Image
-          src="/akro/img/akro-wortmarke.svg"
-          alt="AKRO"
-          width={115}
-          height={30}
-          priority
-          className="akro-marke-hell h-[26px] w-auto"
-        />
+      <aside className="app-marke-verlauf app-auf-marke hidden flex-col justify-between p-10 lg:flex">
+        <Wortmarke className="text-white" />
         <p className="max-w-[22ch] text-[30px] leading-[1.15] font-[550] tracking-[-0.04em] text-white">
-          Einsätze planen, Zeiten erfassen, Team informieren.
+          Dienste planen, Zeiten erfassen, Team informieren.
         </p>
         <p className="text-[12px] text-white/70">
-          AKRO GmbH · Interner Zugang
+          Interner Zugang
         </p>
       </aside>
 
       <main className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-[22rem]">
-          <Image
-            src="/akro/img/akro-wortmarke.svg"
-            alt="AKRO"
-            width={115}
-            height={30}
-            priority
-            className="mb-8 h-[22px] w-auto lg:hidden"
-          />
+          <Wortmarke className="mb-8 text-primary lg:hidden" />
 
-          <p className="akro-label">Schichtplaner</p>
+          <p className="app-label">{APP_NAME}</p>
           <h1 className="mt-1 mb-6 text-[28px] leading-none font-[560] tracking-[-0.03em]">
             Anmelden
           </h1>
@@ -104,7 +90,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-6 border-t pt-4 text-[13px] leading-relaxed text-muted-foreground">
-            Interner Zugang der AKRO GmbH. Einen Einladungslink erhältst du von
+            Einen Einladungslink erhältst du von
             deiner Administration.
           </p>
         </div>

@@ -24,7 +24,7 @@ type AccessData = {
   allowedBranchRights: BranchRightKey[];
   allowedStaffRights: StaffRightKey[];
   grants: { branchId: string; rights: BranchRightKey[]; updatedAt: string }[];
-  branches: { id: string; name: string; isActive: boolean; customer: { id: string; name: string } | null }[];
+  branches: { id: string; name: string; isActive: boolean }[];
   staff: { memberId: string; role: string; isActive: boolean; name: string; rights: StaffRightKey[]; updatedAt: string }[];
   candidates: { memberId: string; role: string; name: string }[];
   managers: { memberId: string; name: string; rights: StaffRightKey[] }[];
@@ -61,7 +61,6 @@ export function AccessEditor({ memberId }: { memberId: string }) {
   const granted = new Set(data.grants.map((g) => g.branchId));
   const assigned = new Set(data.staff.map((s) => s.memberId));
   const freieStandorte = data.branches.filter((b) => !granted.has(b.id));
-  const kunden = [...new Map(freieStandorte.map((b) => [b.customer?.id ?? "", b.customer?.name ?? "Ohne Kunde"])).entries()];
 
   return (
     <Card className="space-y-6 p-5" id="freigaben">
@@ -76,7 +75,7 @@ export function AccessEditor({ memberId }: { memberId: string }) {
       </div>
 
       <section className="space-y-1" aria-labelledby="freigaben-standorte">
-        <h3 id="freigaben-standorte" className="akro-label">Standorte</h3>
+        <h3 id="freigaben-standorte" className="app-label">Standorte</h3>
         {!data.grants.length && <p className="py-2 text-sm text-muted-foreground">Noch kein Standort freigegeben.</p>}
         {data.grants.map((g) => {
           const b = branch(g.branchId);
@@ -85,7 +84,7 @@ export function AccessEditor({ memberId }: { memberId: string }) {
               key={g.branchId + ":" + g.rights.join()}
               icon={<Building2 className="size-4 shrink-0 text-muted-foreground" />}
               titel={b ? b.name + (b.isActive ? "" : " (inaktiv)") : "Standort"}
-              untertitel={[b?.customer?.name ?? "Ohne Kunde", geändert(g.updatedAt)].join(" · ")}
+              untertitel={geändert(g.updatedAt)}
               rights={g.rights}
               options={branchOptions}
               presets={branchPresets}
@@ -104,12 +103,8 @@ export function AccessEditor({ memberId }: { memberId: string }) {
             pending={action.isPending}
             onAdd={(branchId, rights) => put({ kind: "branch", branchId, rights }, "Standort freigegeben")}
           >
-            {kunden.map(([id, name]) => (
-              <optgroup key={id || "ohne"} label={name}>
-                {freieStandorte.filter((b) => (b.customer?.id ?? "") === id).map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}{b.isActive ? "" : " (inaktiv)"}</option>
-                ))}
-              </optgroup>
+            {freieStandorte.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}{b.isActive ? "" : " (inaktiv)"}</option>
             ))}
           </Hinzufuegen>
         )}
@@ -117,7 +112,7 @@ export function AccessEditor({ memberId }: { memberId: string }) {
 
       {manager && (
         <section className="space-y-1" aria-labelledby="freigaben-personal">
-          <h3 id="freigaben-personal" className="akro-label">Zugeordnete Mitarbeitende</h3>
+          <h3 id="freigaben-personal" className="app-label">Zugeordnete Mitarbeitende</h3>
           <p className="pb-1 text-sm text-muted-foreground">
             Profile, Kontaktdaten, Abwesenheiten und Stunden sieht ein Manager nur bei zugeordneten Personen und nur mit dem jeweiligen Recht.
             Namen im freigegebenen Standortplan bleiben davon unberührt.
@@ -158,7 +153,7 @@ export function AccessEditor({ memberId }: { memberId: string }) {
 
       {data.managers.length > 0 && (
         <section className="space-y-1" aria-labelledby="freigaben-zustaendig">
-          <h3 id="freigaben-zustaendig" className="akro-label">Zuständige Manager</h3>
+          <h3 id="freigaben-zustaendig" className="app-label">Zuständige Manager</h3>
           <ul className="divide-y divide-[var(--linie-fein)]">
             {data.managers.map((m) => (
               <li key={m.memberId} className="py-2 text-sm">

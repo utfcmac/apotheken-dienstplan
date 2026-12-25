@@ -57,31 +57,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    unsubs.push(
-      subscribe("ai:result", () => {
-        queryClient.invalidateQueries({ queryKey: ["ai"] });
-      })
-    );
-
-    unsubs.push(
-      subscribe("live:started", () => {
-        queryClient.invalidateQueries({ queryKey: ["schedule"] });
-      })
-    );
-
-    unsubs.push(
-      subscribe("live:stopped", () => {
-        queryClient.invalidateQueries({ queryKey: ["schedule"] });
-      })
-    );
-
-    unsubs.push(
-      subscribe("live:booking", () => {
-        queryClient.invalidateQueries({ queryKey: ["schedule"] });
-        queryClient.invalidateQueries({ queryKey: ["shifts"] });
-      })
-    );
-
     return () => {
       unsubs.forEach((fn) => fn());
     };

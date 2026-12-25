@@ -44,10 +44,6 @@ type SettingsResponse = {
     country: string;
     state: string | null;
   }[];
-  orgSettings: {
-    aiEnabled: boolean;
-    smsEnabled: boolean;
-  };
 };
 
 // ---------- Component ----------

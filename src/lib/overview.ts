@@ -55,28 +55,22 @@ export type BranchCard = {
   issuesOpen: number | null;
 };
 
-/** Karten der sichtbaren Kunden mit ihren sichtbaren Standorten. */
+/** Karten der sichtbaren Standorte. */
 export async function planningOverview(a: Access) {
   const today = berlinDate(), until = addDate(today, HORIZON_DAYS - 1);
   const ids = anyBranchIds(a);
   const branches = await db.branch.findMany({
     where: { organizationId: a.orgId, isActive: true, ...(ids ? { id: { in: ids } } : {}) },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, isActive: true, customerId: true },
+    select: { id: true, name: true, isActive: true },
   });
   const viewable = branches.filter((b) => can(a, "VIEW_SCHEDULE", b.id)).map((b) => b.id);
   const issueBranches = branches.filter((b) => can(a, "MANAGE_ISSUES", b.id)).map((b) => b.id);
-  const [shifts, issues, customers, legacy] = await Promise.all([
+  const [shifts, issues, legacy] = await Promise.all([
     shiftsBetween(a, viewable, today, until),
     issueBranches.length
       ? db.branchIssue.groupBy({ by: ["branchId"], where: { organizationId: a.orgId, branchId: { in: issueBranches }, status: { not: "RESOLVED" } }, _count: { _all: true } })
       : Promise.resolve([]),
-    db.customer.findMany({
-      // Admins sehen auch aktive Kunden ohne Standort; Standorte eines inaktiven Kunden bleiben sichtbar.
-      where: { organizationId: a.orgId, OR: [{ id: { in: branches.map((b) => b.customerId).filter((x): x is string => !!x) } }, ...(a.isAdmin ? [{ isActive: true }] : [])] },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, isActive: true },
-    }),
     a.isAdmin
       ? db.shift.count({ where: { deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null, branchId: null } } })
       : Promise.resolve(null),
@@ -101,8 +95,7 @@ export async function planningOverview(a: Access) {
   };
   return {
     horizon: { from: today, to: until, days: HORIZON_DAYS },
-    customers: customers.map((c) => ({ ...c, branches: branches.filter((b) => b.customerId === c.id).map(card) })),
-    unassigned: branches.filter((b) => !b.customerId).map(card),
+    branches: branches.map(card),
     legacyShifts: legacy,
     views,
   };
@@ -113,7 +106,7 @@ export async function branchMonth(a: Access, branchId: string, month: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new ApiError("Ungültiger Monat (JJJJ-MM).");
   const branch = await db.branch.findFirst({
     where: { id: branchId, organizationId: a.orgId },
-    select: { id: true, name: true, address: true, meetingPoint: true, isActive: true, customer: { select: { id: true, name: true } } },
+    select: { id: true, name: true, address: true, meetingPoint: true, isActive: true },
   });
   if (!branch) throw new ApiError("Nicht gefunden.", 404);
   assertCan(a, "VIEW_SCHEDULE", branch.id);

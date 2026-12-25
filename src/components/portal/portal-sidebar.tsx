@@ -7,8 +7,6 @@ import {
   Inbox,
   Send,
   Trash2,
-  FolderOpen,
-  MessageCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -17,11 +15,6 @@ const messageLinks = [
   { key: "inbox", label: "Posteingang", href: "/portal/inbox", icon: Inbox },
   { key: "sent", label: "Gesendete", href: "/portal/sent", icon: Send },
   { key: "trash", label: "Papierkorb", href: "/portal/trash", icon: Trash2 },
-];
-
-const portalLinks = [
-  { key: "files", label: "Dateien", href: "/portal/files", icon: FolderOpen },
-  { key: "topics", label: "Themen", href: "/portal/topics", icon: MessageCircle },
 ];
 
 export function PortalSidebar() {
@@ -72,34 +65,6 @@ export function PortalSidebar() {
           </ul>
         </div>
 
-        {/* Portal section */}
-        <div>
-          <h3 className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Portal
-          </h3>
-          <ul className="space-y-0.5">
-            {portalLinks.map((link) => {
-              const Icon = link.icon;
-              const active = pathname.startsWith(link.href);
-              return (
-                <li key={link.key}>
-                  <Link
-                    href={link.href}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                      active
-                        ? "bg-accent text-primary dark:text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground dark:hover:bg-card dark:hover:text-muted-foreground"
-                    )}
-                  >
-                    <Icon className="size-4" />
-                    <span>{link.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
       </nav>
     </aside>
   );

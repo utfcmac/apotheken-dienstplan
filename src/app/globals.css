@@ -1,23 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@fontsource-variable/archivo";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Archivo aus dem AKRO-Designsystem, lokal gehostet. Keine zweite
-   Webschrift, keine externen Schriftdienste. */
-@font-face {
-  font-family: "Archivo";
-  src: url("/akro/fonts/archivo-latin-var.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
+/* Archivo (SIL Open Font License), lokal aus dem npm-Paket eingebunden. */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Archivo", Arial, sans-serif;
+  --font-sans: "Archivo Variable", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   /* Status: ausschliesslich aus den festgelegten Spartenfarben.
      ok = Service-Gruen, warn/fehler = Fire-Rotbraun, info = Sicherheit-Blau. */
@@ -27,12 +20,12 @@
   --color-brand: var(--brand);
   --color-ink: var(--ink);
   /* Ohne Schatten: Tiefe entsteht aus Flaeche und Linie. */
-  --shadow-2xs: 0 1px 0 rgba(11, 22, 38, 0.04);
-  --shadow-xs: 0 1px 0 rgba(11, 22, 38, 0.05);
-  --shadow-sm: 0 1px 0 rgba(11, 22, 38, 0.06);
-  --shadow-md: 0 1px 0 rgba(11, 22, 38, 0.08);
-  --shadow-lg: 0 2px 0 rgba(11, 22, 38, 0.1);
-  --shadow-xl: 0 2px 0 rgba(11, 22, 38, 0.12);
+  --shadow-2xs: 0 1px 0 rgba(12, 32, 26, 0.04);
+  --shadow-xs: 0 1px 0 rgba(12, 32, 26, 0.05);
+  --shadow-sm: 0 1px 0 rgba(12, 32, 26, 0.06);
+  --shadow-md: 0 1px 0 rgba(12, 32, 26, 0.08);
+  --shadow-lg: 0 2px 0 rgba(12, 32, 26, 0.1);
+  --shadow-xl: 0 2px 0 rgba(12, 32, 26, 0.12);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -71,33 +64,29 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-/* ============================================================
-   AKRO-DESIGNSYSTEM (akro-platzhalter-neu/akro-designsystem)
-   Verbindliche Quelle: assets/css/akro.css und DESIGNREGELN.md.
-   Werte unveraendert uebernommen; neue Farbtoene sind nicht erlaubt.
-   ============================================================ */
+/* Farben und Masse der Anwendung. */
 
 :root {
   /* --- Grundfarben --- */
-  --paper: #eaf0f8;
-  --ink: #0b1b36;
-  --ink-muted: #354761;
-  --line: #becde0;
-  --soft: #dbe6f5;
+  --paper: #f0f5f3;
+  --ink: #10241f;
+  --ink-muted: #3f564f;
+  --line: #c4d5ce;
+  --soft: #dcebe5;
 
-  /* --- Dachmarke (data-brand="group") --- */
-  --brand: #073ae8;
-  --deep: #062488;
-  --security: #174ce1;
+  /* --- Marke und Status --- */
+  --brand: #0b6e54;
+  --deep: #07443a;
+  --security: #245fb5;
   --fire: #af431f;
   --service: #237249;
 
   /* Dunkle Strukturflaechen (Zertifikatsbereich, Fusszeile). */
-  --cert-bg: #263b56;
-  --cert-card: #2c415c;
-  --cert-line: #50627a;
-  --cert-text: #dce4ee;
-  --cert-accent: #bed0e4;
+  --cert-bg: #17352e;
+  --cert-card: #1f423a;
+  --cert-line: #486a61;
+  --cert-text: #dcebe6;
+  --cert-accent: #b4d3c8;
 
   /* Radien wie im Designsystem: 24px fuer grosse Flaechen,
      8px fuer Bedienelemente. */
@@ -105,8 +94,8 @@
   --radius: 8px;
 
   /* Bewegung: kurz und ohne Nachschwingen. */
-  --akro-schwung: cubic-bezier(0.23, 1, 0.32, 1);
-  --akro-dauer-druck: 100ms;
+  --app-schwung: cubic-bezier(0.23, 1, 0.32, 1);
+  --app-dauer-druck: 100ms;
 
   /* --- Zuordnung auf die Oberflaechen-Rollen --- */
   --background: var(--paper);
@@ -119,9 +108,9 @@
   --primary-foreground: #ffffff;
   --secondary: var(--soft);
   --secondary-foreground: var(--deep);
-  --muted: #e3ebf6;
+  --muted: #e6efeb;
   --muted-foreground: var(--ink-muted);
-  --accent: #d3e0ff;
+  --accent: #d0eade;
   --accent-foreground: var(--deep);
   --destructive: var(--fire);
   --border: var(--line);
@@ -178,49 +167,47 @@
   --flaeche-heute: color-mix(in oklab, var(--brand) 5%, var(--card));
 }
 
-/* Nachtschicht: Das Designsystem ist hell angelegt. Der Dunkelmodus nutzt
-   deshalb ausschliesslich die dunklen Markenflaechen der Dachmarke
-   (html[data-brand="group"]), damit keine neuen Farbtoene entstehen. */
+/* Dunkelmodus */
 .dark {
-  --paper: #081d40;
-  --ink: #d5e3f7;
-  --ink-muted: #99c4ff;
-  --line: #355687;
-  --soft: #102e5b;
+  --paper: #0c1f1a;
+  --ink: #d8eae3;
+  --ink-muted: #9fd6c1;
+  --line: #315449;
+  --soft: #15312a;
 
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: #102e5b;
+  --card: #15312a;
   --card-foreground: var(--ink);
-  --popover: #102e5b;
+  --popover: #15312a;
   --popover-foreground: var(--ink);
-  --primary: #4d7dff;
-  --primary-foreground: #06143a;
-  --secondary: #16376a;
-  --secondary-foreground: #d5e3f7;
-  --muted: #123157;
-  --muted-foreground: #9db6d8;
-  --accent: #16376a;
-  --accent-foreground: #99c4ff;
+  --primary: #3fb68f;
+  --primary-foreground: #04201a;
+  --secondary: #1d4037;
+  --secondary-foreground: #d8eae3;
+  --muted: #193931;
+  --muted-foreground: #a0bfb4;
+  --accent: #1d4037;
+  --accent-foreground: #9fd6c1;
   --destructive: #d97a55;
   --border: var(--line);
-  --input: #355687;
-  --ring: #4d7dff;
+  --input: #315449;
+  --ring: #3fb68f;
 
   --chart-1: #6f9fd8;
   --chart-2: #4fbf9b;
   --chart-3: #d97a55;
-  --chart-4: #99c4ff;
-  --chart-5: #9db6d8;
+  --chart-4: #9fd6c1;
+  --chart-5: #a0bfb4;
 
-  --sidebar: #102e5b;
+  --sidebar: #15312a;
   --sidebar-foreground: var(--ink);
-  --sidebar-primary: #4d7dff;
-  --sidebar-primary-foreground: #06143a;
-  --sidebar-accent: #16376a;
-  --sidebar-accent-foreground: #99c4ff;
+  --sidebar-primary: #3fb68f;
+  --sidebar-primary-foreground: #04201a;
+  --sidebar-accent: #1d4037;
+  --sidebar-accent-foreground: #9fd6c1;
   --sidebar-border: var(--line);
-  --sidebar-ring: #4d7dff;
+  --sidebar-ring: #3fb68f;
 }
 
 @layer base {
@@ -278,20 +265,20 @@
     letter-spacing: -0.02em;
   }
 
-  /* Fokusring wie im Designsystem; auf blauen Flaechen weiss. */
+  /* Fokusring wie im Designsystem; auf Markenflaechen weiss. */
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 3px solid var(--brand);
     outline-offset: 6px;
     border-radius: 3px;
   }
 
-  .akro-auf-marke :where(a, button, [tabindex]):focus-visible {
+  .app-auf-marke :where(a, button, [tabindex]):focus-visible {
     outline-color: #ffffff;
   }
 
   ::selection {
-    background: #b5ccff;
-    color: #09235c;
+    background: #b9e3d3;
+    color: #07352b;
   }
 
   /* Rueckmeldung beginnt beim Druck, nicht beim Loslassen. */
@@ -299,7 +286,7 @@
   [role="button"]:not([aria-disabled="true"]):active,
   a:active {
     transform: scale(0.97);
-    transition: transform var(--akro-dauer-druck) var(--akro-schwung);
+    transition: transform var(--app-dauer-druck) var(--app-schwung);
   }
 }
 
@@ -310,7 +297,7 @@
   }
 
   /* Kleines Label, nur leicht gesperrt (Designsystem: 11-13px, 500-600). */
-  .akro-label {
+  .app-label {
     font-size: 12px;
     font-weight: 600;
     line-height: 1.3;
@@ -319,30 +306,30 @@
   }
 
   /* Dunkle Strukturflaeche (Kopfleiste, Fusszeile) - deckend, kein Glas. */
-  .akro-flaeche-dunkel {
+  .app-flaeche-dunkel {
     background: var(--cert-bg);
     color: #ffffff;
     border-color: var(--cert-line);
   }
 
   /* Grosse, klar abgegrenzte Flaeche - 24px wie im Designsystem. */
-  .akro-flaeche {
+  .app-flaeche {
     border-radius: var(--radius-flaeche);
   }
 
-  /* Blaue Markenflaeche mit dem Verlauf der Startseite. */
-  .akro-marke-verlauf {
+  /* Markenflaeche mit dem Verlauf der Startseite. */
+  .app-marke-verlauf {
     background: linear-gradient(
       114deg,
       var(--brand) 5%,
-      #0637cb 53%,
+      #09604c 53%,
       var(--deep) 100%
     );
     color: #ffffff;
   }
 
   /* Lesbare Zeilenlaenge fuer Fliesstext in Modulen. */
-  .akro-lesebreite {
+  .app-lesebreite {
     max-width: 420px;
     font-size: 14px;
     line-height: 1.7;
@@ -351,45 +338,45 @@
   /* --- Bausteine der Arbeitsoberflaeche --------------------- */
 
   /* Panel: eine klar abgegrenzte Flaeche statt vieler Kaertchen. */
-  .akro-panel {
+  .app-panel {
     background: var(--flaeche-panel);
     border: 1px solid var(--linie);
     border-radius: var(--radius-panel);
   }
 
   /* Kopfzeile eines Panels - eine Stufe dunkler als die Flaeche. */
-  .akro-panel-kopf {
+  .app-panel-kopf {
     background: var(--flaeche-kopf);
   }
 
   /* Vertiefte Flaeche fuer Raster- und Tabellenhintergruende. */
-  .akro-vertieft {
+  .app-vertieft {
     background: var(--flaeche-vertieft);
   }
 
   /* Dunkle Navigationsschiene. */
-  .akro-schiene {
+  .app-schiene {
     background: var(--schiene);
     color: var(--schiene-text);
   }
 
-  /* Markenlinie: der AKRO-Verlauf als 2px-Kante, sparsam gesetzt. */
-  .akro-markenlinie {
+  /* Markenlinie: der Markenverlauf als 2px-Kante, sparsam gesetzt. */
+  .app-markenlinie {
     background-image: linear-gradient(
       114deg,
       var(--brand) 5%,
-      #0637cb 53%,
+      #09604c 53%,
       var(--deep) 100%
     );
   }
 
   /* Wortmarke auf dunkler Flaeche: eine Farbe, volle Deckung. */
-  .akro-marke-hell {
+  .app-marke-hell {
     filter: brightness(0) invert(1);
   }
 
   /* Kennzahl: gleich breite Ziffern, enger Satz. */
-  .akro-kennzahl {
+  .app-kennzahl {
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     letter-spacing: -0.03em;
@@ -430,12 +417,12 @@
 /* Mehr Kontrast: kraeftigere Linien und Sekundaertexte. */
 @media (prefers-contrast: more) {
   :root {
-    --line: #7d99bb;
-    --ink-muted: #1d2c42;
+    --line: #7fa598;
+    --ink-muted: #1d332c;
   }
 
   .dark {
-    --line: #7ea3d6;
-    --ink-muted: #cfe0f7;
+    --line: #7fbfa8;
+    --ink-muted: #d3ebe2;
   }
 }

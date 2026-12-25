@@ -1,13 +1,6 @@
 import { z } from "zod";
 
-export const customerInput = z.object({
-  name: z.string().trim().min(1, "Name fehlt.").max(120),
-  notes: z.string().trim().max(2000).nullable().optional(),
-  isActive: z.boolean().optional(),
-});
-
 const branchFields = {
-  customerId: z.string().min(1, "Bitte einen Kunden wählen."),
   name: z.string().trim().min(1, "Name fehlt.").max(100),
   address: z.string().max(500),
   meetingPoint: z.string().max(500),

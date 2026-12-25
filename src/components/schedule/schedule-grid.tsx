@@ -14,7 +14,6 @@ import { ScheduleToolbar } from "./schedule-toolbar";
 import { ShiftCard } from "./shift-card";
 import { ShiftForm } from "./shift-form";
 import { EmployeeNav } from "./employee-nav";
-import { LiveBorder } from "./live-mode";
 import type { WishRequest } from "./wish-plan";
 import type { ScheduleResponse, ShiftData } from "@/types/schedule";
 
@@ -52,18 +51,6 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
   const showPauses = schedule?.showPauses ?? true;
   const canEdit = !!access?.edit;
   const canAdd = canEdit && (standort === "ohne" ? false : !!branch?.plannable);
-
-  // Live-Sitzung: markiert das Board waehrend der gemeinsamen Planung
-  const { data: liveData } = useQuery<{ session: { isActive: boolean } | null }>({
-    queryKey: ["live-session", scheduleId],
-    queryFn: async () => {
-      const res = await fetch(`/api/live?scheduleId=${scheduleId}`);
-      if (!res.ok) return { session: null };
-      return res.json();
-    },
-    enabled: !!scheduleId,
-  });
-  const isLiveActive = liveData?.session?.isActive ?? false;
 
   // Wish filter state
   const [wishFilterEnabled, setWishFilterEnabled] = useState(false);
@@ -143,7 +130,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
 
   if (error || !data) {
     return (
-      <div className="akro-panel space-y-2 p-5 text-[14px]">
+      <div className="app-panel space-y-2 p-5 text-[14px]">
         <p>Dieser Standortplan ist für dich nicht freigegeben oder existiert nicht.</p>
         <Link href="/schedule/month" className="font-medium text-primary underline-offset-4 hover:underline">Standort wählen</Link>
       </div>
@@ -187,8 +174,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
       )}
 
       {/* Planungsflaeche: ein Board, sieben Spalten, Haarlinien dazwischen */}
-      <LiveBorder isActive={isLiveActive}>
-        <div className="akro-panel hidden overflow-hidden md:block">
+        <div className="app-panel hidden overflow-hidden md:block">
           <div className="grid grid-cols-7 divide-x divide-[var(--linie-fein)]">
             {weekDates.map((date, index) => {
               const dayOfWeek = index + 1; // 1=Mo .. 7=So
@@ -197,7 +183,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
               return (
                 <div key={dayOfWeek} className="flex min-h-[19rem] flex-col">
                   <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} />
-                  <div className={cn("flex-1 space-y-2 p-2", heute ? "bg-[var(--flaeche-heute)]" : "akro-vertieft")}>
+                  <div className={cn("flex-1 space-y-2 p-2", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
                     {dayShifts.length === 0 && <p className="py-6 text-center text-[12px] text-muted-foreground">Keine Schichten</p>}
                     {dayShifts.map((shift) => (
                       <ShiftCard
@@ -220,19 +206,17 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
             })}
           </div>
         </div>
-      </LiveBorder>
 
       {/* Handy: ein Tag nach dem anderen, gleiche Kopfzeile */}
-      <LiveBorder isActive={isLiveActive}>
         <div className="space-y-3 md:hidden">
           {weekDates.map((date, index) => {
             const dayOfWeek = index + 1;
             const dayShifts = shiftsByDay[dayOfWeek] ?? [];
             const heute = isToday(date);
             return (
-              <div key={dayOfWeek} className="akro-panel overflow-hidden">
+              <div key={dayOfWeek} className="app-panel overflow-hidden">
                 <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} breit />
-                <div className={cn("space-y-2 p-3", heute ? "bg-[var(--flaeche-heute)]" : "akro-vertieft")}>
+                <div className={cn("space-y-2 p-3", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
                   {dayShifts.length === 0 && <p className="py-2 text-center text-[12px] text-muted-foreground">Keine Schichten</p>}
                   {dayShifts.map((shift) => (
                     <ShiftCard
@@ -254,7 +238,6 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
             );
           })}
         </div>
-      </LiveBorder>
 
       {/* Shift Form Dialog */}
       {scheduleId && canEdit && (
@@ -275,8 +258,8 @@ function offeneMenge(shifts: ShiftData[]): number {
  */
 function TagesKopf({ kuerzel, datum, anzahl, offen, heute, breit = false }: { kuerzel: string; datum: string; anzahl: number; offen: number; heute: boolean; breit?: boolean }) {
   return (
-    <div className={cn("relative border-b", breit ? "px-4 py-2.5" : "px-3 py-2", heute ? "bg-[var(--flaeche-heute)]" : "akro-panel-kopf")}>
-      {heute && <span aria-hidden="true" className="akro-markenlinie absolute inset-x-0 top-0 h-[2px]" />}
+    <div className={cn("relative border-b", breit ? "px-4 py-2.5" : "px-3 py-2", heute ? "bg-[var(--flaeche-heute)]" : "app-panel-kopf")}>
+      {heute && <span aria-hidden="true" className="app-markenlinie absolute inset-x-0 top-0 h-[2px]" />}
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[13px] font-semibold tracking-[-0.01em]">
           {kuerzel}
@@ -309,11 +292,11 @@ function SchichtHinzufuegen({ onClick, label }: { onClick: () => void; label: st
 /** Geruest in der Form des Boards. */
 function ScheduleGridSkeleton() {
   return (
-    <div className="akro-panel hidden overflow-hidden md:block" aria-busy="true">
+    <div className="app-panel hidden overflow-hidden md:block" aria-busy="true">
       <div className="grid grid-cols-7 divide-x divide-[var(--linie-fein)]">
         {Array.from({ length: 7 }).map((_, i) => (
           <div key={i} className="min-h-[19rem]">
-            <div className="akro-panel-kopf space-y-1.5 border-b px-3 py-2">
+            <div className="app-panel-kopf space-y-1.5 border-b px-3 py-2">
               <Skeleton className="h-3.5 w-10" />
               <Skeleton className="h-3 w-16" />
             </div>

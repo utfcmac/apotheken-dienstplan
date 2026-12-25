@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { json, useAction, ErrorMessage, dateLabel } from "./client";
 // Namen, Notizen und Aktionen liefert der Server nur, soweit sie freigegeben sind.
-type RequestRow = { id: string; kind: string; state: string; userId: string | null; targetUserId: string | null; note: string | null; user: { firstName: string; lastName: string } | null; shift: { date: string; title: string | null; shiftFrom: string; shiftTo: string; branch: { name: string; customer: { name: string } | null } | null }; can: { decide: boolean; volunteer: boolean; withdraw: boolean } };
+type RequestRow = { id: string; kind: string; state: string; userId: string | null; targetUserId: string | null; note: string | null; user: { firstName: string; lastName: string } | null; shift: { date: string; title: string | null; shiftFrom: string; shiftTo: string; branch: { name: string } | null }; can: { decide: boolean; volunteer: boolean; withdraw: boolean } };
 type Correction = { id: string; status: string; reason: string; before: Record<string, unknown>; proposed: Record<string, unknown>; canDecide: boolean; record: { date: string; user: { firstName: string; lastName: string }; branch: { name: string } | null } };
 const labels: Record<string,string> = { OPEN: "Offen", ACCEPTED: "Genehmigt", DECLINED: "Abgelehnt", PENDING: "Zur Freigabe", APPROVED: "Genehmigt" };
 const fieldLabels: Record<string,string> = { date: "Datum", timeFrom: "Beginn", timeTo: "Ende", durationHours: "Stunden", durationMinutes: "Minuten", breakMinutes: "Pause (Min.)", comment: "Kommentar", categoryId: "Kategorie" };

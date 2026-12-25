@@ -31,8 +31,7 @@ export async function validatedTimeChange(tx: Tx, org: string, record: TimeRecor
 }
 
 /**
- * Zuordnungsregel fuer Zeitbuchungen (dieselbe wie in der Migration
- * 20260924090000_customers_branch_access):
+ * Zuordnungsregel fuer Zeitbuchungen:
  * Eine Buchung gehoert zu dem Standort der veroeffentlichten Schicht, der die
  * Person zugewiesen war und mit der sich die Buchung zeitlich ueberschneidet
  * (Ortszeit Europe/Berlin). Buchungen ohne Uhrzeiten werden ueber den

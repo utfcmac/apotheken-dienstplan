@@ -30,7 +30,7 @@ export async function GET(_request: Request, context: Context) {
     const target = await targetFor(a.orgId, (await context.params).id);
     const [grants, branches, staff, candidates, managers] = await Promise.all([
       db.branchAccess.findMany({ where: { memberId: target.id }, select: { branchId: true, rights: true, updatedAt: true } }),
-      db.branch.findMany({ where: { organizationId: a.orgId }, orderBy: [{ name: "asc" }], select: { id: true, name: true, isActive: true, customer: { select: { id: true, name: true } } } }),
+      db.branch.findMany({ where: { organizationId: a.orgId }, orderBy: [{ name: "asc" }], select: { id: true, name: true, isActive: true } }),
       db.staffAssignment.findMany({ where: { managerMemberId: target.id }, select: { rights: true, updatedAt: true, employee: { select: { id: true, role: true, isActive: true, user: { select: { firstName: true, lastName: true } } } } } }),
       target.role === "MANAGER"
         ? db.organizationMember.findMany({ where: { organizationId: a.orgId, id: { not: target.id }, role: { in: ["EMPLOYEE", "MANAGER"] }, isActive: true }, orderBy: { user: { lastName: "asc" } }, select: { id: true, role: true, user: { select: { firstName: true, lastName: true } } } })

@@ -26,21 +26,3 @@ export async function allowedRooms(session: RealtimeSession): Promise<Set<string
   for (const g of grants) if (normalizeBranchRights(g.rights, member.role).length) allowed.add(rooms.branch(g.branchId));
   return allowed;
 }
-
-/** Darf die Verbindung den Live-Raum dieses Plans betreten? */
-export async function canJoinSchedule(session: RealtimeSession, scheduleId: string): Promise<boolean> {
-  const member = await db.organizationMember.findFirst({
-    where: { userId: session.userId, organizationId: session.orgId, isActive: true, isActivated: true },
-    select: { id: true, role: true },
-  });
-  if (!member) return false;
-  const schedule = await db.schedule.findFirst({ where: { id: scheduleId, organizationId: session.orgId, deletedAt: null }, select: { branchId: true, isPublic: true } });
-  if (!schedule) return false;
-  if (isAdminRole(member.role)) return true;
-  if (!schedule.branchId) return false;
-  const grant = await db.branchAccess.findUnique({ where: { memberId_branchId: { memberId: member.id, branchId: schedule.branchId } }, select: { rights: true } });
-  const rights = normalizeBranchRights(grant?.rights ?? [], member.role);
-  // Entwuerfe nur fuer die Planung, veroeffentlichte Plaene auch fuer Freigaben zum Anfragen.
-  if (rights.includes("VIEW_SCHEDULE") && (member.role === "MANAGER" || schedule.isPublic)) return true;
-  return schedule.isPublic && rights.includes("REQUEST_SHIFTS");
-}

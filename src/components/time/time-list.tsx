@@ -37,7 +37,6 @@ import { summaryCan } from "@/lib/access-shared";
 import { json, useAction } from "@/components/workforce/client";
 import { TimeRecordForm } from "./time-record-form";
 import { Stopwatch } from "./stopwatch";
-import { AnomalyBadge, EmployeeAnomalyIndicator } from "./anomaly-badge";
 
 // ---------- Types ----------
 
@@ -59,7 +58,7 @@ type TimeRecord = {
   branch: { id: string; name: string } | null;
 };
 
-type BranchOption = { id: string; name: string; customer: { name: string } | null };
+type BranchOption = { id: string; name: string };
 
 type EmployeeGroup = {
   userId: string;
@@ -133,7 +132,7 @@ function StandortAngabe({ record, admin, branches, pending, onAssign }: { record
     >
       <option value="">Standort zuordnen …</option>
       {branches.map((b) => (
-        <option key={b.id} value={b.id}>{b.name}{b.customer ? " · " + b.customer.name : ""}</option>
+        <option key={b.id} value={b.id}>{b.name}</option>
       ))}
     </select>
   );
@@ -178,29 +177,6 @@ export function TimeList() {
   });
 
   const employees = data?.employees ?? [];
-
-  // Fetch anomaly data for the month (managers only)
-  const { data: anomalyData } = useQuery<{
-    anomalies: {
-      type: "long_shift" | "gap" | "overlap" | "deviation";
-      severity: "warning" | "critical";
-      employeeId: string;
-      employeeName: string;
-      date: string;
-      details: string;
-      value: number;
-    }[];
-    summary: { total: number; critical: number; warning: number };
-  }>({
-    queryKey: ["anomalies", monthKey],
-    queryFn: async () => {
-      const res = await fetch(`/api/ai/anomalies?month=${monthKey}`);
-      if (!res.ok) return { anomalies: [], summary: { total: 0, critical: 0, warning: 0 } };
-      return res.json();
-    },
-    enabled: isAdmin,
-  });
-  const anomalies = anomalyData?.anomalies ?? [];
 
   // Filter by search
   const filteredEmployees = useMemo(() => {
@@ -352,11 +328,6 @@ export function TimeList() {
         )}
       </div>
 
-      {/* Anomaly Badge */}
-      {isAdmin && (
-        <AnomalyBadge month={monthKey} isManager={isAdmin} />
-      )}
-
       {isAdmin && ohneStandort > 0 && (
         <p className="rounded-[var(--radius)] border border-warn/40 bg-warn/[0.06] px-3 py-2 text-sm">
           {ohneStandort} {ohneStandort === 1 ? "Buchung ist" : "Buchungen sind"} in diesem Monat keinem Standort eindeutig zugeordnet.
@@ -427,12 +398,6 @@ export function TimeList() {
                     {emp.records.length !== 1 ? "en" : ""}
                   </div>
                 </div>
-                {isAdmin && anomalies.length > 0 && (
-                  <EmployeeAnomalyIndicator
-                    anomalies={anomalies}
-                    employeeId={emp.userId}
-                  />
-                )}
                 <Badge
                   variant="secondary"
                   className="tabular text-sm"

@@ -23,7 +23,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("akro-panel-kopf [&_tr]:border-b", className)}
+      className={cn("app-panel-kopf [&_tr]:border-b", className)}
       {...props}
     />
   )

@@ -15,7 +15,6 @@ import {
   Loader2,
   Trash2,
   Save,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -114,10 +113,6 @@ export function ScheduleOptions({
         isManager={isManager}
       />
 
-      {/* KI-Briefing */}
-      {isManager && (
-        <AiBriefingButton scheduleId={schedule.id} />
-      )}
     </div>
   );
 }
@@ -482,12 +477,12 @@ export function BriefingButton({
         <Button
           variant="outline"
           size="sm"
-          className={cn("gap-1.5", hasBriefing && "border-blue-300 text-[var(--brand)]")}
+          className={cn("gap-1.5", hasBriefing && "border-primary/40 text-[var(--brand)]")}
         >
           <FileText className="size-3.5" />
           Briefing
           {hasBriefing && (
-            <span className="size-1.5 rounded-full bg-blue-500" />
+            <span className="size-1.5 rounded-full bg-primary" />
           )}
         </Button>
       </SheetTrigger>
@@ -564,60 +559,5 @@ export function BriefingButton({
         )}
       </SheetContent>
     </Sheet>
-  );
-}
-
-// ─── AI Briefing Button ─────────────────────────────────────────────
-
-export function AiBriefingButton({ scheduleId }: { scheduleId: string }) {
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: async (): Promise<{ text: string }> => {
-      const res = await fetch("/api/ai/briefing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scheduleId }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Generieren");
-      }
-      return res.json();
-    },
-    onSuccess: async (data) => {
-      // Save the generated text as the briefing
-      const res = await fetch(`/api/schedules/${scheduleId}/briefing`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: data.text }),
-      });
-      if (res.ok) {
-        queryClient.invalidateQueries({ queryKey: ["briefing", scheduleId] });
-        toast.success("KI-Briefing erstellt und gespeichert");
-      } else {
-        toast.success("KI-Briefing erstellt (manuell speichern)");
-      }
-    },
-    onError: (error: Error) => {
-      toast.error(error.message);
-    },
-  });
-
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => mutation.mutate()}
-      disabled={mutation.isPending}
-      className="gap-1.5 border-primary/30 text-primary hover:bg-accent"
-    >
-      {mutation.isPending ? (
-        <Loader2 className="size-3.5 animate-spin" />
-      ) : (
-        <Sparkles className="size-3.5" />
-      )}
-      KI-Briefing
-    </Button>
   );
 }

@@ -45,8 +45,8 @@ export function BranchIssues({ branchId }: { branchId: string }) {
   const assignees = query.data?.assignees ?? [];
 
   return (
-    <section className="akro-panel overflow-hidden" aria-labelledby="meldungen-titel">
-      <div className="akro-panel-kopf flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+    <section className="app-panel overflow-hidden" aria-labelledby="meldungen-titel">
+      <div className="app-panel-kopf flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <h2 id="meldungen-titel" className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.02em]">
           <MessageSquareWarning className="size-4 text-muted-foreground" />
           Standortmeldungen

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import Image from "next/image";
+import { APP_NAME, Wortmarke } from "./wortmarke";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -11,7 +11,7 @@ import { useUnreadCount } from "@/lib/hooks/use-unread-count";
 import { isNavActive, navFooterItems, navGroups } from "./nav-config";
 import { UserMenu } from "./user-menu";
 
-const SPEICHER_SCHLUESSEL = "akro:sidebar-eingeklappt";
+const SPEICHER_SCHLUESSEL = "dienstplan:sidebar-eingeklappt";
 
 // Kleiner Speicher ausserhalb von React: der eingeklappte Zustand gehoert
 // zum Browser des Nutzers, nicht zum Server.
@@ -79,12 +79,12 @@ export function AppSidebar() {
     <aside
       data-collapsed={collapsed ? "true" : "false"}
       className={cn(
-        "akro-schiene akro-auf-marke sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--schiene-linie)] md:flex",
+        "app-schiene app-auf-marke sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--schiene-linie)] md:flex",
         collapsed ? "w-[68px]" : "w-[228px]"
       )}
     >
       {/* Markenlinie, durchgehend mit der Kopfschiene. */}
-      <div className="akro-markenlinie h-[2px]" aria-hidden="true" />
+      <div className="app-markenlinie h-[2px]" aria-hidden="true" />
 
       <div
         className={cn(
@@ -95,19 +95,9 @@ export function AppSidebar() {
         <Link
           href="/dashboard"
           className="flex items-center"
-          aria-label="AKRO Schichtplaner - zur Startseite"
+          aria-label={APP_NAME + " - zur Startseite"}
         >
-          <Image
-            src="/akro/img/akro-wortmarke.svg"
-            alt=""
-            width={115}
-            height={30}
-            priority
-            className={cn(
-              "akro-marke-hell w-auto",
-              collapsed ? "h-[16px]" : "h-[19px]"
-            )}
-          />
+          <Wortmarke nurZeichen={collapsed} className="text-white" />
         </Link>
         {!collapsed && (
           <button
@@ -159,7 +149,7 @@ export function AppSidebar() {
                       {count > 0 && (
                         <span
                           className={cn(
-                            "akro-kennzahl flex min-w-5 items-center justify-center rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-[11px] text-white",
+                            "app-kennzahl flex min-w-5 items-center justify-center rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-[11px] text-white",
                             collapsed ? "absolute top-0.5 right-2 min-w-4 px-1" : "ml-auto"
                           )}
                         >

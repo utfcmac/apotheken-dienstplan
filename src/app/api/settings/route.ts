@@ -25,7 +25,6 @@ export async function GET() {
       holidays: {
         orderBy: { date: "asc" },
       },
-      settings: true,
     },
   });
 
@@ -49,15 +48,6 @@ export async function GET() {
     },
     absenceCategories: org.absenceCategories,
     holidays: org.holidays,
-    orgSettings: org.settings ?? {
-      aiEnabled: false,
-      aiAutoPlanner: false,
-      aiAnomalyDetection: false,
-      aiChatEnabled: false,
-      aiForecast: false,
-      aiSmartBriefing: false,
-      smsEnabled: false,
-    },
   });
 }
 

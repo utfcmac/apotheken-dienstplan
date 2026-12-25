@@ -15,7 +15,7 @@ import { BranchIssues } from "./branch-issues";
 
 type MonthDay = { date: string; weekday: number; isToday: boolean; shifts: ShiftData[]; continuations: ShiftData[]; missing: number };
 type MonthPlan = {
-  branch: { id: string; name: string; address: string | null; meetingPoint: string | null; isActive: boolean; customer: { id: string; name: string } | null };
+  branch: { id: string; name: string; address: string | null; meetingPoint: string | null; isActive: boolean };
   month: string;
   first: string;
   last: string;
@@ -80,10 +80,10 @@ export function MonthGrid({ month, year, standort, offen = false }: { month: num
 
   return (
     <div className="space-y-5">
-      {/* Kopf: Kunde, Standort, Monat */}
+      {/* Kopf: Standort, Monat */}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="akro-label">{plan.branch.customer?.name ?? "Ohne Kunde"}</p>
+          <p className="app-label">Monatsplan</p>
           <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.03em]">
             {plan.branch.name}
             {!plan.branch.isActive && <span className="ml-2 text-[13px] font-normal text-muted-foreground">(inaktiv)</span>}
@@ -117,17 +117,17 @@ export function MonthGrid({ month, year, standort, offen = false }: { month: num
       </header>
 
       {/* Lage des Monats */}
-      <div className="akro-panel flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-[13px]">
-        <span><span className="akro-kennzahl text-[16px]">{plan.totals.shifts}</span> <span className="text-muted-foreground">Schichten</span></span>
+      <div className="app-panel flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-[13px]">
+        <span><span className="app-kennzahl text-[16px]">{plan.totals.shifts}</span> <span className="text-muted-foreground">Schichten</span></span>
         <span className={cn(plan.totals.missing > 0 && "text-destructive")}>
           {plan.totals.missing > 0 && <AlertTriangle className="mr-1 inline size-3.5 align-[-2px]" />}
-          <span className="akro-kennzahl text-[16px]">{plan.totals.missing}</span> {plan.totals.missing === 1 ? "Platz offen" : "Plätze offen"}
+          <span className="app-kennzahl text-[16px]">{plan.totals.missing}</span> {plan.totals.missing === 1 ? "Platz offen" : "Plätze offen"}
         </span>
         {plan.access.planner && (
-          <span><span className="akro-kennzahl text-[16px]">{plan.totals.draftShifts}</span> <span className="text-muted-foreground">im Entwurf</span></span>
+          <span><span className="app-kennzahl text-[16px]">{plan.totals.draftShifts}</span> <span className="text-muted-foreground">im Entwurf</span></span>
         )}
         {plan.issuesOpen !== null && (
-          <span><span className="akro-kennzahl text-[16px]">{plan.issuesOpen}</span> <span className="text-muted-foreground">{plan.issuesOpen === 1 ? "offene Meldung" : "offene Meldungen"}</span></span>
+          <span><span className="app-kennzahl text-[16px]">{plan.issuesOpen}</span> <span className="text-muted-foreground">{plan.issuesOpen === 1 ? "offene Meldung" : "offene Meldungen"}</span></span>
         )}
         <Button size="sm" variant={nurOffen ? "default" : "outline"} className="ml-auto" aria-pressed={nurOffen} onClick={() => setNurOffen((v) => !v)} disabled={!offeneTage.length && !nurOffen}>
           Nur offene Plätze
@@ -135,19 +135,19 @@ export function MonthGrid({ month, year, standort, offen = false }: { month: num
       </div>
 
       {plan.totals.shifts === 0 && !plan.days[0].continuations.length ? (
-        <div className="akro-panel p-6 text-[14px] text-muted-foreground">
+        <div className="app-panel p-6 text-[14px] text-muted-foreground">
           {plan.access.planner ? "In diesem Monat sind keine Schichten geplant." : "Für diesen Monat ist noch kein Dienstplan veröffentlicht."}
           {plan.access.edit && plan.branch.isActive && (
             <> <Link className="font-medium text-primary underline-offset-4 hover:underline" href={weekHref(plan.first, standort)}>Im Wochenplan anlegen</Link></>
           )}
         </div>
       ) : nurOffen && !offeneTage.length ? (
-        <div className="akro-panel p-6 text-[14px] text-muted-foreground">In diesem Monat sind alle Plätze besetzt.</div>
+        <div className="app-panel p-6 text-[14px] text-muted-foreground">In diesem Monat sind alle Plätze besetzt.</div>
       ) : null}
 
       {/* Kalender ab Tablet */}
-      <div className="akro-panel hidden overflow-hidden md:block">
-        <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] akro-panel-kopf border-b">
+      <div className="app-panel hidden overflow-hidden md:block">
+        <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] app-panel-kopf border-b">
           <div className="px-2 py-2 text-[11px] font-semibold text-muted-foreground">KW</div>
           {dayNames.map((name) => (
             <div key={name} className="border-l px-2 py-2 text-[12px] font-semibold text-muted-foreground">{name}</div>
@@ -163,7 +163,7 @@ export function MonthGrid({ month, year, standort, offen = false }: { month: num
                 <Link href={weekHref(firstDate, standort)} className="tabular font-semibold text-foreground hover:underline">{w.weekNumber}</Link>
                 {plan.access.planner && week?.isPublic === false && <p className="mt-1">Entwurf</p>}
               </div>
-              {row.map((day, i) => day ? <DayCell key={day.date} day={day} plan={plan} standort={standort} sichtbar={sichtbar} /> : <div key={"leer" + i} className="border-l akro-vertieft" />)}
+              {row.map((day, i) => day ? <DayCell key={day.date} day={day} plan={plan} standort={standort} sichtbar={sichtbar} /> : <div key={"leer" + i} className="border-l app-vertieft" />)}
             </div>
           );
         })}
@@ -172,8 +172,8 @@ export function MonthGrid({ month, year, standort, offen = false }: { month: num
       {/* Tagesliste auf dem Handy */}
       <div className="space-y-2 md:hidden">
         {plan.days.filter((d) => d.shifts.some(sichtbar) || (!nurOffen && d.continuations.length)).map((day) => (
-          <div key={day.date} className={cn("akro-panel overflow-hidden", day.isToday && "border-primary/50")}>
-            <Link href={weekHref(day.date, standort)} className="akro-panel-kopf flex items-baseline justify-between border-b px-4 py-2">
+          <div key={day.date} className={cn("app-panel overflow-hidden", day.isToday && "border-primary/50")}>
+            <Link href={weekHref(day.date, standort)} className="app-panel-kopf flex items-baseline justify-between border-b px-4 py-2">
               <span className="text-[13px] font-semibold">{dayNames[day.weekday - 1]} {day.date.slice(8)}.{day.date.slice(5, 7)}.{day.isToday && <span className="ml-1.5 text-[11px] font-medium text-primary">heute</span>}</span>
               {day.missing > 0 && <span className="text-[12px] font-medium text-destructive"><AlertTriangle className="mr-1 inline size-3 align-[-1px]" />{day.missing} offen</span>}
             </Link>
@@ -265,7 +265,7 @@ function MonthSkeleton() {
     <div className="space-y-4" aria-busy="true" aria-label="Monatsplan wird geladen">
       <Skeleton className="h-12 w-72" />
       <Skeleton className="h-12 w-full rounded-[var(--radius-panel)]" />
-      <div className="akro-panel hidden overflow-hidden md:block">
+      <div className="app-panel hidden overflow-hidden md:block">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="grid grid-cols-7 border-t first:border-t-0">
             {Array.from({ length: 7 }).map((__, j) => (

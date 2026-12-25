@@ -52,7 +52,7 @@ export async function GET() {
       const plans = await db.branch.findMany({
         where: { organizationId: a.orgId, isActive: true, id: { in: branchIds(a, "VIEW_SCHEDULE") ?? [] } },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, customer: { select: { name: true } } },
+        select: { id: true, name: true },
       });
       return { ...base, manager: false, open: await requestableShifts(a, today), plans };
     }
@@ -80,7 +80,7 @@ export async function GET() {
         openSlots: plans ? views.reduce((sum, s) => sum + s.missing, 0) : null,
         unconfirmed: plans ? views.reduce((sum, s) => sum + (s.isPublic ? s.bookings.filter((b) => !b.confirmedAt).length : 0), 0) : null,
         pendingRequests, pendingAbsences, pendingCorrections,
-        openIssues: issues ? [...cards.customers.flatMap((c) => c.branches), ...cards.unassigned].reduce((sum, b) => sum + (b.issuesOpen ?? 0), 0) : null,
+        openIssues: issues ? cards.branches.reduce((sum, b) => sum + (b.issuesOpen ?? 0), 0) : null,
       },
     };
   });
