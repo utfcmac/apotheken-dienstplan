@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { format, isToday } from "date-fns";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { berlinDate, weekDays } from "@/lib/berlin";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn, stundenText } from "@/lib/utils";
 import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
@@ -16,7 +16,6 @@ import type { ScheduleData, ShiftData, BookingUser } from "@/types/schedule";
 interface EmployeeGridProps {
   weekNumber: number;
   year: number;
-  weekDates: Date[];
   /** Standort des Plans; ohne Angabe die zusammengefuehrte Sicht. */
   standort?: string | null;
 }
@@ -36,7 +35,8 @@ function getInitials(firstName: string, lastName: string): string {
  * Rows = employees, Columns = Mo-So.
  * Each cell shows the employee's shift(s) for that day.
  */
-export function EmployeeGrid({ weekNumber, year, weekDates, standort }: EmployeeGridProps) {
+export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) {
+  const weekDates = weekDays(year, weekNumber), todayDate = berlinDate();
   const { data, isLoading, error } = useQuery<{ schedule: ScheduleData }>({
     queryKey: ["schedule", weekNumber, year, standort ?? "alle"],
     queryFn: async () => {
@@ -113,11 +113,11 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                 Mitarbeiter
               </th>
               {weekDates.map((date, idx) => {
-                const today = isToday(date);
+                const today = date === todayDate;
                 return (
                   <th
                     key={idx}
-                    data-ziel={"tag-" + format(date, "yyyy-MM-dd")}
+                    data-ziel={"tag-" + date}
                     className={cn(
                       "border-r px-3 py-2 text-center text-xs font-semibold min-w-[100px] print:min-w-0",
                       today && "bg-[var(--flaeche-heute)] text-primary"
@@ -156,7 +156,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                 {Array.from({ length: 7 }, (_, dayIdx) => {
                   const day = dayIdx + 1;
                   const dayShifts = emp.dayShifts[day] ?? [];
-                  const today = isToday(weekDates[dayIdx]);
+                  const today = weekDates[dayIdx] === todayDate;
 
                   return (
                     <td
@@ -182,6 +182,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                               {shift.division && <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full align-middle print:[print-color-adjust:exact]" style={{ backgroundColor: shift.division.color }} />}
                               <span className={cn(faelltAus && "line-through")}>{shift.shiftFrom}–{shift.shiftTo}</span>{shift.kind === "NIGHT_DUTY" && " Notdienst"}
                               {faelltAus && <span className="block font-medium text-destructive">fällt aus</span>}
+                              {faelltAus && buchung?.hoursCount && <span className="block text-muted-foreground">Stunden zählen</span>}
                               {buchung?.stepsIn && !faelltAus && <span className="block text-muted-foreground">springt ein</span>}
                               {/* In der zusammengefuehrten Sicht steht der Standort dabei. */}
                               {!standort && shift.branch && (
@@ -210,7 +211,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
               <tr className="border-t">
                 <th scope="row" className={cn("border-r px-3 py-2 text-left align-middle text-xs", UNBESETZT_TEXT)}>Unbesetzt</th>
                 {weekDates.map((date, idx) => (
-                  <td key={idx} className={cn("min-w-[100px] border-r px-2 py-1.5 text-center align-middle print:min-w-0", isToday(date) && "bg-primary/[0.03]")}>
+                  <td key={idx} className={cn("min-w-[100px] border-r px-2 py-1.5 text-center align-middle print:min-w-0", date === todayDate && "bg-primary/[0.03]")}>
                     <div className="space-y-1">
                       {unbesetzt.filter((s) => s.dayOfWeek === idx + 1).map((s) => (
                         <div key={s.id} title={[s.branch?.name, s.title].filter(Boolean).join(" · ")} className={cn("mx-auto w-fit rounded border px-1.5 py-0.5 text-[11px]", UNBESETZT_RAHMEN)}>

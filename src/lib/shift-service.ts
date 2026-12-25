@@ -5,7 +5,7 @@ import { timeSchema } from "./api";
 import { loadObstacles, notify, shiftInclude, shiftText } from "./planning";
 import { isoWeek, weekDate, addDate, shiftRange } from "./berlin";
 import { assertCan, branchHolders, type Access } from "./access";
-import { sprungziel } from "@/lib/sprungziele";
+import { sprungziel } from "./sprungziele";
 
 type Tx = Prisma.TransactionClient;
 

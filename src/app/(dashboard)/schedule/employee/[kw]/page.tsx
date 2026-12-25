@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { EmployeeGridWrapper } from "@/components/schedule/employee-grid-wrapper";
+import { EmployeeGrid } from "@/components/schedule/employee-grid";
 import { berlinDate } from "@/lib/berlin";
 import { leseWoche, planPfad, wocheAm, wocheText } from "@/lib/plan-zeitraum";
-import { getWeekDates } from "@/lib/utils/calendar";
 
 interface EmployeeKWPageProps {
   params: Promise<{ kw: string }>;
@@ -17,12 +16,11 @@ export default async function EmployeeKWPage({ params, searchParams }: EmployeeK
   if (!woche) redirect(planPfad("employee", wocheText(wocheAm(berlinDate())), { standort }));
 
   const { weekNumber, year } = woche;
-  const weekDateStrings = getWeekDates(weekNumber, year).map((d) => d.toISOString());
 
   return (
     <>
       <h1 className="hidden text-[18px] print:block">Dienstplan KW {weekNumber}/{year}</h1>
-      <EmployeeGridWrapper weekNumber={weekNumber} year={year} weekDateStrings={weekDateStrings} standort={standort ?? null} />
+      <EmployeeGrid weekNumber={weekNumber} year={year} standort={standort ?? null} />
     </>
   );
 }

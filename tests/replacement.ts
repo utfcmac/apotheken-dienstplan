@@ -176,6 +176,24 @@ export async function replacementTests(t: TestContext) {
     const offB = (await admin.request("/api/absences", "POST", { userId: users.apoB.id, categoryId: sick.id, dateFrom: addDate(near.monday, 3), dateTo: addDate(near.monday, 3), status: "APPROVED" }, 201)).absence;
     check(await hoursB() === 0, "hours of candidates leave out shifts they are absent for");
     await admin.request("/api/absences/" + offB.id, "DELETE");
+
+    // Nachtdienst vor dem ersten Abwesenheitstag: braucht Ersatz, die Stunden zaehlen aber.
+    const night = await create(plans[0].id, 4, { shiftFrom: "20:00", shiftTo: "08:00", kind: "NIGHT_DUTY", requiredQualifications: [] }), thursday = addDate(near.monday, 3);
+    await admin.request("/api/bookings", "POST", { shiftId: night.id, userId: users.pkaD.id });
+    const nightState = async () => {
+      const booking = (await planAt(near)).shifts.find((s: any) => s.id === night.id).bookings[0];
+      const row = (await admin.request("/api/reporting?month=" + Number(thursday.slice(5, 7)) + "&year=" + thursday.slice(0, 4))).employees.find((e: any) => e.userId === users.pkaD.id);
+      return [booking.unavailable, booking.hoursCount, row.plannedMinutes].join();
+    };
+    const offFrom = async (from: string) => (await admin.request("/api/absences", "POST", { userId: users.pkaD.id, categoryId: sick.id, dateFrom: from, dateTo: addDate(near.monday, 4), status: "APPROVED" }, 201)).absence.id;
+    check(await nightState() === "false,true,690", "night duty is planned");
+    const nextDay = await offFrom(addDate(thursday, 1));
+    check(await nightState() === "true,true,690" && (await admin.request("/api/outages")).outages.some((o: any) => o.shiftId === night.id), "absent from the next day: replacement needed, hours still count");
+    await admin.request("/api/absences/" + nextDay, "DELETE");
+    const sameDay = await offFrom(thursday);
+    check(await nightState() === "true,false,0", "absent on the day the duty begins: hours do not count");
+    await admin.request("/api/absences/" + sameDay, "DELETE");
+    await admin.request("/api/shifts/" + night.id, "DELETE");
     const askAll = (s: typeof admin, shiftIds: string[], names: string[], expected = 200) => s.request("/api/replacements", "POST", { shiftIds, userIds: names.map((n) => users[n].id) }, expected);
     await askAll(stranger, ids, ["apoB"], 404);
     await askAll(admin, [ids[2]], ["apoB"], 409);
