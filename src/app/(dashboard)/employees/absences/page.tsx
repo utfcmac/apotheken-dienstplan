@@ -35,7 +35,8 @@ function Absences() {
   const [neu, setNeu] = useState<{ from: string; userId?: string } | null>(null);
   const [sprung, setSprung] = useState(0);
   const { data } = useAbsences();
-  const mehrere = (data?.people.length ?? 0) > 1;
+  // Knopf und Formular heissen gleich, auch wenn im Formular die Person wechselt.
+  const eintragen = (data?.people.length ?? 0) > 1 ? "Abwesenheit eintragen" : "Abwesenheit beantragen";
 
   const spanne = stufe && spanneVon(stufe, monat);
   const vorgabe = spanne && (heute < spanne.von || heute > spanne.bis) ? spanne.von : heute;
@@ -74,7 +75,7 @@ function Absences() {
         <p className="text-[13px] text-muted-foreground">{!data ? "\u00a0" : data.canManage ? "Abwesenheiten eintragen und Anträge entscheiden" : "Urlaub und andere Abwesenheiten beantragen"}</p>
         <Button size="sm" className="shrink-0 gap-1.5" onClick={() => setNeu({ from: vorgabe })}>
           <Plus className="size-3.5" />
-          {mehrere ? "Abwesenheit eintragen" : "Abwesenheit beantragen"}
+          {eintragen}
         </Button>
       </PlanLeiste>
 
@@ -83,7 +84,7 @@ function Absences() {
         <OwnAccount />
         <Availability />
       </div>
-      <AbsenceForm open={!!neu} onOpenChange={(v) => !v && setNeu(null)} employees={data?.people} defaultUserId={neu?.userId} defaultDateFrom={neu?.from} defaultDateTo={neu?.from} />
+      <AbsenceForm open={!!neu} onOpenChange={(v) => !v && setNeu(null)} employees={data?.people} title={eintragen} defaultUserId={neu?.userId} defaultDateFrom={neu?.from} defaultDateTo={neu?.from} />
     </>
   );
 }

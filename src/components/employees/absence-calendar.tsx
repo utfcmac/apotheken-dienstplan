@@ -20,14 +20,14 @@ type Overview = {
 };
 
 const DAY = 86_400_000;
-/** Mindestbreite aus der Zahl der Tage (--tage); schmalere Bildschirme schieben den Kalender seitlich. */
-const BREITE: Record<Stufe, string> = { monat: "h-14 min-w-[calc(var(--tage)*28px)] md:min-w-[calc(var(--tage)*21px)]", quartal: "h-14 min-w-[calc(var(--tage)*9px)] md:min-w-[calc(var(--tage)*7px)]", jahr: "h-8 min-w-[600px]" };
+/** Mindestbreite aus der Zahl der Tage (--tage): am Computer passt der ganze Zeitraum ab 1024 Pixeln Fensterbreite, auf dem Handy wird seitlich geschoben. */
+const BREITE: Record<Stufe, string> = { monat: "h-14 min-w-[calc(var(--tage)*28px)] md:min-w-[calc(var(--tage)*14px)]", quartal: "h-14 min-w-[calc(var(--tage)*9px)] md:min-w-[calc(var(--tage)*5px)]", jahr: "h-8 min-w-[600px] md:min-w-[460px]" };
 /** Ab so vielen sichtbaren Tagen passt eine Beschriftung in den Balken. */
 const TEXT_AB: Record<Stufe, number> = { monat: 2, quartal: 9, jahr: Infinity };
 /** Schulferien: ab wie vielen Tagen Kuerzel und voller Name in den Streifen passen. */
 const FERIEN_AB: Record<Stufe, { kurz: number; name: number }> = { monat: { kurz: 1, name: 4 }, quartal: { kurz: 3, name: 13 }, jahr: { kurz: 10, name: Infinity } };
-const NAME = "sticky left-0 z-10 w-28 shrink-0 border-r border-[var(--linie-fein)] px-3 md:w-44";
-const REST = "w-24 shrink-0 px-3 text-right md:w-32";
+const NAME = "sticky left-0 z-10 w-28 shrink-0 border-r border-[var(--linie-fein)] px-3 md:w-40 xl:w-44";
+const REST = "w-24 shrink-0 px-3 text-right xl:w-32";
 const WOCHENENDE = "bg-[repeating-linear-gradient(135deg,transparent_0_3px,color-mix(in_oklab,var(--ink)_9%,transparent)_3px_4px)]";
 
 const label = (d: string) => d.slice(8) + "." + d.slice(5, 7) + ".";
@@ -64,11 +64,12 @@ export function AbsenceCalendar({ stufe, monat, heute, sprung, absences, onNeu }
   const box = (p: { from: string; to: string }) => ({ left: pos(Math.max(0, at(p.from))), width: pos(tageIn(p)) });
   const heuteDrin = heute >= von && heute <= bis;
 
-  // Auf schmalen Bildschirmen steht der heutige Tag im Bild, andere Zeitraeume beginnen vorn.
+  // Der Kalender beginnt vorn. Nur wenn der heutige Tag dann nicht zu sehen waere, rueckt er ins Bild.
   useEffect(() => {
     if (!geladen || !rahmen.current || !flaeche.current) return;
-    const anteil = heuteDrin ? (Date.parse(heute) - Date.parse(von)) / DAY / total : 0;
-    rahmen.current.scrollLeft = Math.max(0, anteil * flaeche.current.offsetWidth - 60);
+    const breite = flaeche.current.offsetWidth, tag = (Date.parse(heute) - Date.parse(von)) / DAY;
+    const vornZuSehen = flaeche.current.offsetLeft + ((tag + 1) / total) * breite <= rahmen.current.clientWidth;
+    rahmen.current.scrollLeft = heuteDrin && !vornZuSehen ? Math.max(0, (tag / total) * breite - 60) : 0;
   }, [geladen, stufe, von, total, heute, heuteDrin, sprung]);
 
   if (query.error) return <ErrorMessage error={query.error} />;
@@ -96,7 +97,7 @@ export function AbsenceCalendar({ stufe, monat, heute, sprung, absences, onNeu }
 
   return (
     <section className="space-y-3">
-      <div ref={rahmen} data-kalender={stufe} className={cn("app-panel overflow-x-auto transition-opacity", query.isPlaceholderData && "opacity-60")}>
+      <div ref={rahmen} data-kalender={stufe} className={cn("app-panel relative overflow-x-auto transition-opacity", query.isPlaceholderData && "opacity-60")}>
         <div className="w-max min-w-full">
           <div className="app-panel-kopf flex border-b text-[12px] text-muted-foreground">
             <div className={cn(NAME, "app-panel-kopf flex items-end py-2")}>Person</div>
@@ -110,9 +111,9 @@ export function AbsenceCalendar({ stufe, monat, heute, sprung, absences, onNeu }
                 </span>
               ))}
               {stufe === "monat" && tage.map(({ datum, wochentag }, i) => (
-                <span key={datum} aria-current={datum === heute ? "date" : undefined} title={tagTitel(datum, wochentag)} className={cn("absolute bottom-1 flex flex-col items-center text-[11px] leading-4", wochentag < 6 && "text-foreground")} style={{ left: pos(i), width: pos(1) }}>
+                <span key={datum} aria-current={datum === heute ? "date" : undefined} title={tagTitel(datum, wochentag)} className={cn("absolute bottom-1 flex flex-col items-center text-[11px] leading-4 md:max-xl:text-[10px]", wochentag < 6 && "text-foreground")} style={{ left: pos(i), width: pos(1) }}>
                   {dayNames[wochentag - 1]}
-                  <span className={cn("tabular min-w-5 rounded-[4px] px-0.5 text-center text-[12px] font-semibold", datum === heute && "bg-primary text-primary-foreground")}>{Number(datum.slice(8))}</span>
+                  <span className={cn("tabular min-w-5 rounded-[4px] px-0.5 text-center text-[12px] font-semibold md:max-xl:min-w-0 md:max-xl:text-[10.5px]", datum === heute && "bg-primary text-primary-foreground")}>{Number(datum.slice(8))}</span>
                 </span>
               ))}
             </div>
@@ -122,7 +123,7 @@ export function AbsenceCalendar({ stufe, monat, heute, sprung, absences, onNeu }
             const ferien = d.schulferien.ferien.filter((f) => f.region === land.code);
             return (
               <div key={land.kurz} data-ferien={land.kurz} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground">
-                <div className={cn(NAME, "app-panel-kopf truncate py-[3px]")}>{land.code && <span className="mr-1.5 inline-block w-5 font-semibold text-foreground">{land.code}</span>}{land.name}</div>
+                <div className={cn(NAME, "app-panel-kopf truncate py-[3px]")}><span className={cn("font-semibold text-foreground", land.code ? "mr-1.5 inline-block w-5" : "md:hidden")}>{land.kurz}</span><span className="max-md:sr-only">{land.name}</span></div>
                 <div className="relative h-4 flex-1">
                   {ferien.filter(sichtbar).map((f) => {
                     const text = `${land.name}: ${f.name}, ${label(f.from)}–${label(f.to)}`, n = tageIn(f);
@@ -173,6 +174,8 @@ export function AbsenceCalendar({ stufe, monat, heute, sprung, absences, onNeu }
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-muted-foreground">
         {kategorien.map(([name, farbe]) => <span key={name}><span className="mr-1.5 inline-block size-3 rounded-sm align-[-1px]" style={{ background: farbe }} />{name}</span>)}
+        {/* Auf dem Handy ist neben dem Kalender nur Platz fuer die Kuerzel. */}
+        {d.schulferien.laender.map((land) => land.code && <span key={land.code} className="md:hidden"><span className="mr-1.5 font-semibold text-foreground">{land.code}</span>{land.name}</span>)}
         {d.schulferien.laender.length > 0 && <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-foreground/10 align-[-1px]" />Schulferien{d.schulferien.laender.length > 1 && ", dunkler = in mehreren Ländern"}</span>}
         <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-warn/25 align-[-1px]" />Urlaubssperre</span>
         <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-foreground/20 align-[-1px]" />Feiertag</span>
