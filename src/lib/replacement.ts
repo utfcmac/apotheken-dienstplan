@@ -7,7 +7,7 @@ import { branchIds, canStaff, type Access } from "./access";
 import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
 import { personIssues } from "./checks";
 import { shiftsAround, toCheckShift, weekDays } from "./plan-checks";
-import { assign, assignableUserIds, assignmentObstacles, checkAssignment, ineffectiveBookings, loadAssignmentData, notify, publicUser, shiftInclude, shiftText, type Obstacle, type ShiftWithRelations } from "./planning";
+import { assign, assignableUserIds, assignmentObstacles, checkAssignment, ineffectiveBookings, loadAssignmentData, loadObstacles, notify, publicUser, shiftInclude, shiftText, type Obstacle, type ShiftWithRelations } from "./planning";
 
 type Tx = Prisma.TransactionClient;
 
@@ -253,11 +253,25 @@ export async function askForAll(tx: Tx, a: Access, shiftIds: string[], userIds: 
   return { people: [...asked.keys()], shifts: hit.size, branchIds: [...new Set([...hit].map((s) => s.schedule.branchId))] };
 }
 
-/** Offene Anfragen an die angemeldete Person. */
+/** Warum eine Zusage nicht mehr geht, an die gefragte Person selbst gerichtet. */
+const OWN_TEXT: Record<Exclude<Obstacle["kind"], "away">, string> = {
+  absent: "Du bist an diesem Tag als abwesend eingetragen.",
+  busy: "Du hast zu dieser Zeit schon eine andere Schicht.",
+  person: "Diese Schicht passt nicht mehr zu deinen hinterlegten Angaben. Bitte sprich die Leitung an.",
+};
+
+/**
+ * Offene Anfragen an die angemeldete Person. Was sie nicht mehr zusagen kann,
+ * etwa nach einer Krankmeldung, fehlt. hint erinnert an die eigene Angabe,
+ * wenn sie zu dieser Zeit eigentlich nicht da ist.
+ */
 export async function ownOffers(a: Access) {
   const offers = await db.shiftOffer.findMany({ where: { userId: a.userId, state: "OPEN", shift: { deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null, isPublic: true } } }, include: { shift: { include: shiftInclude } } });
-  return offers.map((o) => ({ o, r: shiftRange(o.shift) })).filter(({ r }) => r.start > nowMinutes()).sort((x, y) => x.r.start - y.r.start)
-    .map(({ o, r }) => ({ id: o.id, date: r.date, endsNextDay: minuteOfDay(o.shift.shiftFrom) + shiftMinutes(o.shift) > 1440, shiftFrom: o.shift.shiftFrom, shiftTo: o.shift.shiftTo, title: o.shift.title, kind: o.shift.kind, branch: o.shift.schedule.branch && { name: o.shift.schedule.branch.name, address: o.shift.schedule.branch.address } }));
+  const coming = offers.map((o) => ({ o, r: shiftRange(o.shift) })).filter(({ r }) => r.start > nowMinutes()).sort((x, y) => x.r.start - y.r.start);
+  if (!coming.length) return [];
+  const known = await loadAssignmentData(db, a.orgId, coming.map(({ o }) => o.shift), [a.userId]);
+  return coming.map((x) => ({ ...x, obstacles: assignmentObstacles(known, x.o.shift, a.userId) })).filter((x) => !isBlocked(x.obstacles))
+    .map(({ o, r, obstacles }) => ({ id: o.id, hint: obstacles.length ? `Deine Angabe für diesen Tag: ${reasons(obstacles.map((x) => x.short))}.` : null, date: r.date, endsNextDay: minuteOfDay(o.shift.shiftFrom) + shiftMinutes(o.shift) > 1440, shiftFrom: o.shift.shiftFrom, shiftTo: o.shift.shiftTo, title: o.shift.title, kind: o.shift.kind, branch: o.shift.schedule.branch && { name: o.shift.schedule.branch.name, address: o.shift.schedule.branch.address } }));
 }
 
 /** Antwort auf eine Anfrage. Die Zusage teilt sofort ein - die Planung hat die Person ja gefragt. */
@@ -268,8 +282,8 @@ export async function answer(tx: Tx, a: Access, offerId: string, accept: boolean
   const { shift } = offer, name = a.member.user.firstName + " " + a.member.user.lastName;
   if (accept) {
     if (shiftRange(shift).start <= nowMinutes()) throw new ApiError("Diese Schicht hat bereits begonnen.", 409);
-    const problems = await checkAssignment(tx, shift, a.userId, true);
-    if (problems.length) throw new ApiError(problems.join(" "), 409);
+    const problems = (await loadObstacles(tx, shift, a.userId)).flatMap((o) => (o.kind === "away" ? [] : [OWN_TEXT[o.kind]]));
+    if (problems.length) throw new ApiError([...new Set(problems)].join(" "), 409);
     const { booking } = await fill(tx, a, shift, a.userId, true);
     await tx.booking.update({ where: { id: booking.id }, data: { confirmedAt: new Date() } });
   }

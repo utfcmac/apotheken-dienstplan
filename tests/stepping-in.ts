@@ -49,6 +49,11 @@ export async function steppingInTests(t: TestContext) {
   await admin.request("/api/schedules/" + plan.id, "PATCH", { isPublic: true });
   check((await post(mon.id, "ask", "apoB")).count === 1 && (await post(mon.id, "ask", "apoA")).count === 0, "unavailable people can be asked, sick people cannot");
   const offer = (await b.request("/api/offers")).offers[0];
+  check(offer.hint === "Deine Angabe für diesen Tag: nicht verfügbar (07:00–20:00)." && (await b.request("/api/app/start")).offers[0].hint === offer.hint, "the request reminds of the own entry");
+  const ill = (await admin.request("/api/absences", "POST", { userId: users.apoB.id, categoryId: sick.id, dateFrom: day(1), dateTo: day(1), status: "APPROVED" }, 201)).absence;
+  check(!(await b.request("/api/offers")).offers.length, "a request disappears once the person is absent");
+  check((await b.request("/api/offers/" + offer.id, "PATCH", { accept: true }, 409)).error === "Du bist an diesem Tag als abwesend eingetragen.", "a late acceptance is refused in plain words");
+  await admin.request("/api/absences/" + ill.id, "DELETE");
   await b.request("/api/offers/" + offer.id, "PATCH", { accept: true });
   const [own] = await booked(mon.id);
   check(own.userId === users.apoB.id && own.stepsIn && !!own.confirmedAt, "their acceptance assigns them as stepping in");
@@ -69,6 +74,8 @@ export async function steppingInTests(t: TestContext) {
   check(!mails.map(decode).join("\n").includes("Privater Hinweis"), "no reason in e-mails");
 
   // Mittwoch: normal frei; ohne Hindernis bleibt es eine normale Einteilung
+  await post(wed.id, "ask", "apoB");
+  check((await b.request("/api/offers")).offers[0].hint === null, "no reminder without an own entry");
   await post(wed.id, "agreed", "apoB");
   check(!(await booked(wed.id))[0].stepsIn, "people who are available are assigned as usual");
 
