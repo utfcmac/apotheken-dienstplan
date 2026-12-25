@@ -39,7 +39,7 @@ import type { AbsenceData, EmployeeOption } from "./absence-form";
 type AbsenceResponse = {
   absences: AbsenceData[];
   canManage: boolean;
-  /** Eigene Person plus zugeordnete Personen, fuer die Eintraege erlaubt sind. */
+  /** Eigene Person plus zugeordnete Personen, für die Einträge erlaubt sind. */
   people: EmployeeOption[];
   counts: {
     all: number;
@@ -100,7 +100,7 @@ export function AbsenceList() {
     },
   });
 
-  const absences = data?.absences ?? [];
+  const absences = useMemo(() => data?.absences ?? [], [data]);
   const counts = data?.counts ?? { all: 0, pending: 0, approved: 0, declined: 0 };
 
   // Filter by search

@@ -21,7 +21,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const schedule = await ensureSchedule(tx, a.orgId, branch.id, isoWeek(data.date));
       const input = shiftInput.parse({
         scheduleId: schedule.id, divisionId: source.divisionId, dayOfWeek: ((new Date(data.date).getUTCDay() + 6) % 7) + 1,
-        shiftFrom: source.shiftFrom, shiftTo: source.shiftTo, maxEmployees: source.maxEmployees, pauseOption: source.pauseOption,
+        kind: source.kind, creditMinutes: source.creditMinutes, shiftFrom: source.shiftFrom, shiftTo: source.shiftTo, maxEmployees: source.maxEmployees, pauseOption: source.pauseOption,
         pauseValue: source.pauseValue, title: source.title, description: source.description, requiredQualifications: source.requiredQualifications,
       });
       return createShifts(tx, a, input);

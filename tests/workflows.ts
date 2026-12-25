@@ -11,8 +11,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { berlinDate, berlinTime, addDate, isoWeek, weekDate, recordMinutes } from "../src/lib/berlin";
 import { permissionTests, type TestContext, type TestPerson } from "./permissions";
+import { pharmacyTests } from "./pharmacy";
+import { ruleTests } from "./rules";
 
 async function main() {
+await ruleTests();
 const sql = new PGlite();
 const migrations = (await readdir("prisma/migrations")).filter(x => /^\d/.test(x)).sort();
 for (const migration of migrations) await sql.exec(await readFile("prisma/migrations/" + migration + "/migration.sql", "utf8"));
@@ -173,8 +176,8 @@ try {
   check((await admin.request("/api/messages?folder=sent")).messages.find((m:any) => m.id === message.id).recipients[0].isRead, "message read status persisted");
   check((await employee.request("/api/dashboard")).own.length > 0, "employee home has own upcoming shifts");
   check((await admin.request("/api/dashboard")).manager, "administrator home uses manager view");
-  await employee.request("/api/employees/" + users.employee.memberId, "PATCH", { targetHoursPerWeek: 1 }, 403);
-  await admin.request("/api/employees/" + users.employee.memberId, "PATCH", { targetHoursPerWeek: 30, qualifications: ["Erste Hilfe", "Brandschutz"] });
+  await employee.request("/api/employees/" + users.employee.memberId + "/contracts", "POST", { validFrom: today, hoursPerWeek: 1, workDays: [1] }, 404);
+  await admin.request("/api/employees/" + users.employee.memberId, "PATCH", { qualifications: ["Erste Hilfe", "Brandschutz"] });
   const newPeople = await admin.request("/api/employees", "POST", { employees: [{ firstName: "Neu", lastName: "Test", email: "new@dienstplan-test.invalid", role: "EMPLOYEE" }] }, 201);
   check(!JSON.stringify(newPeople).includes("activationToken"), "created accounts do not expose activation tokens");
   const invite = await admin.request("/api/employees/" + newPeople.members[0].id + "/invite", "POST");
@@ -187,7 +190,7 @@ try {
   const eingeladen = new Session();
   await eingeladen.login("new@dienstplan-test.invalid");
   check((await eingeladen.request("/api/me")).organizationId === org.id, "activated employee belongs only to the inviting organization");
-  await eingeladen.request("/api/employees/" + users.admin.memberId, "PATCH", { targetHoursPerWeek: 5 }, 404);
+  await eingeladen.request("/api/employees/" + users.admin.memberId, "PATCH", { position: "Fremd" }, 404);
   await admin.request("/api/employees/" + newPeople.members[0].id, "PATCH", { isActive: false });
   await eingeladen.request("/api/me", "GET", undefined, 401);
   await new Session().loginFails("new@dienstplan-test.invalid", "deactivated employee cannot sign in");
@@ -205,6 +208,7 @@ try {
 
   const context: TestContext = { base, users, password, categoryId: category.id, check, Session: Session as unknown as TestContext["Session"], counter: () => checks };
   await permissionTests(context);
+  await pharmacyTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);

@@ -34,18 +34,18 @@ import { cn } from "@/lib/utils";
 
 // ─── Types ───────────────────────────────────────────────────────────
 
-/** Antrag, wie die API ihn fuer die angemeldete Person ausgibt. */
+/** Antrag, wie die API ihn für die angemeldete Person ausgibt. */
 export type WishRequest = {
   id: string;
   kind?: string;
   shiftId: string;
-  /** Nur fuer eigene Antraege und fuer die Planung gesetzt. */
+  /** Nur für eigene Antraege und für die Planung gesetzt. */
   userId: string | null;
   targetUserId?: string | null;
   state: "OPEN" | "ACCEPTED" | "DECLINED";
   note: string | null;
   sentAt: string;
-  /** Name nur fuer Beteiligte und wer den Standortplan sehen darf. */
+  /** Name nur für Beteiligte und wer den Standortplan sehen darf. */
   user: { firstName: string; lastName: string } | null;
   can?: { decide: boolean; volunteer: boolean; withdraw: boolean };
   shift: {
@@ -205,7 +205,7 @@ export function WishRequestButton({
           <DialogHeader>
             <DialogTitle>Wunsch senden</DialogTitle>
             <DialogDescription>
-              Sende einen Wunsch fuer diese Schicht. Dein Manager wird
+              Sende einen Wunsch für diese Schicht. Dein Manager wird
               benachrichtigt.
             </DialogDescription>
           </DialogHeader>
@@ -383,7 +383,7 @@ function WishRequestsList({ requests, scheduleId }: WishRequestsListProps) {
     },
     onSuccess: (data) => {
       toast.success(
-        `${data.accepted} Wuensche angenommen${data.failed > 0 ? `, ${data.failed} fehlgeschlagen` : ""}`
+        `${data.accepted} Wünsche angenommen${data.failed > 0 ? `, ${data.failed} fehlgeschlagen` : ""}`
       );
       queryClient.invalidateQueries({ queryKey: ["mod-requests"] });
       queryClient.invalidateQueries({ queryKey: ["schedule"] });
@@ -402,7 +402,7 @@ function WishRequestsList({ requests, scheduleId }: WishRequestsListProps) {
     <div>
       <div className="px-3 py-2 border-b bg-muted/30 flex items-center justify-between">
         <span className="text-xs font-semibold">
-          {requests.length} {requests.length === 1 ? "Wunsch" : "Wuensche"}
+          {requests.length} {requests.length === 1 ? "Wunsch" : "Wünsche"}
         </span>
         {requests.length > 1 && (
           <Button
@@ -512,7 +512,7 @@ export function WishFilterToggle({
       onClick={() => onToggle(!enabled)}
     >
       <Star className={cn("size-3.5", enabled && "fill-white")} />
-      Wuensche
+      Wünsche
       <Badge
         variant="secondary"
         className={cn(

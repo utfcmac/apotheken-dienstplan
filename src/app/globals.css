@@ -426,3 +426,13 @@
     --ink-muted: #d3ebe2;
   }
 }
+
+/* Druck: nur der Plan, Querformat. */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  aside, header, nav, [data-sonner-toaster] { display: none !important; }
+  body { background: #ffffff; font-size: 11px; }
+  main { padding: 0 !important; }
+  .app-panel { border-radius: 0; overflow: visible !important; }
+  tr { break-inside: avoid; }
+}

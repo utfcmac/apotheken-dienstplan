@@ -30,6 +30,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/src ./src
+COPY --from=builder /app/workers ./workers
 COPY --from=builder /app/package.json /app/tsconfig.json /app/next.config.ts /app/server.ts ./
 
 USER nextjs

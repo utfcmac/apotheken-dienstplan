@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { monthLinkForOpen } from "@/components/schedule/month-grid";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
+import { OwnAccount } from "./account";
 import { Requests } from "./requests";
 
 type Shift = {
@@ -115,6 +116,8 @@ export function Dashboard() {
 
       <Requests manager={data.manager} userId={data.userId} />
 
+      {!data.manager && <OwnAccount />}
+
       {/* Nur eine kurze Zusammenfassung; die Auswertung hat eine eigene Seite. */}
       <section className="app-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -172,7 +175,7 @@ function ManagerStart({ data }: { data: ManagerData }) {
         {leer ? (
           <div className="app-panel p-5 text-[14px] text-muted-foreground">
             {overview.legacyShifts !== null
-              ? <>Noch keine Standorte angelegt. Standorte legst du unter <Link href="/divisions" className="font-medium text-primary underline-offset-4 hover:underline">Einsatzorte</Link> an.</>
+              ? <>Noch keine Standorte angelegt. Standorte legst du unter <Link href="/divisions" className="font-medium text-primary underline-offset-4 hover:underline">Standorte</Link> an.</>
               : "Dir ist noch kein Standort freigegeben. Freigaben vergibt die Administration."}
           </div>
         ) : (
@@ -244,7 +247,7 @@ function StandortZeile({ branch }: { branch: BranchCard }) {
   );
 }
 
-/** Mitarbeitersicht: die naechste Schicht und die Zeiterfassung zuerst. */
+/** Mitarbeitersicht: die nächste Schicht und die Zeiterfassung zuerst. */
 function MitarbeiterStart({ data, action }: { data: EmployeeData; action: ReturnType<typeof useAction> }) {
   const nächste = data.own[0];
   const eigeneBuchung = nächste?.bookings.find((b) => b.userId === data.userId);

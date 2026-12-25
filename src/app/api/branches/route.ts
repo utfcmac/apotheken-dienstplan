@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const branches = await db.branch.findMany({
       where: { organizationId: a.orgId, ...(ids ? { id: { in: ids } } : {}) },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, address: true, meetingPoint: true, notes: true, positions: true, isActive: true },
+      select: { id: true, name: true, address: true, meetingPoint: true, notes: true, positions: true, isActive: true, openingHours: true, staffingRules: { orderBy: { createdAt: "asc" }, select: { id: true, qualification: true, minCount: true, days: true, timeFrom: true, timeTo: true } } },
     });
     return { branches };
   });
@@ -26,8 +26,8 @@ export async function POST(request: Request) {
   return api(async () => {
     const a = await requireAccess();
     requireAdmin(a);
-    const data = await body(request, branchInput);
-    return { branch: await db.branch.create({ data: { ...data, organizationId: a.orgId } }) };
+    const { rules, ...data } = await body(request, branchInput);
+    return { branch: await db.branch.create({ data: { ...data, organizationId: a.orgId, staffingRules: { create: rules ?? [] } } }) };
   });
 }
 
@@ -35,9 +35,14 @@ export async function PATCH(request: Request) {
   return api(async () => {
     const a = await requireAccess();
     requireAdmin(a);
-    const { id, ...data } = await body(request, branchPatch);
-    const result = await db.branch.updateMany({ where: { id, organizationId: a.orgId }, data });
-    if (!result.count) throw new ApiError("Einsatzort nicht gefunden.", 404);
+    const { id, rules, ...data } = await body(request, branchPatch);
+    await db.$transaction(async (tx) => {
+      const result = await tx.branch.updateMany({ where: { id, organizationId: a.orgId }, data });
+      if (!result.count) throw new ApiError("Standort nicht gefunden.", 404);
+      if (!rules) return;
+      await tx.staffingRule.deleteMany({ where: { branchId: id, organizationId: a.orgId } });
+      await tx.staffingRule.createMany({ data: rules.map((r) => ({ ...r, branchId: id, organizationId: a.orgId })) });
+    });
     return { success: true };
   });
 }

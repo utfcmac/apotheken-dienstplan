@@ -77,8 +77,9 @@ export function ShiftCard({
       }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (result: { warnings?: string[] }) => {
       toast.success(canEdit ? "Mitarbeiter zugewiesen" : "Übernahme angefragt");
+      if (result.warnings?.length) toast.warning("Bitte prüfen", { description: result.warnings.join(" · "), duration: 10000 });
       queryClient.invalidateQueries({ queryKey: ["schedule"] });
     },
     onError: (error: Error) => {
@@ -117,12 +118,12 @@ export function ShiftCard({
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || "Fehler beim Hinzufuegen");
+        throw new Error(data.error || "Fehler beim Hinzufügen");
       }
       return res.json();
     },
     onSuccess: () => {
-      toast.success("Platz hinzugefuegt");
+      toast.success("Platz hinzugefügt");
       queryClient.invalidateQueries({ queryKey: ["schedule"] });
     },
     onError: (error: Error) => {
@@ -204,7 +205,7 @@ export function ShiftCard({
           </span>
         </div>
 
-        {/* Einsatzort und Tätigkeit - Adresse, Treffpunkt und Hinweise
+        {/* Standort und Tätigkeit - Adresse, Treffpunkt und Hinweise
             stehen im Detailbereich, nicht auf jeder Karte. */}
         {shift.branch && (
           <div
@@ -213,6 +214,9 @@ export function ShiftCard({
           >
             {shift.branch.name}
           </div>
+        )}
+        {shift.kind === "NIGHT_DUTY" && (
+          <span className="inline-block rounded bg-accent px-1.5 py-0.5 text-[11px] font-medium text-accent-foreground">Notdienst</span>
         )}
         {(showTitle && shift.title) || shift.division ? (
           <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
@@ -279,7 +283,7 @@ export function ShiftCard({
               </Avatar>
               <span className="min-w-0 flex-1 truncate text-[12px]">
                 {booking.user.firstName} {booking.user.lastName}
-                {/* Nur fuer die Planung: zaehlt nicht als wirksame Besetzung. */}
+                {/* Nur für die Planung: zaehlt nicht als wirksame Besetzung. */}
                 {booking.unavailable && (
                   <span className="ml-1 text-[11px] font-medium text-destructive">· nicht verfügbar</span>
                 )}

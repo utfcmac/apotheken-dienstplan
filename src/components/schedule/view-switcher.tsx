@@ -16,7 +16,7 @@ interface ViewSwitcherProps {
   standort?: string | null;
 }
 
-/** Monat "MM-YYYY" zur KW "WW-YYYY" (ueber den Donnerstag der ISO-Woche). */
+/** Monat "MM-YYYY" zur KW "WW-YYYY" (über den Donnerstag der ISO-Woche). */
 function kwToMonth(kw: string): string {
   const match = kw.match(/^(\d{1,2})-(\d{4})$/);
   if (!match) return "";

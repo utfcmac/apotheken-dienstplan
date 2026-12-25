@@ -5,6 +5,7 @@ import {
   formatKW,
   getWeekDates,
 } from "@/lib/utils/calendar";
+import { PrintButton } from "@/components/schedule/print-button";
 import { WeekNav } from "@/components/schedule/week-nav";
 import { ViewSwitcher } from "@/components/schedule/view-switcher";
 import { EmployeeGridWrapper } from "@/components/schedule/employee-grid-wrapper";
@@ -31,10 +32,12 @@ export default async function EmployeeKWPage({ params, searchParams }: EmployeeK
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div className="flex items-center justify-between flex-wrap gap-4 print:hidden">
         <ViewSwitcher kw={kw} standort={standort ?? null} />
+        <PrintButton />
       </div>
-      <WeekNav weekNumber={weekNumber} year={year} baseUrl="/schedule/employee" standort={standort ?? null} />
+      <div className="print:hidden"><WeekNav weekNumber={weekNumber} year={year} baseUrl="/schedule/employee" standort={standort ?? null} /></div>
+      <h1 className="hidden text-[18px] print:block">Dienstplan KW {weekNumber}/{year}</h1>
       <EmployeeGridWrapper
         weekNumber={weekNumber}
         year={year}

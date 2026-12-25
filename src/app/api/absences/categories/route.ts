@@ -23,6 +23,8 @@ const createCategorySchema = z.object({
   name: z.string().min(1),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   isPaid: z.boolean(),
+  isVacation: z.boolean().default(false),
+  usesBalance: z.boolean().default(false),
 });
 
 export async function POST(request: NextRequest) {
@@ -58,6 +60,8 @@ export async function POST(request: NextRequest) {
       name: data.name,
       color: data.color,
       isPaid: data.isPaid,
+      isVacation: data.isVacation,
+      usesBalance: data.usesBalance,
     },
   });
 
@@ -70,6 +74,8 @@ const updateCategorySchema = z.object({
   name: z.string().min(1).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   isPaid: z.boolean().optional(),
+  isVacation: z.boolean().optional(),
+  usesBalance: z.boolean().optional(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -112,7 +118,9 @@ export async function PATCH(request: NextRequest) {
     data: {
       ...(data.name !== undefined && { name: data.name }),
       ...(data.color !== undefined && { color: data.color }),
-      ...(data.isPaid !== undefined && { isPaid: data.isPaid }),
+      isPaid: data.isPaid,
+      isVacation: data.isVacation,
+      usesBalance: data.usesBalance,
     },
   });
 

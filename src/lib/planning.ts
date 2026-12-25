@@ -1,6 +1,7 @@
 import type { Prisma, Shift, Schedule } from "@prisma/client";
 import { ApiError } from "./errors";
-import { addDate, overlaps, rangeMinutes, shiftRange } from "./berlin";
+import { addDate, isoWeek, minuteOfDay, overlaps, rangeMinutes, shiftMinutes, shiftRange } from "./berlin";
+import { norm, satisfies } from "./checks";
 import { can, type Access } from "./access";
 
 type Tx = Prisma.TransactionClient;
@@ -18,45 +19,79 @@ export type ShiftWithRelations = Prisma.ShiftGetPayload<{ include: typeof shiftI
 /** Letzter Kalendertag, den eine Schicht beruehrt (Nachtschichten enden am Folgetag). */
 export function lastShiftDate(shift: { dayOfWeek: number; shiftFrom: string; shiftTo: string; schedule: { year: number; weekNumber: number } }) {
   const range = shiftRange(shift);
-  return rangeMinutes(shift.shiftFrom, shift.shiftTo) + Number(shift.shiftFrom.slice(0, 2)) * 60 + Number(shift.shiftFrom.slice(3)) > 1440 ? addDate(range.date, 1) : range.date;
+  return minuteOfDay(shift.shiftFrom) + shiftMinutes(shift) > 1440 ? addDate(range.date, 1) : range.date;
 }
 
-export async function checkAssignment(tx: Tx, shift: PlannedShift, userId: string, excludeShiftId = shift.id): Promise<string[]> {
-  const member = await tx.organizationMember.findUnique({ where: { organizationId_userId: { organizationId: shift.schedule.organizationId, userId } } });
+type Range = { start: number; end: number };
+/** Alles, was fuer die Pruefung einer Einteilung noetig ist - einmal geladen, fuer viele Personen nutzbar. */
+export type AssignmentData = {
+  members: Map<string, { isActive: boolean; position: string | null; qualifications: string[] }>;
+  branches: Map<string, { isActive: boolean; positions: string[] }>;
+  divisions: Map<string, { isSystem: boolean; members: { userId: string }[] }>;
+  absences: { userId: string; from: string; to: string }[];
+  bookings: (Range & { userId: string; shiftId: string })[];
+  windows: (Range & { userId: string; available: boolean })[];
+};
+
+/** Laedt Personen, Abwesenheiten, Buchungen und Verfuegbarkeiten rund um diese Schichten. */
+export async function loadAssignmentData(tx: Tx, orgId: string, shifts: PlannedShift[], userIds: string[]): Promise<AssignmentData> {
+  const dates = shifts.flatMap((s) => [shiftRange(s).date, lastShiftDate(s)]).sort();
+  const first = dates[0], last = dates[dates.length - 1];
+  const weeks = [...new Map([-7, 0, 7].flatMap((n) => [first, last].map((d) => isoWeek(addDate(d, n)))).map((w) => [w.year + "-" + w.weekNumber, w])).values()];
+  const [members, branches, divisions, absences, bookings, windows] = await Promise.all([
+    tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: userIds } }, select: { userId: true, isActive: true, position: true, qualifications: true } }),
+    tx.branch.findMany({ where: { organizationId: orgId, id: { in: [...new Set(shifts.map((s) => s.schedule.branchId).filter((x): x is string => !!x))] } }, select: { id: true, isActive: true, positions: true } }),
+    tx.division.findMany({ where: { organizationId: orgId, id: { in: [...new Set(shifts.map((s) => s.divisionId).filter((x): x is string => !!x))] } }, select: { id: true, isSystem: true, members: { select: { userId: true } } } }),
+    tx.absence.findMany({ where: { userId: { in: userIds }, status: "APPROVED", category: { organizationId: orgId }, dateFrom: { lte: new Date(last) }, dateTo: { gte: new Date(first) } }, select: { userId: true, dateFrom: true, dateTo: true } }),
+    tx.booking.findMany({ where: { userId: { in: userIds }, shift: { deletedAt: null, schedule: { deletedAt: null, organizationId: orgId, OR: weeks.map((w) => ({ year: w.year, weekNumber: w.weekNumber })) } } }, include: { shift: { include: { schedule: true } } } }),
+    tx.availability.findMany({ where: { organizationId: orgId, userId: { in: userIds }, date: { gte: new Date(addDate(first, -1)), lte: new Date(addDate(last, 1)) } } }),
+  ]);
+  return {
+    members: new Map(members.map((m) => [m.userId, m])),
+    branches: new Map(branches.map((b) => [b.id, b])),
+    divisions: new Map(divisions.map((d) => [d.id, d])),
+    absences: absences.map((x) => ({ userId: x.userId, from: x.dateFrom.toISOString().slice(0, 10), to: x.dateTo.toISOString().slice(0, 10) })),
+    bookings: bookings.map((b) => ({ userId: b.userId, shiftId: b.shiftId, ...shiftRange(b.shift) })),
+    windows: windows.map((w) => { const start = w.date.getTime() / 60000 + minuteOfDay(w.timeFrom); return { userId: w.userId, available: w.available, start, end: start + rangeMinutes(w.timeFrom, w.timeTo) }; }),
+  };
+}
+
+/** Harte Hindernisse fuer eine Einteilung; leer bedeutet: moeglich. */
+export function assignmentProblems(data: AssignmentData, shift: PlannedShift, userId: string, excludeShiftId = shift.id): string[] {
+  const member = data.members.get(userId);
   if (!member?.isActive) return ["Mitarbeiter ist nicht aktiv."];
-  const warnings: string[] = [];
+  const problems: string[] = [];
   if (shift.schedule.branchId) {
-    const branch = await tx.branch.findUnique({ where: { id: shift.schedule.branchId } });
-    if (!branch?.isActive) warnings.push("Einsatzort ist nicht aktiv.");
-    if (branch?.positions.length && !branch.positions.some(p => p.toLocaleLowerCase("de-DE") === member.position?.toLocaleLowerCase("de-DE"))) warnings.push("Tätigkeit passt nicht zum Einsatzort.");
+    const branch = data.branches.get(shift.schedule.branchId);
+    if (!branch?.isActive) problems.push("Standort ist nicht aktiv.");
+    if (branch?.positions.length && !branch.positions.some((p) => norm(p) === norm(member.position ?? ""))) problems.push("Tätigkeit passt nicht zum Standort.");
   }
-  const qualifications = new Set(member.qualifications.map(q => q.toLocaleLowerCase("de-DE")));
   if (shift.divisionId) {
-    const division = await tx.division.findUnique({ where: { id: shift.divisionId }, include: { members: true } });
-    if (division && !division.isSystem && division.members.length && !division.members.some(m => m.userId === userId)) warnings.push("Mitarbeiter gehört nicht zum Arbeitsbereich.");
+    const division = data.divisions.get(shift.divisionId);
+    if (division && !division.isSystem && division.members.length && !division.members.some((m) => m.userId === userId)) problems.push("Mitarbeiter gehört nicht zum Arbeitsbereich.");
   }
-  if (shift.requiredQualifications.some(q => !qualifications.has(q.toLocaleLowerCase("de-DE")))) warnings.push("Erforderliche Qualifikation fehlt.");
-  const range = shiftRange(shift);
-  const lastDate = lastShiftDate(shift);
-  const absences = await tx.absence.count({ where: { userId, status: "APPROVED", category: { organizationId: shift.schedule.organizationId }, dateFrom: { lte: new Date(lastDate) }, dateTo: { gte: new Date(range.date) } } });
+  if (shift.requiredQualifications.some((q) => !satisfies(q, member.qualifications))) problems.push("Erforderliche Qualifikation fehlt.");
+  const range = shiftRange(shift), lastDate = lastShiftDate(shift);
   // Der Grund bleibt Personaldaten; fuer die Planung genuegt "nicht verfuegbar".
-  if (absences) warnings.push("Mitarbeiter ist zu diesem Zeitpunkt nicht verfügbar.");
-  const bookings = await tx.booking.findMany({ where: { userId, shiftId: { not: excludeShiftId }, shift: { deletedAt: null, schedule: { deletedAt: null, organizationId: shift.schedule.organizationId, year: { gte: shift.schedule.year - 1, lte: shift.schedule.year + 1 } } } }, include: { shift: { include: { schedule: true } } } });
-  if (bookings.some(b => overlaps(range, shiftRange(b.shift)))) warnings.push("Zeitliche Überschneidung mit einer anderen Schicht.");
-  const windows = await tx.availability.findMany({ where: { organizationId: shift.schedule.organizationId, userId, date: { gte: new Date(addDate(range.date, -1)), lte: new Date(addDate(range.date, 1)) } } });
-  const normalized = windows.map(w => { const start = w.date.getTime() / 60000 + Number(w.timeFrom.slice(0, 2)) * 60 + Number(w.timeFrom.slice(3)); return { ...w, start, end: start + rangeMinutes(w.timeFrom, w.timeTo) }; });
-  if (normalized.some(w => !w.available && overlaps(range, w))) warnings.push("Als nicht verfügbar eingetragen.");
+  if (data.absences.some((x) => x.userId === userId && x.from <= lastDate && x.to >= range.date)) problems.push("Mitarbeiter ist zu diesem Zeitpunkt nicht verfügbar.");
+  if (data.bookings.some((b) => b.userId === userId && b.shiftId !== excludeShiftId && overlaps(range, b))) problems.push("Zeitliche Überschneidung mit einer anderen Schicht.");
+  const windows = data.windows.filter((w) => w.userId === userId);
+  if (windows.some((w) => !w.available && overlaps(range, w))) problems.push("Als nicht verfügbar eingetragen.");
   for (const day of [range.date, ...(lastDate !== range.date ? [lastDate] : [])]) {
     const start = Date.parse(day) / 60000, end = start + 1440;
     const segment = { start: Math.max(start, range.start), end: Math.min(end, range.end) };
-    const available = normalized.filter(w => w.available && overlaps({ start, end }, w)).sort((a,b) => a.start - b.start);
+    const available = windows.filter((w) => w.available && overlaps({ start, end }, w)).sort((a, b) => a.start - b.start);
     if (available.length) {
       let covered = segment.start;
       for (const w of available) if (w.start <= covered) covered = Math.max(covered, w.end);
-      if (covered < segment.end) warnings.push("Schicht liegt außerhalb der eingetragenen Verfügbarkeit.");
+      if (covered < segment.end) problems.push("Schicht liegt außerhalb der eingetragenen Verfügbarkeit.");
     }
   }
-  return warnings;
+  return problems;
+}
+
+export async function checkAssignment(tx: Tx, shift: PlannedShift, userId: string, excludeShiftId = shift.id): Promise<string[]> {
+  return assignmentProblems(await loadAssignmentData(tx, shift.schedule.organizationId, [shift], [userId]), shift, userId, excludeShiftId);
 }
 
 /**
@@ -128,7 +163,7 @@ export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set
     shiftFrom: shift.shiftFrom, shiftTo: shift.shiftTo, maxEmployees: shift.maxEmployees,
     pauseOption: shift.pauseOption, pauseValue: shift.pauseValue, title: shift.title, description: shift.description,
     requiredQualifications: shift.requiredQualifications, createdAt: shift.createdAt, deletedAt: shift.deletedAt,
-    date: range.date, endsNextDay: rangeMinutes(shift.shiftFrom, shift.shiftTo) + Number(shift.shiftFrom.slice(0, 2)) * 60 + Number(shift.shiftFrom.slice(3)) > 1440,
+    date: range.date, endsNextDay: minuteOfDay(shift.shiftFrom) + shiftMinutes(shift) > 1440, kind: shift.kind, creditMinutes: shift.creditMinutes,
     isPublic: shift.schedule.isPublic,
     branchId,
     branch: branch ? { id: branch.id, name: branch.name, address: branch.address, meetingPoint: branch.meetingPoint, notes: branch.notes } : null,

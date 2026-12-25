@@ -24,12 +24,14 @@ type AbsenceCategory = {
   name: string;
   color: string;
   isPaid: boolean;
+  isVacation: boolean;
+  usesBalance: boolean;
 };
 
 // German states by country
 const STATES: Record<string, { value: string; label: string }[]> = {
   DE: [
-    { value: "BW", label: "Baden-Wuerttemberg" },
+    { value: "BW", label: "Baden-Württemberg" },
     { value: "BY", label: "Bayern" },
     { value: "BE", label: "Berlin" },
     { value: "BB", label: "Brandenburg" },
@@ -44,7 +46,7 @@ const STATES: Record<string, { value: string; label: string }[]> = {
     { value: "SN", label: "Sachsen" },
     { value: "ST", label: "Sachsen-Anhalt" },
     { value: "SH", label: "Schleswig-Holstein" },
-    { value: "TH", label: "Thueringen" },
+    { value: "TH", label: "Thüringen" },
   ],
   AT: [
     { value: "B", label: "Burgenland" },
@@ -58,7 +60,7 @@ const STATES: Record<string, { value: string; label: string }[]> = {
     { value: "W", label: "Wien" },
   ],
   CH: [
-    { value: "ZH", label: "Zuerich" },
+    { value: "ZH", label: "Zürich" },
     { value: "BE", label: "Bern" },
     { value: "LU", label: "Luzern" },
     { value: "SG", label: "St. Gallen" },
@@ -93,6 +95,19 @@ interface AbsenceSettingsProps {
   isSaving: boolean;
 }
 
+type Effect = "" | "vacation" | "balance";
+const effectFields = (effect: Effect) => ({ isVacation: effect === "vacation", usesBalance: effect === "balance" });
+
+function EffectSelect({ value, onChange }: { value: Effect; onChange: (value: Effect) => void }) {
+  return (
+    <select aria-label="Wirkung auf Konten" className="h-8 rounded-md border bg-card px-2 text-xs" value={value} onChange={(e) => onChange(e.target.value as Effect)}>
+      <option value="">Kein Konto</option>
+      <option value="vacation">Zählt als Urlaub</option>
+      <option value="balance">Baut Überstunden ab</option>
+    </select>
+  );
+}
+
 export function AbsenceSettings({
   categories,
   holidayCountry,
@@ -105,10 +120,12 @@ export function AbsenceSettings({
   const [editName, setEditName] = useState("");
   const [editColor, setEditColor] = useState("#ef4444");
   const [editIsPaid, setEditIsPaid] = useState(true);
+  const [editEffect, setEditEffect] = useState<Effect>("");
   const [isCreating, setIsCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState("#3b82f6");
   const [newIsPaid, setNewIsPaid] = useState(true);
+  const [newEffect, setNewEffect] = useState<Effect>("");
   const [country, setCountry] = useState(holidayCountry || "DE");
   const [state, setState] = useState(holidayState || "");
 
@@ -120,6 +137,8 @@ export function AbsenceSettings({
       name: string;
       color: string;
       isPaid: boolean;
+      isVacation: boolean;
+      usesBalance: boolean;
     }) => {
       const res = await fetch("/api/absences/categories", {
         method: "POST",
@@ -139,6 +158,7 @@ export function AbsenceSettings({
       setNewName("");
       setNewColor("#3b82f6");
       setNewIsPaid(true);
+      setNewEffect("");
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -152,6 +172,8 @@ export function AbsenceSettings({
       name: string;
       color: string;
       isPaid: boolean;
+      isVacation: boolean;
+      usesBalance: boolean;
     }) => {
       const res = await fetch("/api/absences/categories", {
         method: "PATCH",
@@ -182,12 +204,12 @@ export function AbsenceSettings({
       });
       if (!res.ok) {
         const d = await res.json();
-        throw new Error(d.error || "Fehler beim Loeschen");
+        throw new Error(d.error || "Fehler beim Löschen");
       }
       return res.json();
     },
     onSuccess: () => {
-      toast.success("Kategorie geloescht");
+      toast.success("Kategorie gelöscht");
       queryClient.invalidateQueries({ queryKey: ["settings"] });
     },
     onError: (err: Error) => {
@@ -200,6 +222,7 @@ export function AbsenceSettings({
     setEditName(cat.name);
     setEditColor(cat.color);
     setEditIsPaid(cat.isPaid);
+    setEditEffect(cat.isVacation ? "vacation" : cat.usesBalance ? "balance" : "");
   }
 
   function handleSaveEdit() {
@@ -209,6 +232,7 @@ export function AbsenceSettings({
       name: editName.trim(),
       color: editColor,
       isPaid: editIsPaid,
+      ...effectFields(editEffect),
     });
   }
 
@@ -218,11 +242,12 @@ export function AbsenceSettings({
       name: newName.trim(),
       color: newColor,
       isPaid: newIsPaid,
+      ...effectFields(newEffect),
     });
   }
 
   function handleDelete(id: string) {
-    if (confirm("Kategorie wirklich loeschen?")) {
+    if (confirm("Kategorie wirklich löschen?")) {
       deleteMutation.mutate(id);
     }
   }
@@ -261,7 +286,7 @@ export function AbsenceSettings({
               // Editing mode
               <div
                 key={cat.id}
-                className="flex items-center gap-3 rounded-lg border p-3"
+                className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
               >
                 <Input
                   value={editName}
@@ -284,6 +309,7 @@ export function AbsenceSettings({
                     />
                   ))}
                 </div>
+                <EffectSelect value={editEffect} onChange={setEditEffect} />
                 <div className="flex items-center gap-1.5">
                   <Label className="text-xs">Bezahlt</Label>
                   <Switch
@@ -323,9 +349,9 @@ export function AbsenceSettings({
                 />
                 <span className="flex-1 text-sm font-medium">{cat.name}</span>
                 <span className="text-xs text-muted-foreground">
-                  {cat.isPaid ? "Bezahlt" : "Unbezahlt"}
+                  {[cat.isVacation && "Urlaubskonto", cat.usesBalance && "Stundenkonto", cat.isPaid ? "Bezahlt" : "Unbezahlt"].filter(Boolean).join(" · ")}
                 </span>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-1 ">
                   <Button
                     size="icon-xs"
                     variant="ghost"
@@ -355,7 +381,7 @@ export function AbsenceSettings({
 
         {/* Create new */}
         {isCreating && (
-          <div className="flex items-center gap-3 rounded-lg border border-dashed p-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3">
             <Input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -378,6 +404,7 @@ export function AbsenceSettings({
                 />
               ))}
             </div>
+            <EffectSelect value={newEffect} onChange={setNewEffect} />
             <div className="flex items-center gap-1.5">
               <Label className="text-xs">Bezahlt</Label>
               <Switch
@@ -412,7 +439,7 @@ export function AbsenceSettings({
       <Card className="p-6 space-y-4">
         <Label className="text-base font-semibold">Feiertage</Label>
         <p className="text-xs text-muted-foreground -mt-2">
-          Land und Bundesland fuer die automatische Feiertagserkennung
+          Land und Bundesland für die automatische Feiertagserkennung
         </p>
 
         <div className="grid grid-cols-2 gap-4 max-w-md">
@@ -432,7 +459,7 @@ export function AbsenceSettings({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="DE">Deutschland</SelectItem>
-                <SelectItem value="AT">Oesterreich</SelectItem>
+                <SelectItem value="AT">Österreich</SelectItem>
                 <SelectItem value="CH">Schweiz</SelectItem>
               </SelectContent>
             </Select>
@@ -449,7 +476,7 @@ export function AbsenceSettings({
               disabled={isSaving || states.length === 0}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Waehlen..." />
+                <SelectValue placeholder="Wählen..." />
               </SelectTrigger>
               <SelectContent>
                 {states.map((s) => (

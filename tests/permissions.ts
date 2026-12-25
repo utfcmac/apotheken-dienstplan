@@ -135,7 +135,7 @@ export async function permissionTests(t: TestContext) {
   const profile = await mA.request("/api/employees/" + users.staffA.memberId);
   check(profile.user.email === users.staffA.email && !profile.permissions.editPersonnel && !profile.permissions.admin, "manager A sees the assigned profile without edit rights");
   check(profile.targetHoursPerWeek === null && profile.employmentType === null && !("activationToken" in profile), "profile right shows no contract data");
-  await mA.request("/api/employees/" + users.staffA.memberId, "PATCH", { targetHoursPerWeek: 10 }, 403);
+  await mA.request("/api/employees/" + users.staffA.memberId, "PATCH", { position: "Leitung" }, 403);
   await mA.request("/api/employees/" + users.staffA.memberId, "PATCH", { email: "neu@dienstplan-test.invalid" }, 403);
   await mA.request("/api/employees/" + users.staffB.memberId, "GET", undefined, 404);
   await mA.request("/api/employees/" + users.loner.memberId, "GET", undefined, 404);

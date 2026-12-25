@@ -55,13 +55,12 @@ model VerificationToken {
 }
 
 model Organization {
-  id         String     @id @default(cuid())
-  name       String
-  address    String?
-  nameFormat NameFormat @default(LASTNAME_FIRSTNAME)
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
-  deletedAt  DateTime?
+  id        String    @id @default(cuid())
+  name      String
+  address   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   members           OrganizationMember[]
   branches          Branch[]
@@ -107,6 +106,7 @@ model OrganizationMember {
   managedStaff   StaffAssignment[] @relation("StaffManager")
   staffManagers  StaffAssignment[] @relation("StaffEmployee")
   vacationYears  VacationYear[]
+  contracts      ContractPeriod[]
   assignedIssues BranchIssue[]
 
   @@unique([organizationId, userId])
@@ -119,14 +119,6 @@ enum OrgRole {
   ADMIN
   MANAGER
   EMPLOYEE
-}
-
-enum NameFormat {
-  LASTNAME_FIRSTNAME
-  FIRSTNAME_LASTNAME
-  LASTNAME
-  FIRSTNAME
-  NICKNAME
 }
 
 model Branch {
@@ -431,25 +423,14 @@ model TimeCategory {
 }
 
 model TimeSettings {
-  id               String        @id @default(cuid())
-  organizationId   String        @unique
-  trackingOptions  String?
-  watchAutoStop    Boolean       @default(false)
-  warningsEnabled  Boolean       @default(false)
-  warningsMaxHours Int           @default(10)
-  whoCanUse        WhoCanUse     @default(ALL)
-  useCategories    Boolean       @default(false)
+  id             String        @id @default(cuid())
+  organizationId String        @unique
   /// Grundlage des Stundenkontos: erfasste Zeiten oder der veroeffentlichte Plan.
-  balanceSource    BalanceSource @default(RECORDED)
+  balanceSource  BalanceSource @default(RECORDED)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("time_settings")
-}
-
-enum WhoCanUse {
-  ALL
-  CHOOSE
 }
 
 model Absence {
@@ -627,4 +608,19 @@ model VacationYear {
 
   @@unique([memberId, year])
   @@map("vacation_years")
+}
+
+/// Vertragsstunden und Arbeitstage ab einem Stichtag. So veraendert eine
+/// neue Stundenzahl keine bereits abgelaufenen Monate im Stundenkonto.
+model ContractPeriod {
+  id           String   @id @default(cuid())
+  memberId     String
+  validFrom    DateTime @db.Date
+  hoursPerWeek Float
+  workDays     Int[]
+
+  member OrganizationMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, validFrom])
+  @@map("contract_periods")
 }

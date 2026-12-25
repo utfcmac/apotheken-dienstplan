@@ -4,6 +4,7 @@ import next from "next";
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import { decode } from "next-auth/jwt";
 import { db } from "./src/lib/db";
+import { extendHolidays } from "./src/lib/holiday-calendar";
 import { allowedRooms, type RealtimeSession } from "./src/lib/realtime";
 
 const dev = process.env.NODE_ENV !== "production";
@@ -69,13 +70,13 @@ async function authenticate(socket: Socket): Promise<SocketSession | null> {
       if (!userId) continue;
 
       const member = await db.organizationMember.findFirst({
-        where: { userId, isActive: true, isActivated: true, organization: { deletedAt: null } },
+        where: { userId, user: { sessionVersion: (payload?.sv as number | undefined) ?? 0 }, isActive: true, isActivated: true, organization: { deletedAt: null } },
         orderBy: { joinedAt: "asc" },
         select: { organizationId: true },
       });
       if (!member) continue;
 
-      return { userId, orgId: member.organizationId };
+      return { userId, orgId: member.organizationId, sessionVersion: (payload?.sv as number | undefined) ?? 0 };
     } catch {
       // Ungueltiges oder abgelaufenes Token -> naechstes Cookie probieren.
     }
@@ -160,6 +161,11 @@ app.prepare().then(() => {
     });
 
   });
+
+  // Feiertage der Folgejahre rechtzeitig ergaenzen.
+  const feiertage = () => void extendHolidays().catch((error) => console.error("Feiertage konnten nicht ergaenzt werden", error));
+  feiertage();
+  setInterval(feiertage, 24 * 60 * 60_000).unref();
 
   const pruefung = setInterval(() => void alleAbgleichen(), RECHTE_PRUEFUNG_MS);
   pruefung.unref();

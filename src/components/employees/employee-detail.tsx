@@ -15,7 +15,6 @@ import {
   Loader2,
   StickyNote,
   Send,
-  Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -230,7 +229,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
 
   // Update employee mutation
   const updateMutation = useMutation({
-    mutationFn: async (data: Record<string, string>) => {
+    mutationFn: async (data: Record<string, string | boolean>) => {
       const res = await fetch(`/api/employees/${memberId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -262,12 +261,12 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
       });
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.error || "Fehler beim Aendern der Rolle");
+        throw new Error(err.error || "Fehler beim Ändern der Rolle");
       }
       return res.json();
     },
     onSuccess: () => {
-      toast.success("Rolle geaendert");
+      toast.success("Rolle geändert");
       queryClient.invalidateQueries({ queryKey: ["employee", memberId] });
       queryClient.invalidateQueries({ queryKey: ["access", memberId] });
       queryClient.invalidateQueries({ queryKey: ["employees"] });
@@ -334,7 +333,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
       <div className="space-y-4">
         <Button variant="ghost" onClick={() => router.push("/employees")}>
           <ArrowLeft className="size-4" />
-          Zurueck
+          Zurück
         </Button>
         <Card className="p-12 text-center">
           <p className="text-destructive">Mitarbeiter nicht gefunden.</p>
@@ -352,7 +351,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
       {/* Back button */}
       <Button variant="ghost" onClick={() => router.push("/employees")}>
         <ArrowLeft className="size-4" />
-        Zurueck zur Liste
+        Zurück zur Liste
       </Button>
 
       {/* Header */}
@@ -408,9 +407,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
               {canDelete && !employee.isActive && (
                 <DropdownMenuItem
                   onClick={() => {
-                    // Reactivate by updating isActive through a custom approach
-                    // For now we use the PATCH endpoint concept
-                    toast.info("Reaktivierung noch nicht implementiert");
+                    updateMutation.mutate({ isActive: true });
                   }}
                 >
                   Reaktivieren
@@ -426,7 +423,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                         key={r}
                         onClick={() => roleMutation.mutate(r)}
                       >
-                        Rolle zu {getRoleLabel(r)} aendern
+                        Rolle zu {getRoleLabel(r)} ändern
                       </DropdownMenuItem>
                     ))}
                 </>
@@ -524,19 +521,6 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
             )}
           </Card>
 
-          {/* Quick Navigation */}
-          <Card className="p-5 space-y-3">
-            <h2 className="text-sm font-semibold uppercase text-muted-foreground tracking-wide">
-              Navigation
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled>
-                <Clock className="size-4" />
-                Stunden
-              </Button>
-            </div>
-          </Card>
-
           {/* Notes Section */}
           {employee.permissions.notes && (
             <Card className="p-5 space-y-4">
@@ -550,7 +534,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                 <Textarea
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
-                  placeholder="Notiz hinzufuegen..."
+                  placeholder="Notiz hinzufügen..."
                   className="min-h-[60px]"
                 />
                 <Button
@@ -607,21 +591,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
           )}
         </div>
 
-        {/* Right column - E-Dash placeholder */}
         <div className="space-y-6">
-          <Card className="p-5">
-            <h2 className="text-sm font-semibold uppercase text-muted-foreground tracking-wide mb-4">
-              Monatsuebersicht
-            </h2>
-            <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
-              <Clock className="size-10 opacity-30 mb-3" />
-              <p className="text-sm font-medium">E-Dash</p>
-              <p className="text-xs mt-1">
-                Stundenauswertung wird mit dem Zeiterfassungsmodul verfuegbar.
-              </p>
-            </div>
-          </Card>
-
           {/* Member Meta */}
           <Card className="p-5 space-y-3">
             <h2 className="text-sm font-semibold uppercase text-muted-foreground tracking-wide">
@@ -648,12 +618,6 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                 <span className="text-muted-foreground">Freigeschaltet</span>
                 <span>{employee.isActivated ? "Ja" : "Nein"}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Member-ID</span>
-                <span className="tabular text-xs text-muted-foreground">
-                  {employee.id}
-                </span>
-              </div>
             </div>
           </Card>
         </div>
@@ -669,7 +633,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
             <DialogDescription>
               {employee.user.firstName} {employee.user.lastName} wird
               deaktiviert und hat keinen Zugriff mehr auf die Organisation. Diese
-              Aktion kann rueckgaengig gemacht werden.
+              Aktion kann rückgängig gemacht werden.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

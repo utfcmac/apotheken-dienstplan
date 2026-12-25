@@ -37,7 +37,7 @@ interface EmployeePickerProps {
   bookedUserIds: string[];
   /** Called when an employee is selected */
   onSelect: (userId: string) => void;
-  /** Schicht, fuer die nur passende Personen angeboten werden */
+  /** Schicht, für die nur passende Personen angeboten werden */
   shiftId?: string;
   children: React.ReactNode;
 }

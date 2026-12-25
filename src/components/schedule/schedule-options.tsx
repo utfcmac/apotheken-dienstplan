@@ -11,13 +11,11 @@ import {
   Layout,
   Type,
   Pause,
-  Download,
   Loader2,
   Trash2,
   Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,9 +31,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuLabel,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -48,74 +43,8 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import type { ScheduleData, ScheduleLayout, BriefingData, DivisionOption } from "@/types/schedule";
-
-interface ScheduleOptionsProps {
-  schedule: ScheduleData;
-  isManager: boolean;
-  divisionFilter: string | null;
-  onDivisionFilterChange: (divisionId: string | null) => void;
-}
-
-export function ScheduleOptions({
-  schedule,
-  isManager,
-  divisionFilter,
-  onDivisionFilterChange,
-}: ScheduleOptionsProps) {
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      {/* Sichtbarkeit */}
-      {isManager && (
-        <VisibilityToggle
-          scheduleId={schedule.id}
-          isPublic={schedule.isPublic}
-        />
-      )}
-
-      {/* Non-manager visibility badge (read-only) */}
-      {!isManager && (
-        <Badge variant={schedule.isPublic ? "default" : "secondary"} className="gap-1.5">
-          {schedule.isPublic ? (
-            <>
-              <span className="size-1.5 rounded-full bg-ok animate-pulse" />
-              Veroeffentlicht
-            </>
-          ) : (
-            <>
-              <EyeOff className="size-3" />
-              Unsichtbar
-            </>
-          )}
-        </Badge>
-      )}
-
-      {/* Bereich filter */}
-      <DivisionFilter
-        scheduleId={schedule.id}
-        divisionFilter={divisionFilter}
-        onDivisionFilterChange={onDivisionFilterChange}
-      />
-
-      {/* Optionen */}
-      {isManager && (
-        <OptionsMenu
-          scheduleId={schedule.id}
-          settingsLayout={schedule.settingsLayout}
-          showTitle={schedule.showTitle}
-          showPauses={schedule.showPauses}
-        />
-      )}
-
-      {/* Briefing */}
-      <BriefingButton
-        scheduleId={schedule.id}
-        isManager={isManager}
-      />
-
-    </div>
-  );
-}
+import { usePlanIssues } from "./plan-checks";
+import type { ScheduleLayout, BriefingData, DivisionOption } from "@/types/schedule";
 
 // ─── Visibility Toggle ─────────────────────────────────────────────
 
@@ -127,6 +56,7 @@ export function VisibilityToggle({
   isPublic: boolean;
 }) {
   const queryClient = useQueryClient();
+  const luecken = usePlanIssues(scheduleId, !isPublic).data?.issues.filter((i) => i.level === "error").length ?? 0;
 
   const mutation = useMutation({
     mutationFn: async (newValue: boolean) => {
@@ -142,7 +72,7 @@ export function VisibilityToggle({
       queryClient.invalidateQueries({ queryKey: ["schedule"] });
     },
     onError: () => {
-      toast.error("Fehler beim Aendern der Sichtbarkeit");
+      toast.error("Fehler beim Ändern der Sichtbarkeit");
     },
   });
 
@@ -153,7 +83,7 @@ export function VisibilityToggle({
           {isPublic ? (
             <>
               <span className="size-1.5 rounded-full bg-ok" />
-              Veroeffentlicht
+              Veröffentlicht
             </>
           ) : (
             <>
@@ -169,13 +99,18 @@ export function VisibilityToggle({
             <p className="text-sm font-medium">Sichtbarkeit</p>
             <p className="text-xs text-muted-foreground">
               {isPublic
-                ? "Der Schichtplan ist fuer alle Mitarbeiter sichtbar."
-                : "Der Schichtplan ist nur fuer Manager sichtbar. Mitarbeiter koennen ihn nicht einsehen."}
+                ? "Der Schichtplan ist für alle Mitarbeiter sichtbar."
+                : "Der Schichtplan ist nur für Manager sichtbar. Mitarbeiter können ihn nicht einsehen."}
             </p>
           </div>
+          {!isPublic && luecken > 0 && (
+            <p className="text-xs text-destructive">
+              Achtung: {luecken} {luecken === 1 ? "Besetzungslücke" : "Besetzungslücken"} in dieser Woche.
+            </p>
+          )}
           <div className="flex items-center justify-between">
             <Label htmlFor="visibility-switch" className="text-sm">
-              {isPublic ? "Oeffentlich" : "Privat"}
+              {isPublic ? "Öffentlich" : "Privat"}
             </Label>
             <Switch
               id="visibility-switch"
@@ -352,23 +287,6 @@ export function OptionsMenu({
           Pausen anzeigen
         </DropdownMenuCheckboxItem>
 
-        <DropdownMenuSeparator />
-
-        {/* Export submenu placeholder */}
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <Download className="size-3.5" />
-            Export
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuItem disabled>
-              PDF (kommt bald)
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled>
-              Excel (kommt bald)
-            </DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -454,17 +372,17 @@ export function BriefingButton({
       const res = await fetch(`/api/schedules/${scheduleId}/briefing`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Fehler beim Loeschen");
+      if (!res.ok) throw new Error("Fehler beim Löschen");
       return res.json();
     },
     onSuccess: () => {
-      toast.success("Briefing geloescht");
+      toast.success("Briefing gelöscht");
       queryClient.invalidateQueries({ queryKey: ["briefing", scheduleId] });
       setText("");
       setInitialText("");
     },
     onError: () => {
-      toast.error("Fehler beim Loeschen des Briefings");
+      toast.error("Fehler beim Löschen des Briefings");
     },
   });
 
@@ -490,7 +408,7 @@ export function BriefingButton({
         <SheetHeader>
           <SheetTitle>Wochen-Briefing</SheetTitle>
           <SheetDescription>
-            Informationen und Hinweise fuer diese Woche. Sichtbar fuer alle
+            Informationen und Hinweise für diese Woche. Sichtbar für alle
             Mitarbeiter.
           </SheetDescription>
         </SheetHeader>
@@ -515,7 +433,7 @@ export function BriefingButton({
             </div>
           ) : (
             <p className="text-sm text-muted-foreground text-center py-8">
-              Kein Briefing fuer diese Woche.
+              Kein Briefing für diese Woche.
             </p>
           )}
         </div>
@@ -527,7 +445,7 @@ export function BriefingButton({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  if (confirm("Briefing wirklich loeschen?")) {
+                  if (confirm("Briefing wirklich löschen?")) {
                     deleteMutation.mutate();
                   }
                 }}
@@ -539,7 +457,7 @@ export function BriefingButton({
                 ) : (
                   <Trash2 className="size-3.5" />
                 )}
-                Loeschen
+                Löschen
               </Button>
             )}
             <Button

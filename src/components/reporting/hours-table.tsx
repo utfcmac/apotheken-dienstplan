@@ -48,8 +48,9 @@ type EmployeeReport = {
   profileImage: string | null;
   totalMinutes: number;
   plannedMinutes: number;
-  /** Sollstunden: nur eigene und - fuer Admins - alle; nicht in der Standortansicht. */
+  /** Sollstunden: nur eigene und - für Admins - alle; nicht in der Standortansicht. */
   targetMinutes: number | null;
+  balanceMinutes: number | null;
   deviationMinutes: number;
   shiftCount: number;
   kwBreakdown: KWData[];
@@ -154,8 +155,8 @@ export function HoursTable({ month, year }: HoursTableProps) {
     },
   });
 
-  const employees = data?.employees ?? [];
-  const kwHeaders = data?.kwHeaders ?? [];
+  const employees = useMemo(() => data?.employees ?? [], [data]);
+  const kwHeaders = useMemo(() => data?.kwHeaders ?? [], [data]);
   const totals = data?.totals ?? { totalMinutes: 0, totalShifts: 0 };
 
   // Filter
@@ -349,7 +350,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
           <BarChart3 className="size-12 text-muted-foreground/50 mb-3" />
           <p className="text-lg font-medium">Keine Daten</p>
           <p className="text-sm text-muted-foreground mt-1">
-            Fuer diesen Monat sind noch keine Zeiterfassungen vorhanden.
+            Für diesen Monat sind noch keine Zeiterfassungen vorhanden.
           </p>
         </Card>
       )}
@@ -406,6 +407,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                   <TableHead className="text-right">Plan</TableHead>
                   <TableHead className="text-right">Soll</TableHead>
                   <TableHead className="text-right">Ist − Plan</TableHead>
+                  <TableHead className="text-right">Stundenkonto</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -439,6 +441,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                     <TableCell className="tabular text-right">{stunden(emp.plannedMinutes)}</TableCell>
                     <TableCell className="tabular text-right">{stunden(emp.targetMinutes)}</TableCell>
                     <TableCell className="tabular text-right">{stunden(emp.deviationMinutes)}</TableCell>
+                    <TableCell className={cn("tabular text-right font-medium", (emp.balanceMinutes ?? 0) < 0 && "text-destructive")}>{stunden(emp.balanceMinutes)}</TableCell>
                   </TableRow>
                 ))}
 
@@ -460,7 +463,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                   <TableCell className="text-right tabular text-sm">
                     {formatMinutesCompact(totals.totalMinutes)}
                   </TableCell>
-                  <TableCell colSpan={3} />
+                  <TableCell colSpan={4} />
                 </TableRow>
               </TableBody>
             </Table>
@@ -474,7 +477,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
         employees.length > 0 &&
         filteredEmployees.length === 0 && (
           <p className="text-center text-sm text-muted-foreground py-8">
-            Keine Mitarbeiter gefunden fuer &quot;{search}&quot;
+            Keine Mitarbeiter gefunden für &quot;{search}&quot;
           </p>
         )}
 

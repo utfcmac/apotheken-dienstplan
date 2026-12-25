@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentMember, isAdminOrAbove } from "@/lib/auth-helpers";
-import { SUPPORTED_COUNTRIES, computeHolidaysForYears } from "@/lib/holidays";
+import { SUPPORTED_COUNTRIES } from "@/lib/holidays";
+import { regenerateHolidays } from "@/lib/holiday-calendar";
 
 // GET /api/settings — get all settings for the org
 export async function GET() {
@@ -37,14 +38,9 @@ export async function GET() {
       id: org.id,
       name: org.name,
       address: org.address,
-      nameFormat: org.nameFormat,
     },
     timeSettings: org.timeSettings ?? {
-      whoCanUse: "ALL",
-      watchAutoStop: false,
-      warningsEnabled: false,
-      warningsMaxHours: 10,
-      useCategories: false,
+      balanceSource: "RECORDED",
     },
     absenceCategories: org.absenceCategories,
     holidays: org.holidays,
@@ -56,24 +52,11 @@ const updateSettingsSchema = z.object({
   // Organization fields
   name: z.string().min(1).optional(),
   address: z.string().optional(),
-  nameFormat: z
-    .enum([
-      "LASTNAME_FIRSTNAME",
-      "FIRSTNAME_LASTNAME",
-      "LASTNAME",
-      "FIRSTNAME",
-      "NICKNAME",
-    ])
-    .optional(),
 
   // Time settings
   timeSettings: z
     .object({
-      whoCanUse: z.enum(["ALL", "CHOOSE"]).optional(),
-      watchAutoStop: z.boolean().optional(),
-      warningsEnabled: z.boolean().optional(),
-      warningsMaxHours: z.number().int().min(1).max(24).optional(),
-      useCategories: z.boolean().optional(),
+      balanceSource: z.enum(["RECORDED", "PLANNED"]).optional(),
     })
     .optional(),
 
@@ -81,45 +64,6 @@ const updateSettingsSchema = z.object({
   holidayCountry: z.enum(SUPPORTED_COUNTRIES).optional(),
   holidayState: z.string().max(4).optional(),
 });
-
-/** Wie viele Jahre im Voraus Feiertage angelegt werden. */
-const HOLIDAY_YEARS_AHEAD = 2;
-
-/**
- * Legt die Feiertage fuer das gewaehlte Land/Bundesland neu an.
- * Vergangene Jahre bleiben unveraendert, damit alte Plaene stimmig bleiben.
- */
-async function regenerateHolidays(
-  organizationId: string,
-  country: string,
-  state: string | null
-) {
-  const currentYear = new Date().getFullYear();
-  const years = Array.from(
-    { length: HOLIDAY_YEARS_AHEAD + 1 },
-    (_, index) => currentYear + index
-  );
-
-  const holidays = computeHolidaysForYears(country, state, years);
-
-  await db.$transaction([
-    db.holiday.deleteMany({
-      where: {
-        organizationId,
-        date: { gte: new Date(`${currentYear}-01-01T00:00:00.000Z`) },
-      },
-    }),
-    db.holiday.createMany({
-      data: holidays.map((holiday) => ({
-        organizationId,
-        name: holiday.name,
-        date: new Date(`${holiday.date}T00:00:00.000Z`),
-        country,
-        state: state || null,
-      })),
-    }),
-  ]);
-}
 
 export async function PATCH(request: NextRequest) {
   const member = await getCurrentMember();
@@ -152,7 +96,6 @@ export async function PATCH(request: NextRequest) {
   const orgUpdate: Record<string, unknown> = {};
   if (data.name !== undefined) orgUpdate.name = data.name;
   if (data.address !== undefined) orgUpdate.address = data.address;
-  if (data.nameFormat !== undefined) orgUpdate.nameFormat = data.nameFormat;
 
   if (Object.keys(orgUpdate).length > 0) {
     await db.organization.update({
@@ -163,15 +106,7 @@ export async function PATCH(request: NextRequest) {
 
   // Update time settings
   if (data.timeSettings) {
-    const ts = data.timeSettings;
-    const tsUpdate: Record<string, unknown> = {};
-    if (ts.whoCanUse !== undefined) tsUpdate.whoCanUse = ts.whoCanUse;
-    if (ts.watchAutoStop !== undefined) tsUpdate.watchAutoStop = ts.watchAutoStop;
-    if (ts.warningsEnabled !== undefined)
-      tsUpdate.warningsEnabled = ts.warningsEnabled;
-    if (ts.warningsMaxHours !== undefined)
-      tsUpdate.warningsMaxHours = ts.warningsMaxHours;
-    if (ts.useCategories !== undefined) tsUpdate.useCategories = ts.useCategories;
+    const tsUpdate = data.timeSettings;
 
     if (Object.keys(tsUpdate).length > 0) {
       await db.timeSettings.upsert({

@@ -8,8 +8,11 @@ import { assertCan, branchHolders, type Access } from "./access";
 
 type Tx = Prisma.TransactionClient;
 
+const SAME_TIME = "Beginn und Ende müssen unterschiedlich sein. Nur ein Notdienst darf 24 Stunden dauern.";
+
 const shiftFields = {
   divisionId: z.string().nullable().optional(), branchId: z.string().nullable().optional(),
+  kind: z.enum(["REGULAR", "NIGHT_DUTY"]), creditMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   dayOfWeek: z.number().int().min(1).max(7), shiftFrom: timeSchema, shiftTo: timeSchema,
   maxEmployees: z.number().int().min(1).max(100), pauseOption: z.enum(["PER_HOUR", "PER_SHIFT"]),
   pauseValue: z.number().int().min(0).max(120), title: z.string().max(100).nullable().optional(),
@@ -17,7 +20,7 @@ const shiftFields = {
 };
 export const shiftInput = z.object({
   ...shiftFields, scheduleId: z.string().min(1),
-  pauseOption: shiftFields.pauseOption.default("PER_SHIFT"), pauseValue: shiftFields.pauseValue.default(0),
+  kind: shiftFields.kind.default("REGULAR"), pauseOption: shiftFields.pauseOption.default("PER_SHIFT"), pauseValue: shiftFields.pauseValue.default(0),
   requiredQualifications: shiftFields.requiredQualifications.default([]),
   repeatDays: z.array(z.number().int().min(1).max(7)).max(7).optional(), repeatWeeks: z.number().int().min(1).max(52).default(1)
 });
@@ -46,7 +49,7 @@ async function validateDivision(tx: Tx, orgId: string, divisionId?: string | nul
 }
 
 export async function createShifts(tx: Tx, a: Access, data: z.output<typeof shiftInput>) {
-  if (data.shiftFrom === data.shiftTo) throw new ApiError("Beginn und Ende müssen unterschiedlich sein.");
+  if (data.shiftFrom === data.shiftTo && data.kind !== "NIGHT_DUTY") throw new ApiError(SAME_TIME);
   const schedule = await tx.schedule.findFirst({ where: { id: data.scheduleId, organizationId: a.orgId, deletedAt: null } });
   if (!schedule) throw new ApiError("Plan nicht gefunden.", 404);
   if (!schedule.branchId) throw new ApiError("Neue Schichten brauchen einen Standort. Bitte den Plan eines Standorts öffnen.", 409);
@@ -80,7 +83,7 @@ export async function updateShift(tx: Tx, a: Access, id: string, data: z.output<
     schedule = await ensureSchedule(tx, a.orgId, target.id, existing.schedule, existing.schedule);
   }
   const effective = { ...existing, ...fields, scheduleId: schedule.id, schedule };
-  if (effective.shiftFrom === effective.shiftTo) throw new ApiError("Beginn und Ende müssen unterschiedlich sein.");
+  if (effective.shiftFrom === effective.shiftTo && effective.kind !== "NIGHT_DUTY") throw new ApiError(SAME_TIME);
   if (effective.maxEmployees < existing.bookings.length) throw new ApiError("Die Schicht hat mehr Zuweisungen als Plätze.", 409);
   for (const booking of existing.bookings) {
     const warnings = await checkAssignment(tx, effective, booking.userId);

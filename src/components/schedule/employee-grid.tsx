@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
+import { creditedMinutes } from "@/lib/berlin";
 import type { ScheduleData, ShiftData, BookingUser } from "@/types/schedule";
 
 interface EmployeeGridProps {
@@ -28,24 +29,6 @@ function getInitials(firstName: string, lastName: string): string {
 }
 
 /**
- * Parse a time string "HH:mm" to minutes since midnight.
- */
-function timeToMinutes(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-/**
- * Calculate shift duration in hours.
- */
-function shiftDurationHours(shift: ShiftData): number {
-  const from = timeToMinutes(shift.shiftFrom);
-  let to = timeToMinutes(shift.shiftTo);
-  if (to <= from) to += 24 * 60; // overnight
-  return (to - from) / 60;
-}
-
-/**
  * Employee-centric schedule view.
  * Rows = employees, Columns = Mo-So.
  * Each cell shows the employee's shift(s) for that day.
@@ -60,7 +43,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
     },
   });
 
-  const shifts = data?.schedule?.shifts ?? [];
+  const shifts = useMemo(() => data?.schedule?.shifts ?? [], [data]);
 
   // Build employee rows
   const employees = useMemo(() => {
@@ -77,7 +60,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
         }
         const row = userMap.get(booking.userId)!;
         row.dayShifts[shift.dayOfWeek].push(shift);
-        row.totalHours += shiftDurationHours(shift);
+        row.totalHours += creditedMinutes(shift) / 60;
       }
     }
 
@@ -113,7 +96,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                 <th
                   key={idx}
                   className={cn(
-                    "border-r px-3 py-2 text-center text-xs font-semibold min-w-[100px]",
+                    "border-r px-3 py-2 text-center text-xs font-semibold min-w-[100px] print:min-w-0",
                     today && "bg-[var(--flaeche-heute)] text-primary"
                   )}
                 >
@@ -156,7 +139,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                   <td
                     key={day}
                     className={cn(
-                      "border-r px-2 py-1.5 align-middle text-center min-w-[100px]",
+                      "border-r px-2 py-1.5 align-middle text-center min-w-[100px] print:min-w-0",
                       today && "bg-primary/[0.03]"
                     )}
                   >
@@ -173,10 +156,10 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                               backgroundColor: shift.division?.color
                                 ? `${shift.division.color}18`
                                 : "#94a3b818",
-                              color: shift.division?.color ?? "#94a3b8",
+                              color: shift.division?.color ?? "var(--foreground)",
                             }}
                           >
-                            {shift.shiftFrom}-{shift.shiftTo}
+                            {shift.shiftFrom}–{shift.shiftTo}{shift.kind === "NIGHT_DUTY" && " Notdienst"}
                             {/* In der zusammengefuehrten Sicht steht der Standort dabei. */}
                             {!standort && shift.branch && (
                               <span className="block max-w-[110px] truncate text-[10px] text-muted-foreground">{shift.branch.name}</span>

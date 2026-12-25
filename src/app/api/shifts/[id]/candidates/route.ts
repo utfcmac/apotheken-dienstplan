@@ -1,6 +1,6 @@
 import { api, serial, ApiError } from "@/lib/api";
 import { assertCan, requireAccess } from "@/lib/access";
-import { assignableUserIds, checkAssignment, publicUser, shiftInclude } from "@/lib/planning";
+import { assignableUserIds, assignmentProblems, loadAssignmentData, publicUser, shiftInclude } from "@/lib/planning";
 
 /**
  * Wer diese Schicht uebernehmen kann. Admins waehlen aus allen aktiven
@@ -18,7 +18,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       const allowed = assignableUserIds(a);
       const people = await tx.organizationMember.findMany({ where: { organizationId: a.orgId, isActive: true, isActivated: true, ...(allowed ? { userId: { in: allowed } } : {}) }, include: { user: { select: publicUser } } });
       const members = [];
-      for (const person of people) if (!shift.bookings.some(b => b.userId === person.userId) && !(await checkAssignment(tx, shift, person.userId)).length) members.push(person);
+      const data = await loadAssignmentData(tx, a.orgId, [shift], people.map(p => p.userId));
+      for (const person of people) if (!shift.bookings.some(b => b.userId === person.userId) && !assignmentProblems(data, shift, person.userId).length) members.push(person);
       return { members: members.map(p => ({ id: p.id, userId: p.userId, role: p.role, user: p.user })) };
     });
   });

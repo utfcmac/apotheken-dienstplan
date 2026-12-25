@@ -33,10 +33,30 @@ export function rangeMinutes(from: string, to: string): number {
   const minutes = minuteOfDay(to) - minuteOfDay(from);
   return minutes < 0 ? minutes + 1440 : minutes;
 }
+/** Dauer einer Schicht; gleicher Beginn und Ende bedeutet 24 Stunden (Notdienst). */
+export function shiftMinutes(shift: { shiftFrom: string; shiftTo: string }): number {
+  return rangeMinutes(shift.shiftFrom, shift.shiftTo) || 1440;
+}
+type PausedShift = { shiftFrom: string; shiftTo: string; pauseOption: string; pauseValue: number };
+export function pauseMinutes(shift: PausedShift): number {
+  return shift.pauseOption === "PER_HOUR" ? Math.floor(shiftMinutes(shift) / 60) * shift.pauseValue : shift.pauseValue;
+}
+/** Dauer abzueglich Pause. */
+export function netMinutes(shift: PausedShift): number {
+  return Math.max(0, shiftMinutes(shift) - pauseMinutes(shift));
+}
+/** Minuten, die auf Plan- und Stundenkonto zaehlen. */
+export function creditedMinutes(shift: PausedShift & { creditMinutes?: number | null }): number {
+  return shift.creditMinutes ?? netMinutes(shift);
+}
+/** 1 = Montag ... 7 = Sonntag */
+export function weekdayOf(date: string): number {
+  return ((new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7) + 1;
+}
 export function shiftRange(shift: { dayOfWeek: number; shiftFrom: string; shiftTo: string; schedule: { year: number; weekNumber: number } }) {
   const date = weekDate(shift.schedule.year, shift.schedule.weekNumber, shift.dayOfWeek);
   const start = Date.parse(date + "T00:00:00Z") / 60000 + minuteOfDay(shift.shiftFrom);
-  return { date, start, end: start + rangeMinutes(shift.shiftFrom, shift.shiftTo) };
+  return { date, start, end: start + shiftMinutes(shift) };
 }
 export function overlaps(a: { start: number; end: number }, b: { start: number; end: number }) {
   return a.start < b.end && b.start < a.end;

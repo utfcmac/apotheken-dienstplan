@@ -1,46 +1,12 @@
 "use client";
 
-import {
-  Calendar,
-  Clock,
-  FileHeart,
-  Users,
-  Umbrella,
-  Building2,
-} from "lucide-react";
+import { Building2, Clock, Umbrella } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const sections = [
-  {
-    key: "schedule",
-    label: "Schichtplan",
-    icon: Calendar,
-  },
-  {
-    key: "time",
-    label: "Zeiterfassung",
-    icon: Clock,
-  },
-  {
-    key: "wishplan",
-    label: "Wunschplaene",
-    icon: FileHeart,
-  },
-  {
-    key: "employees",
-    label: "Mitarbeiter",
-    icon: Users,
-  },
-  {
-    key: "absences",
-    label: "Abwesenheiten",
-    icon: Umbrella,
-  },
-  {
-    key: "account",
-    label: "Account",
-    icon: Building2,
-  },
+  { key: "account", label: "Betrieb", icon: Building2 },
+  { key: "time", label: "Stundenkonto", icon: Clock },
+  { key: "absences", label: "Abwesenheiten", icon: Umbrella },
 ] as const;
 
 export type SettingsSection = (typeof sections)[number]["key"];

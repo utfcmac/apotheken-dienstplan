@@ -19,7 +19,7 @@ interface ConfirmDialogProps {
   open?: boolean;
   onOpenChange?: (value: boolean) => void;
   title: string;
-  /** Was genau passiert und was sich nicht rueckgaengig machen laesst. */
+  /** Was genau passiert und was sich nicht rückgängig machen laesst. */
   description: string;
   confirmLabel: string;
   onConfirm: () => void;

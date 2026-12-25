@@ -37,7 +37,7 @@ function leseZustand(): boolean {
   }
 }
 
-/** Gemeinsame Form aller Eintraege auf der Schiene. */
+/** Gemeinsame Form aller Einträge auf der Schiene. */
 function eintragKlassen(active: boolean, collapsed: boolean) {
   return cn(
     "relative flex items-center gap-3 rounded-[var(--radius)] py-2 text-[13.5px] font-medium transition-colors",

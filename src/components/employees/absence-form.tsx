@@ -207,11 +207,11 @@ function AbsenceEditor({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!categoryId) {
-      toast.error("Bitte eine Kategorie waehlen");
+      toast.error("Bitte eine Kategorie wählen");
       return;
     }
     if (days <= 0) {
-      toast.error("Ungueltige Datumsauswahl");
+      toast.error("Ungültige Datumsauswahl");
       return;
     }
     if (isEdit) {
@@ -271,7 +271,7 @@ function AbsenceEditor({
                 <Label>Mitarbeiter</Label>
                 <Select value={userId} onValueChange={setUserId}>
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Mitarbeiter waehlen" />
+                    <SelectValue placeholder="Mitarbeiter wählen" />
                   </SelectTrigger>
                   <SelectContent>
                     {employees.map((emp) => (
@@ -289,7 +289,7 @@ function AbsenceEditor({
               <Label>Kategorie</Label>
               <Select value={categoryId} onValueChange={setCategoryId}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Kategorie waehlen" />
+                  <SelectValue placeholder="Kategorie wählen" />
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((cat) => (
@@ -359,7 +359,7 @@ function AbsenceEditor({
 
           <DialogFooter className="mt-6">
             <div className="flex items-center gap-2 w-full">
-              {/* Genehmigen/Ablehnen nur mit dem Recht fuer genau diese Person */}
+              {/* Genehmigen/Ablehnen nur mit dem Recht für genau diese Person */}
               {isEdit && absence?.canDecide && absence.status === "PENDING" && (
                 <div className="flex gap-2 mr-auto">
                   <Button

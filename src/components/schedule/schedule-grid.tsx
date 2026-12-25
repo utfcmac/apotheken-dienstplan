@@ -10,6 +10,7 @@ import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { cn } from "@/lib/utils";
 import { json } from "@/components/workforce/client";
+import { PlanChecks } from "./plan-checks";
 import { ScheduleToolbar } from "./schedule-toolbar";
 import { ShiftCard } from "./shift-card";
 import { ShiftForm } from "./shift-form";
@@ -146,7 +147,6 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
         schedule={schedule}
         branch={branch}
         access={access}
-        isAdmin={!!member?.access?.isAdmin}
         divisionFilter={divisionFilter}
         onDivisionFilterChange={setDivisionFilter}
         wishFilterEnabled={wishFilterEnabled}
@@ -157,7 +157,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
 
       {canEdit && branch && !branch.plannable && (
         <p className="mb-4 rounded-[var(--radius)] border border-warn/40 bg-warn/[0.06] px-3 py-2 text-[13px]">
-          {branch.isActive ? "Dieser Standort ist noch keinem Kunden zugeordnet. Neue Schichten sind erst nach der Zuordnung unter Einsatzorte möglich." : "Dieser Standort ist inaktiv. Neue Schichten sind nicht möglich."}
+          Dieser Standort ist inaktiv. Neue Schichten sind nicht möglich.
         </p>
       )}
       {standort === "ohne" && (
@@ -165,6 +165,8 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
           Altbestand ohne Standort: Diese Schichten sind nur für die Administration sichtbar. Beim Bearbeiten einen Standort wählen, um sie zuzuordnen.
         </p>
       )}
+
+      {access?.planner && scheduleId && shifts.length > 0 && <PlanChecks scheduleId={scheduleId} />}
 
       {/* Employee filter bar */}
       {shifts.some((s) => s.bookings.length) && (

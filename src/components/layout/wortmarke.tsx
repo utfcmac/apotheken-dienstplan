@@ -1,7 +1,7 @@
 import { CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Name der Anwendung - an einer Stelle, damit er sich leicht aendern laesst. */
+/** Name der Anwendung - an einer Stelle, damit er sich leicht ändern laesst. */
 export const APP_NAME = "Apotheken-Dienstplan";
 
 export function Wortmarke({ className, nurZeichen = false }: { className?: string; nurZeichen?: boolean }) {

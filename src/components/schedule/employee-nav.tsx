@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { creditedMinutes } from "@/lib/berlin";
 import type { ShiftData } from "@/types/schedule";
 
 type OrgEmployee = {
@@ -37,16 +38,6 @@ function getInitials(firstName: string, lastName: string): string {
   return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 }
 
-/**
- * Calculate total shift hours for an employee from booked shifts.
- * Handles HH:MM format.
- */
-function calcShiftHours(from: string, to: string): number {
-  const [fh, fm] = from.split(":").map(Number);
-  const [th, tm] = to.split(":").map(Number);
-  return (th * 60 + tm - (fh * 60 + fm)) / 60;
-}
-
 export function EmployeeNav({
   shifts,
   selectedEmployeeId,
@@ -70,7 +61,7 @@ export function EmployeeNav({
   const employeeHours = useMemo(() => {
     const hours: Record<string, number> = {};
     for (const shift of shifts) {
-      const shiftDuration = calcShiftHours(shift.shiftFrom, shift.shiftTo);
+      const shiftDuration = creditedMinutes(shift) / 60;
       for (const booking of shift.bookings) {
         hours[booking.userId] = (hours[booking.userId] ?? 0) + shiftDuration;
       }

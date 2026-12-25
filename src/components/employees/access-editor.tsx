@@ -39,7 +39,7 @@ function geändert(date: string) {
 
 /**
  * Freigaben einer Person: Standorte mit einzelnen Rechten und - bei Managern -
- * zugeordnete Mitarbeitende. Nur fuer Admins; der Server prueft jede Aenderung
+ * zugeordnete Mitarbeitende. Nur für Admins; der Server prueft jede Aenderung
  * und wendet sie sofort auf Anfragen und Echtzeitverbindungen an.
  */
 export function AccessEditor({ memberId }: { memberId: string }) {
@@ -189,7 +189,7 @@ function RechteZeile<K extends string>({
 }) {
   const [offen, setOffen] = useState(false);
   const [entwurf, setEntwurf] = useState<K[]>(rights);
-  const geaendert = entwurf.join() !== rights.join();
+  const geändert = entwurf.join() !== rights.join();
   const label = (key: K) => options.find((o) => o.key === key)?.label ?? key;
 
   return (
@@ -229,10 +229,10 @@ function RechteZeile<K extends string>({
           </div>
           <RechteAuswahl options={options} value={entwurf} normalize={normalize} onChange={setEntwurf} disabled={pending} />
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={!geaendert || !entwurf.length || pending} onClick={() => { void onSave(entwurf).then((ok) => { if (ok) setOffen(false); }); }}>
+            <Button size="sm" disabled={!geändert || !entwurf.length || pending} onClick={() => { void onSave(entwurf).then((ok) => { if (ok) setOffen(false); }); }}>
               Änderung speichern
             </Button>
-            {geaendert && <Button size="sm" variant="ghost" onClick={() => setEntwurf(rights)}>Verwerfen</Button>}
+            {geändert && <Button size="sm" variant="ghost" onClick={() => setEntwurf(rights)}>Verwerfen</Button>}
             {!entwurf.length && <p className="self-center text-xs text-muted-foreground">Ohne Rechte bitte „{entziehenLabel}“ verwenden.</p>}
           </div>
         </div>
@@ -270,7 +270,7 @@ function RechteAuswahl<K extends string>({ options, value, normalize, onChange, 
   );
 }
 
-/** Neue Freigabe: Ziel waehlen, Umfang per Voreinstellung - Feinheiten danach ueber "Rechte ändern". */
+/** Neue Freigabe: Ziel wählen, Umfang per Voreinstellung - Feinheiten danach über "Rechte ändern". */
 function Hinzufuegen<K extends string>({ label, presets, pending, onAdd, children }: { label: string; presets: Preset<K>[]; pending: boolean; onAdd: (id: string, rights: K[]) => Promise<boolean>; children: React.ReactNode }) {
   const [ziel, setZiel] = useState("");
   const [umfang, setUmfang] = useState(0);

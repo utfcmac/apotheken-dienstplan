@@ -52,6 +52,8 @@ export type ShiftData = {
   scheduleId: string;
   divisionId: string | null;
   dayOfWeek: number;
+  kind: "REGULAR" | "NIGHT_DUTY";
+  creditMinutes: number | null;
   shiftFrom: string;
   shiftTo: string;
   maxEmployees: number;

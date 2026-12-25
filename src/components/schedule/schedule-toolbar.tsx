@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getISOWeek } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Table2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Printer, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { weekDate } from "@/lib/berlin";
 import { formatDateShort, formatKW, getCurrentKW, getWeekDates } from "@/lib/utils/calendar";
 import type { ScheduleAccess, ScheduleData, ScheduleResponse } from "@/types/schedule";
+import { AutoPlan, CopyWeek } from "./week-tools";
 import { BriefingButton, DivisionFilter, OptionsMenu, VisibilityToggle } from "./schedule-options";
 import { ViewSwitcher } from "./view-switcher";
 import { WishFilterToggle } from "./wish-plan";
@@ -21,7 +22,6 @@ interface ScheduleToolbarProps {
   schedule: ScheduleData | null;
   branch: ScheduleResponse["branch"];
   access?: ScheduleAccess;
-  isAdmin: boolean;
   divisionFilter: string | null;
   onDivisionFilterChange: (divisionId: string | null) => void;
   wishFilterEnabled: boolean;
@@ -58,7 +58,6 @@ export function ScheduleToolbar({
   schedule,
   branch,
   access,
-  isAdmin,
   divisionFilter,
   onDivisionFilterChange,
   wishFilterEnabled,
@@ -153,6 +152,8 @@ export function ScheduleToolbar({
             <DivisionFilter scheduleId={schedule.id} divisionFilter={divisionFilter} onDivisionFilterChange={onDivisionFilterChange} />
             {access?.handleRequests && <WishFilterToggle enabled={wishFilterEnabled} onToggle={onWishFilterChange} wishCount={openWishCount} />}
             {access?.publish && <VisibilityToggle scheduleId={schedule.id} isPublic={schedule.isPublic} />}
+            {access?.edit && shifts.length > 0 && <CopyWeek scheduleId={schedule.id} />}
+            {access?.edit && offenePlätze > 0 && <AutoPlan scheduleId={schedule.id} />}
             {onAddShift && (
               <Button size="sm" className="gap-1.5" onClick={onAddShift}>
                 <Plus className="size-3.5" />
@@ -181,6 +182,9 @@ export function ScheduleToolbar({
                   </Link>
                 </Button>
                 <p className="app-label pt-1">Weitere Werkzeuge</p>
+                <Button variant="outline" size="sm" className="w-full justify-start gap-1.5" asChild>
+                  <Link href={`/schedule/employee/${formatKW(weekNumber, year)}${suffix}`}><Printer className="size-3.5" />Druckansicht</Link>
+                </Button>
                 <BriefingButton scheduleId={schedule.id} isManager={!!access?.edit} />
                 {access?.viewTime && standort !== "ohne" && (
                   <Button variant="outline" size="sm" className="w-full justify-start gap-1.5" asChild>

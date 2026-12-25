@@ -3,6 +3,8 @@ import { api, body, requireMember, serial, ApiError } from "@/lib/api";
 import { assertCan, requireAccess } from "@/lib/access";
 import { assign, assignableUserIds, notify } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
+import { db } from "@/lib/db";
+import { planIssues } from "@/lib/plan-checks";
 
 const input = z.object({ shiftId: z.string().min(1), userId: z.string().min(1) });
 
@@ -20,7 +22,9 @@ export async function POST(request: Request) {
       return assign(tx, a, data.shiftId, data.userId);
     });
     emitToBranch(a.orgId, shift.schedule.branchId, "booking:changed", [data.userId]);
-    return { booking };
+    // Hinweise blockieren nicht - die Planung entscheidet.
+    const warnings = (await planIssues(db, a, shift.schedule, data.userId)).map((i) => i.text);
+    return { booking, warnings };
   });
 }
 

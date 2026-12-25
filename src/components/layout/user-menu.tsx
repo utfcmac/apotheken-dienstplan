@@ -1,8 +1,10 @@
 "use client";
 
 import { signOut } from "next-auth/react";
+import { useState } from "react";
 import { useTheme } from "next-themes";
-import { LogOut, Moon, Sun } from "lucide-react";
+import { PasswordDialog } from "./password-dialog";
+import { KeyRound, LogOut, Moon, Sun } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +29,7 @@ export function UserMenu({
 }) {
   const { data: member } = useCurrentMember();
   const { theme, setTheme } = useTheme();
+  const [password, setPassword] = useState(false);
 
   const firstName = member?.user.firstName ?? "";
   const lastName = member?.user.lastName ?? "";
@@ -34,6 +37,8 @@ export function UserMenu({
   const fullName = `${firstName} ${lastName}`.trim();
 
   return (
+    <>
+    <PasswordDialog open={password} onOpenChange={setPassword} />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -111,6 +116,10 @@ export function UserMenu({
           )}
           {theme === "dark" ? "Hellmodus" : "Dunkelmodus"}
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPassword(true)}>
+          <KeyRound className="mr-2 size-4" />
+          Passwort ändern
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => signOut({ callbackUrl: "/login" })}
@@ -121,5 +130,6 @@ export function UserMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }

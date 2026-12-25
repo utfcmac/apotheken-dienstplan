@@ -10,7 +10,6 @@ import {
   SettingsSidebar,
   type SettingsSection,
 } from "@/components/settings/settings-sidebar";
-import { ScheduleSettings } from "@/components/settings/schedule-settings";
 import { TimeSettings } from "@/components/settings/time-settings";
 import { AbsenceSettings } from "@/components/settings/absence-settings";
 import { AccountSettings } from "@/components/settings/account-settings";
@@ -22,20 +21,17 @@ type SettingsResponse = {
     id: string;
     name: string;
     address: string | null;
-    nameFormat: string;
   };
   timeSettings: {
-    whoCanUse: string;
-    watchAutoStop: boolean;
-    warningsEnabled: boolean;
-    warningsMaxHours: number;
-    useCategories: boolean;
+    balanceSource: string;
   };
   absenceCategories: {
     id: string;
     name: string;
     color: string;
     isPaid: boolean;
+    isVacation: boolean;
+    usesBalance: boolean;
   }[];
   holidays: {
     id: string;
@@ -52,7 +48,7 @@ export default function SettingsPage() {
   const queryClient = useQueryClient();
   const { data: currentMember, isLoading: memberLoading } = useCurrentMember();
   const [activeSection, setActiveSection] =
-    useState<SettingsSection>("schedule");
+    useState<SettingsSection>("account");
 
   const isAdmin =
     currentMember?.role === "OWNER" || currentMember?.role === "ADMIN";
@@ -111,7 +107,7 @@ export default function SettingsPage() {
         <ShieldAlert className="size-12 text-muted-foreground/50" />
         <h2 className="text-xl font-semibold">Zugriff verweigert</h2>
         <p className="text-sm text-muted-foreground">
-          Nur Administratoren und Inhaber koennen die Einstellungen bearbeiten.
+          Nur Administratoren und Inhaber können die Einstellungen bearbeiten.
         </p>
       </div>
     );
@@ -160,7 +156,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Einstellungen</h1>
         <p className="text-sm text-muted-foreground">
-          Organisation und Systemeinstellungen verwalten
+          Betrieb, Stundenkonto und Abwesenheiten
         </p>
       </div>
 
@@ -182,67 +178,20 @@ export default function SettingsPage() {
             }
             className="w-full rounded-md border bg-background px-3 py-2 text-sm mb-4"
           >
-            <option value="schedule">Schichtplan</option>
-            <option value="time">Zeiterfassung</option>
-            <option value="wishplan">Wunschplaene</option>
-            <option value="employees">Mitarbeiter</option>
+            <option value="time">Stundenkonto</option>
             <option value="absences">Abwesenheiten</option>
-            <option value="account">Account</option>
+            <option value="account">Betrieb</option>
           </select>
         </div>
 
         {/* Content area */}
         <div className="flex-1 min-w-0">
-          {activeSection === "schedule" && (
-            <ScheduleSettings
-              nameFormat={data.organization.nameFormat}
-              onUpdate={handleUpdate}
-              isSaving={updateMutation.isPending}
-            />
-          )}
-
           {activeSection === "time" && (
             <TimeSettings
               timeSettings={data.timeSettings}
               onUpdate={handleUpdate}
               isSaving={updateMutation.isPending}
             />
-          )}
-
-          {activeSection === "wishplan" && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-xl font-semibold">Wunschplaene</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Einstellungen fuer Wunschplaene
-                </p>
-              </div>
-              <Card className="flex flex-col items-center justify-center p-12 text-center">
-                <p className="text-lg font-medium">Bald verfuegbar</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Die Einstellungen fuer Wunschplaene werden in einem zukuenftigen
-                  Update hinzugefuegt.
-                </p>
-              </Card>
-            </div>
-          )}
-
-          {activeSection === "employees" && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-xl font-semibold">Mitarbeiter</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Mitarbeiter-Einstellungen
-                </p>
-              </div>
-              <Card className="flex flex-col items-center justify-center p-12 text-center">
-                <p className="text-lg font-medium">Bald verfuegbar</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Weitere Mitarbeiter-Einstellungen werden in einem zukuenftigen
-                  Update hinzugefuegt.
-                </p>
-              </Card>
-            </div>
           )}
 
           {activeSection === "absences" && (

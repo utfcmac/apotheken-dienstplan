@@ -37,10 +37,9 @@ export async function GET(_request: Request, context: Context) {
   });
 }
 
-const updateEmployeeSchema = z.object({
+const updateEmployeeSchema = z.strictObject({
   position: z.string().max(100).optional(),
   employmentType: z.string().max(100).optional(),
-  targetHoursPerWeek: z.number().min(0).max(80).optional(),
   qualifications: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
   isActive: z.boolean().optional(),
   firstName: z.string().min(1).optional(),
@@ -59,8 +58,8 @@ export async function PATCH(request: Request, context: Context) {
     const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId } });
     const self = target?.userId === a.userId;
     if (!target || (!a.isAdmin && !self && !canStaff(a, "VIEW_PROFILE", target.userId))) throw new ApiError("Nicht gefunden.", 404);
-    const { position, employmentType, targetHoursPerWeek, qualifications, isActive } = data;
-    const personnel = [position, employmentType, targetHoursPerWeek, qualifications].some((v) => v !== undefined);
+    const { position, employmentType, qualifications, isActive } = data;
+    const personnel = [position, employmentType, qualifications].some((v) => v !== undefined);
     const contact = [data.firstName, data.lastName, data.email, data.phone, data.nickname].some((v) => v !== undefined);
     if (personnel && !canStaff(a, "EDIT_PROFILE", target.userId)) throw new ApiError("Stammdaten darf nur ändern, wer dafür freigegeben ist.", 403);
     if (contact && !a.isAdmin && !self) throw new ApiError("Kontaktdaten ändern nur die Person selbst oder die Administration.", 403);
@@ -68,9 +67,9 @@ export async function PATCH(request: Request, context: Context) {
       if (!a.isAdmin) throw new ApiError("Nur die Administration aktiviert oder deaktiviert Konten.", 403);
       if (isActive === false && (self || target.role === "OWNER")) throw new ApiError("Eigenes Konto und Inhaber können nicht deaktiviert werden.", 400);
     }
-    if (data.email && await db.user.findFirst({ where: { email: data.email.toLowerCase(), NOT: { id: target.userId } } })) throw new ApiError("Email already in use", 409);
+    if (data.email && await db.user.findFirst({ where: { email: data.email.toLowerCase(), NOT: { id: target.userId } } })) throw new ApiError("Diese E-Mail-Adresse wird bereits verwendet.", 409);
     const updated = await db.$transaction(async (tx) => {
-      if (personnel || isActive !== undefined) await tx.organizationMember.update({ where: { id }, data: { position, employmentType, targetHoursPerWeek, qualifications, isActive } });
+      if (personnel || isActive !== undefined) await tx.organizationMember.update({ where: { id }, data: { position, employmentType, qualifications, isActive } });
       return tx.user.update({
         where: { id: target.userId },
         data: {

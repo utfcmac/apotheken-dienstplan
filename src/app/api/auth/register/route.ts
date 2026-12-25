@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { regenerateHolidays } from "@/lib/holiday-calendar";
 import { DEFAULT_ABSENCE_CATEGORIES } from "@/lib/defaults";
 import { isRegistrationOpen, passwordSchema } from "@/lib/security";
 
@@ -77,6 +78,8 @@ export async function POST(req: Request) {
 
     return { user, org };
   });
+
+  await regenerateHolidays(result.org.id, "DE", null);
 
   return NextResponse.json(
     { userId: result.user.id, orgId: result.org.id },

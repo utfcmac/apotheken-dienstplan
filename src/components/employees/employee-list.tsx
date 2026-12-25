@@ -47,7 +47,7 @@ type Employee = {
     nickname: string | null;
     profileImage: string | null;
   };
-  /** Personalrechte der angemeldeten Person fuer diese Person; null fuer Admins. */
+  /** Personalrechte der angemeldeten Person für diese Person; null für Admins. */
   rights: string[] | null;
 };
 

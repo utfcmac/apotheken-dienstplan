@@ -97,7 +97,7 @@ export function EmployeeForm() {
       (r) => r.firstName.trim() && r.lastName.trim() && r.email.trim()
     );
     if (!valid) {
-      toast.error("Bitte alle Pflichtfelder ausfuellen");
+      toast.error("Bitte alle Pflichtfelder ausfüllen");
       return;
     }
 
@@ -198,7 +198,7 @@ export function EmployeeForm() {
             onClick={addRow}
           >
             <Plus className="size-4" />
-            Weiteren hinzufuegen
+            Weiteren hinzufügen
           </Button>
 
           <DialogFooter className="mt-6">

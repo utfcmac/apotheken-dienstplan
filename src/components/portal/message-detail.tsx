@@ -117,7 +117,7 @@ export function MessageDetail() {
       <div className="flex-1">
         <Button variant="ghost" onClick={() => router.push("/portal/inbox")} className="gap-2 mb-4">
           <ArrowLeft className="size-4" />
-          Zurueck
+          Zurück
         </Button>
         <p className="text-muted-foreground">Nachricht nicht gefunden.</p>
       </div>
@@ -133,7 +133,7 @@ export function MessageDetail() {
       {/* Back button */}
       <Button variant="ghost" onClick={() => router.push("/portal/inbox")} className="gap-2 mb-4">
         <ArrowLeft className="size-4" />
-        Zurueck
+        Zurück
       </Button>
 
       <div className="app-panel p-6">
@@ -215,7 +215,7 @@ export function MessageDetail() {
             onClick={() => trashMutation.mutate()}
           >
             <Trash2 className="size-4" />
-            Loeschen
+            Löschen
           </Button>
         </div>
 

@@ -108,7 +108,7 @@ export function navGroups(me?: CurrentMember): NavGroup[] {
     {
       title: "Organisation",
       items: [
-        ...(can.locations ? [{ key: "divisions", href: "/divisions", label: "Einsatzorte", icon: Building2 }] : []),
+        ...(can.locations ? [{ key: "divisions", href: "/divisions", label: "Standorte", icon: Building2 }] : []),
         { key: "reporting", href: "/reporting", label: "Auswertung", icon: BarChart3 },
         { key: "portal", href: "/portal/inbox", label: "Nachrichten", icon: MessageSquare, badge: "unread" as const },
       ],
@@ -116,7 +116,7 @@ export function navGroups(me?: CurrentMember): NavGroup[] {
   ];
 }
 
-/** Fuss der Seitenleiste: Einstellungen nur fuer die Administration. */
+/** Fuss der Seitenleiste: Einstellungen nur für die Administration. */
 export function navFooterItems(me?: CurrentMember): NavItem[] {
   return isAdmin(me?.role)
     ? [{ key: "settings", href: "/settings", label: "Einstellungen", icon: Settings }]
@@ -140,7 +140,7 @@ export function mobileNavItems(me?: CurrentMember): NavItem[] {
 }
 
 /**
- * Titel fuer Unterseiten, die keinen eigenen Navigationspunkt haben.
+ * Titel für Unterseiten, die keinen eigenen Navigationspunkt haben.
  * Laengere Pfade stehen vor kuerzeren, damit der erste Treffer passt.
  */
 const weitereTitel: [string, string][] = [
@@ -151,7 +151,7 @@ const weitereTitel: [string, string][] = [
   ["/settings", "Einstellungen"],
 ];
 
-/** Name der aktuellen Seite fuer die Kopfschiene. */
+/** Name der aktuellen Seite für die Kopfschiene. */
 export function seitenTitel(pathname: string, me?: CurrentMember): string {
   for (const group of navGroups(me)) {
     for (const item of group.items) {

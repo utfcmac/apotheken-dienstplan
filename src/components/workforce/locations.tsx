@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
+import { DEFAULT_OPENING_HOURS } from "@/lib/defaults";
+import type { OpeningHours } from "@/lib/checks";
+import { newRule, OpeningHoursEditor, StaffingRulesEditor, WEEKDAYS, type RuleDraft } from "./branch-rules";
 import { json, useAction, ErrorMessage } from "./client";
 
 type Location = {
@@ -16,9 +19,11 @@ type Location = {
   notes: string | null;
   positions: string[];
   isActive: boolean;
+  openingHours: OpeningHours;
+  staffingRules: RuleDraft[];
 };
 
-/** Standorte. Anlegen und Aendern nur fuer Admins - die Pruefung liegt auf dem Server. */
+/** Standorte. Anlegen und Ändern nur für Admins - die Pruefung liegt auf dem Server. */
 export function Locations() {
   const query = useQuery({ queryKey: ["branches"], queryFn: () => json<{ branches: Location[] }>("/api/branches") });
   const action = useAction();
@@ -26,7 +31,14 @@ export function Locations() {
   const admin = !!me?.access.isAdmin;
   // undefined: Formular zu, null: neuer Standort
   const [edit, setEdit] = useState<Location | null | undefined>();
+  const [hours, setHours] = useState<OpeningHours>({}), [rules, setRules] = useState<RuleDraft[]>([]);
   const branches = query.data?.branches ?? [];
+
+  function bearbeiten(b: Location | null) {
+    setHours(b ? b.openingHours : DEFAULT_OPENING_HOURS);
+    setRules(b ? b.staffingRules : [newRule()]);
+    setEdit(b);
+  }
 
   async function speichern(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,6 +55,8 @@ export function Locations() {
           notes: d.get("notes"),
           positions: String(d.get("positions")).split(",").map((s) => s.trim()).filter(Boolean),
           isActive: d.get("isActive") === "on",
+          openingHours: hours,
+          rules: rules.map(({ qualification, minCount, days, timeFrom, timeTo }) => ({ qualification, minCount, days, timeFrom, timeTo })),
         },
         message: edit ? "Standort gespeichert" : "Standort angelegt",
       })
@@ -54,7 +68,7 @@ export function Locations() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[16px] font-semibold tracking-[-0.02em]">Standorte</h2>
-        {admin && <Button onClick={() => setEdit(null)}>Standort anlegen</Button>}
+        {admin && <Button onClick={() => bearbeiten(null)}>Standort anlegen</Button>}
       </div>
       <ErrorMessage error={query.error} />
 
@@ -65,6 +79,8 @@ export function Locations() {
             <label>Adresse<Input name="address" defaultValue={edit?.address || ""} maxLength={500} /></label>
             <label>Treffpunkt<Input name="meetingPoint" defaultValue={edit?.meetingPoint || ""} maxLength={500} /></label>
             <label>Tätigkeiten (durch Komma getrennt)<Input name="positions" defaultValue={edit?.positions.join(", ")} /></label>
+            <OpeningHoursEditor value={hours} onChange={setHours} />
+            <StaffingRulesEditor value={rules} onChange={setRules} />
             <label className="sm:col-span-2">Hinweise<Textarea name="notes" defaultValue={edit?.notes || ""} maxLength={2000} /></label>
             <label className="flex items-center gap-2 sm:col-span-2"><input name="isActive" type="checkbox" defaultChecked={edit?.isActive ?? true} />Aktiver Standort</label>
             <div className="flex gap-2">
@@ -81,8 +97,10 @@ export function Locations() {
             <Card className="p-4" key={b.id}>
               <div className="flex justify-between gap-3">
                 <h3 className="text-[14px] font-semibold tracking-[-0.02em]">{b.name}{!b.isActive ? " (inaktiv)" : ""}</h3>
-                {admin && <Button size="sm" variant="outline" onClick={() => setEdit(b)}>Bearbeiten</Button>}
+                {admin && <Button size="sm" variant="outline" onClick={() => bearbeiten(b)}>Bearbeiten</Button>}
               </div>
+              <p className="tabular text-sm">{WEEKDAYS.map((name, i) => { const spans = b.openingHours[String(i + 1)]; return spans?.length ? <span key={name} className="mr-3 inline-block">{name} {spans.map((s) => s.join("–")).join(", ")}</span> : null; })}</p>
+              {b.staffingRules.length > 0 && <p className="text-sm text-muted-foreground">Mindestens {b.staffingRules.map((r) => `${r.minCount} ${r.qualification ?? "Personen"}`).join(", ")}</p>}
               {b.address && <p>{b.address}</p>}
               {b.meetingPoint && <p className="text-sm">Treffpunkt: {b.meetingPoint}</p>}
               {b.positions.length > 0 && <p className="text-sm text-muted-foreground">{b.positions.join(", ")}</p>}
