@@ -20,6 +20,8 @@ cd android
 ```
 Mit `DIENSTPLAN_URL`, `DIENSTPLAN_EMAIL` und `DIENSTPLAN_PASSWORD` läuft zusätzlich ein Test gegen einen echten Server – nur mit Beispieldaten benutzen, er bestätigt eine Schicht.
 
+GitHub baut und prüft die App bei jeder Änderung in `android/` (`.github/workflows/android.yml`). Die fertige APK und Bilder aller Ansichten hängen sieben Tage am jeweiligen Lauf unter „Actions“.
+
 ## Entwicklung
 Schnellstart auf dem Mac mit Datenbank, Beispielapotheke und Emulator: `scripts/lokal-server.sh` und `scripts/lokal-app.sh`, siehe [ANLEITUNG.md](ANLEITUNG.md).
 

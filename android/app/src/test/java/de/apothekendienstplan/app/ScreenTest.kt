@@ -89,7 +89,7 @@ class ScreenTest {
         compose.onNodeWithContentDescription("1 Anfrage", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Ja, ich kann").performClick()
         assertEquals(0, sent.size)
-        picture("einspringen-nachfrage")
+        compose.onNode(isDialog()).captureRoboImage("build/bilder/einspringen-nachfrage.png")
         compose.onNodeWithText("Übernehmen").performClick()
         compose.onNodeWithText("Nein").performClick()
         compose.onNodeWithText("Abbrechen").performClick()

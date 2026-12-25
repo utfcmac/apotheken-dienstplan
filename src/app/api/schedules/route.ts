@@ -60,7 +60,8 @@ export async function GET(request: Request) {
       // Zusammengefuehrte Sicht: eigene veroeffentlichte Schichten plus alles, was Freigaben zeigen.
       const view = branchIds(a, "VIEW_SCHEDULE"), request = branchIds(a, "REQUEST_SHIFTS");
       const manager = a.role === "MANAGER";
-      const scope: Prisma.ShiftWhereInput[] = a.isAdmin ? [{}] : [
+      // Admins sehen alles. Kein leerer Eintrag in OR: den wertet Prisma als "nichts".
+      const scope: Prisma.ShiftWhereInput[] | undefined = a.isAdmin ? undefined : [
         { schedule: { isPublic: true }, bookings: { some: { userId: a.userId } } },
         ...(view?.length ? [{ schedule: { branchId: { in: view }, ...(manager ? {} : { isPublic: true }) } }] : []),
         ...(request?.length ? [{ schedule: { branchId: { in: request }, isPublic: true } }] : []),

@@ -133,6 +133,8 @@ async function everyday(t: TestContext, call: (path: string, method: string, tok
   const mon = await make(1), wed = await make(3, { shiftFrom: "20:00", shiftTo: "08:00", kind: "NIGHT_DUTY" });
   await admin.request("/api/schedules/" + plan.id, "PATCH", { isPublic: true });
   for (const s of [mon, wed]) await admin.request("/api/shifts/" + s.id + "/replacements", "POST", { mode: "ask", userIds: [users.apoC.id] });
+  const merged = (await admin.request("/api/schedules?kw=" + week.weekNumber + "&year=" + week.year)).schedule.shifts.map((s: any) => s.id);
+  check(merged.includes(mon.id) && merged.includes(wed.id), "week view without a location shows all shifts to the management");
   const { offers } = await start();
   check(offers.length === 2 && offers[0].date === monday && offers[0].from === "08:00" && offers[0].branch.name === "Rosen-Apotheke" && !offers[0].endsNextDay && offers[1].endsNextDay && offers[1].nightDuty, "app shows requests to step in");
   check(await until(() => pushes(address).some((p) => open(p.message.data.n, key).title === "Kannst du einspringen?")), "request to step in reaches the phone");

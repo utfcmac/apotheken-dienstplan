@@ -65,11 +65,31 @@ Jede Person stellt das selbst ein: unten auf den eigenen Namen, dann **Benachric
 Gründe von Abwesenheiten und Inhalte persönlicher Nachrichten verlassen den Dienstplan dabei nicht.
 
 ## Android-App
-Die App zeigt Mitarbeitenden ihre veröffentlichten Schichten der nächsten 60 Tage, auch ohne Netz, und lässt sie bestätigen. Angemeldet wird sich mit der Adresse des Dienstplans und denselben Zugangsdaten wie im Browser.
+Mitarbeitende können in der App:
+- ihre veröffentlichten Schichten der nächsten 60 Tage sehen (auch ohne Netz) und bestätigen,
+- auf „Kannst du einspringen?“ antworten; eine Zusage teilt sofort ein,
+- Urlaub und andere Abwesenheiten beantragen, offene Anträge zurückziehen und den Resturlaub sehen,
+- ein- und ausstempeln, mit Pausen. Das braucht Internet, es zählt die Uhrzeit des Servers. Vergessene Stempel korrigiert man im Browser.
+
+Planen, Genehmigen und Auswerten geht nur im Browser.
+ Angemeldet wird sich mit der Adresse des Dienstplans und denselben Zugangsdaten wie im Browser.
 
 - Der Server muss vom Handy aus über **https** mit einem gültigen Zertifikat erreichbar sein. Mit `DOMAIN="localhost"` geht das nicht.
 - Die Testversion („Dienstplan Test“) erlaubt zusätzlich `http://`-Adressen, nur zum Ausprobieren im eigenen Netz.
 - Handy verloren? Im Browser auf den eigenen Namen, dann **Handys mit der App**. Ein neues Passwort meldet alle Handys ab, nach 60 Tagen ohne Nutzung endet die Anmeldung von selbst.
+
+### Benachrichtigungen in der App einrichten (freiwillig)
+Ohne diese Schritte funktioniert die App, meldet sich aber nicht von selbst.
+1. Unter https://console.firebase.google.com ein Projekt anlegen. Google Analytics wird nicht gebraucht.
+2. Im Projekt eine **Android-App** hinzufügen. Paketname der Testversion: `de.apothekendienstplan.app.test`, der späteren richtigen App: `de.apothekendienstplan.app`. Die angebotene Datei `google-services.json` herunterladen; sie kommt nicht in die App.
+3. In den Projekteinstellungen unter **Dienstkonten** einen neuen privaten Schlüssel erzeugen. **Diese Datei ist geheim:** nicht verschicken, nicht hochladen.
+4. In der `.env` auf dem Server eintragen und den Server neu starten:
+   - `FIREBASE_SERVICE_ACCOUNT`: Inhalt der Schlüsseldatei als eine Zeile. Unter Linux: `base64 -w0 datei.json`, auf dem Mac: `base64 -i datei.json`
+   - `FIREBASE_APP_ID`: in `google-services.json` der Wert `mobilesdk_app_id`
+   - `FIREBASE_API_KEY`: in `google-services.json` der Wert `current_key`
+5. In der App erscheint danach die Frage „Benachrichtigungen einschalten?“. Beim Einschalten kommt eine Probenachricht.
+
+Titel und Text sind verschlüsselt, den Schlüssel kennen nur der Server und das jeweilige Handy. Google sieht, dass und wann ein Handy eine Nachricht bekommt, aber nicht was darin steht. Handys ohne Google-Play-Dienste bekommen keine Benachrichtigungen.
 
 ## So rechnen die Konten
 - Tagessoll = Wochenstunden geteilt durch die Zahl der Arbeitstage, nur an vereinbarten Arbeitstagen.
