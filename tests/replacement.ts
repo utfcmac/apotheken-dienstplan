@@ -69,7 +69,7 @@ export async function replacementTests(t: TestContext) {
   check((await admin.request("/api/periods", "POST", { ics })).created === 1 && (await admin.request("/api/periods", "POST", { ics })).created === 0, "school holidays import once");
   await a.request("/api/periods", "POST", { kind: "BLOCKED", name: "x", from: day(1), to: day(1) }, 403);
   const year = await admin.request("/api/absences/overview?year=" + day(3).slice(0, 4)), mine = await b.request("/api/absences/overview?year=" + day(3).slice(0, 4));
-  check(year.people.length === 5 && year.people.find((p: any) => p.userId === users.apoC.id).vacation.remaining === 9 && year.periods.some((p: any) => p.name === "Winterferien" && p.to.endsWith("-02-05")), "year overview with vacation and school holidays");
+  check(year.people.length === 5 && year.people.find((p: any) => p.userId === users.apoC.id).vacation.remaining === 9 && year.schulferien.ferien.some((p: any) => p.name === "Winterferien" && p.to.endsWith("-02-05")), "year overview with vacation and school holidays");
   check(mine.people.length === 1 && mine.people[0].userId === users.apoB.id, "employees only see themselves in the year overview");
 
   // Kalender-Abo: Entwurf unsichtbar

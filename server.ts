@@ -7,6 +7,7 @@ import { db } from "./src/lib/db";
 import { CLIENT_ADDRESS, clientAddress } from "./src/lib/client-address";
 import { deliverPending } from "./src/lib/delivery";
 import { extendHolidays } from "./src/lib/holiday-calendar";
+import { refreshSchoolHolidays } from "./src/lib/schulferien-laden";
 import { isLoginValid } from "./src/lib/access-end";
 import { allowedRooms, type RealtimeSession } from "./src/lib/realtime";
 import { announceSetupCode, configProblem } from "./src/lib/setup";
@@ -201,6 +202,11 @@ app.prepare().then(async () => {
   const feiertage = () => void extendHolidays().catch((error) => console.error("Feiertage konnten nicht ergaenzt werden", error));
   feiertage();
   setInterval(feiertage, 24 * 60 * 60_000).unref();
+
+  // Schulferien: woechentlich auffrischen, nach einem Fehlschlag am naechsten Tag erneut.
+  const schulferien = () => void refreshSchoolHolidays().catch((error) => console.error("Schulferien konnten nicht geladen werden", error));
+  schulferien();
+  setInterval(schulferien, 24 * 60 * 60_000).unref();
 
   // Neue Nachrichten per Push und E-Mail zustellen.
   setInterval(() => void deliverPending().catch((error) => console.error("Zustellung fehlgeschlagen", error)), 5_000).unref();

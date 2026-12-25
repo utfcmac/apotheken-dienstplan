@@ -7,12 +7,14 @@ import { AlertTriangle, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorMessage, json } from "@/components/workforce/client";
 import { berlinDate, isoWeek } from "@/lib/berlin";
+import type { FerienAnzeige } from "@/lib/schulferien";
 import { monatAm, monatText, planPfad, wocheAm, wocheText } from "@/lib/plan-zeitraum";
 import { dayNames } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
 import type { ShiftData } from "@/types/schedule";
 import { BesetzungsBand, useBesetzung, type BesetzungAnzeige } from "./besetzungskurve";
 import { BranchIssues } from "./branch-issues";
+import { FerienHinweis, FerienWoche } from "./ferien-streifen";
 import { MonthPrint } from "./month-print";
 import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
 import { TAG_ABSTAND, usePlanFilter, useSprungZumTag } from "./plan-rahmen";
@@ -32,6 +34,7 @@ export type MonthPlan = {
   totals: { shifts: number; missing: number; draftShifts: number };
   access: { planner: boolean; edit: boolean; publish: boolean; handleRequests: boolean; manageIssues: boolean; viewTime: boolean };
   issuesOpen: number | null;
+  schulferien: FerienAnzeige;
 };
 
 function weekHref(date: string, standort: string, tag?: string) {
@@ -122,12 +125,15 @@ export function MonthGrid({ month, year, standort }: { month: number; year: numb
             const w = isoWeek(firstDate);
             const week = plan.weeks.find((x) => x.year === w.year && x.weekNumber === w.weekNumber);
             return (
-              <div key={index} className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-t first:border-t-0">
+              <div key={index} className="border-t first:border-t-0">
+              <FerienWoche anzeige={plan.schulferien} tage={row.map((day) => day?.date ?? null)} />
+              <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
                 <div className="px-2 py-2 text-[11px] leading-tight text-muted-foreground">
                   <Link href={weekHref(firstDate, standort)} className="tabular font-semibold text-foreground hover:underline">{w.weekNumber}</Link>
                   {plan.access.planner && week?.isPublic === false && week.shifts > 0 && <p className="mt-1">Entwurf</p>}
                 </div>
                 {row.map((day, i) => day ? <DayCell key={day.date} day={day} plan={plan} standort={standort} sichtbar={sichtbar} onOpen={setOpenShiftId} besetzung={besetzung.anzeige} /> : <div key={"leer" + i} className="border-l app-vertieft" />)}
+              </div>
               </div>
             );
           })}
@@ -137,8 +143,9 @@ export function MonthGrid({ month, year, standort }: { month: number; year: numb
         <div className="space-y-2 md:hidden">
           {plan.days.filter((d) => d.shifts.some(sichtbar) || (!nurOffen && (d.continuations.length || besetzung.anzeige?.tage?.get(d.date)?.luecken.length))).map((day) => (
             <div key={day.date} data-tag={day.date} className={cn("app-panel overflow-hidden", TAG_ABSTAND, day.isToday && "border-primary/50")}>
-              <Link href={dayHref(day.date, standort)} className="app-panel-kopf flex items-baseline justify-between border-b px-4 py-2">
+              <Link href={dayHref(day.date, standort)} className="app-panel-kopf flex items-baseline justify-between gap-2 border-b px-4 py-2">
                 <span className="text-[13px] font-semibold">{dayNames[day.weekday - 1]} {day.date.slice(8)}.{day.date.slice(5, 7)}.{day.isToday && <span className="ml-1.5 text-[11px] font-medium text-primary">heute</span>}</span>
+                <FerienHinweis anzeige={plan.schulferien} date={day.date} />
                 {day.missing > 0 && <span className="text-[12px] font-medium text-destructive"><AlertTriangle className="mr-1 inline size-3 align-[-1px]" />{day.missing} offen</span>}
               </Link>
               <BesetzungsBand anzeige={besetzung.anzeige} date={day.date} className="h-10 px-4 py-2.5" />

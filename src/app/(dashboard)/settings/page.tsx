@@ -12,6 +12,7 @@ import {
 } from "@/components/settings/settings-sidebar";
 import { TimeSettings } from "@/components/settings/time-settings";
 import { PeriodSettings } from "@/components/settings/period-settings";
+import { SchoolHolidaySettings } from "@/components/settings/school-holiday-settings";
 import { AbsenceSettings } from "@/components/settings/absence-settings";
 import { AuditLog } from "@/components/settings/audit-log";
 import { AccountSettings } from "@/components/settings/account-settings";
@@ -147,11 +148,11 @@ export default function SettingsPage() {
     );
   }
 
-  // Determine holiday country/state from first holiday or default
-  const holidayCountry =
-    data.holidays.length > 0 ? data.holidays[0].country : "DE";
-  const holidayState =
-    data.holidays.length > 0 ? data.holidays[0].state ?? "" : "";
+  // Land und Bundesland stehen am juengsten Feiertag; vergangene Jahre
+  // behalten nach einem Wechsel das alte.
+  const lastHoliday = data.holidays[data.holidays.length - 1];
+  const holidayCountry = lastHoliday?.country ?? "DE";
+  const holidayState = lastHoliday?.state ?? "";
 
   return (
     <div className="space-y-4">
@@ -207,6 +208,7 @@ export default function SettingsPage() {
               onUpdateSettings={handleUpdate}
               isSaving={updateMutation.isPending}
             />
+            <SchoolHolidaySettings />
             <PeriodSettings />
             </div>
           )}
