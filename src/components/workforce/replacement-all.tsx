@@ -101,6 +101,7 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
                     {people.map((p) => {
                       const waiting = p.fits.filter((f) => f.offer === "OPEN").length, no = p.fits.filter((f) => f.offer === "DECLINED").length;
                       const care = p.fits.filter((f) => f.warnings.length);
+                      const verb = p.fits.some((f) => f.away) ? "passt für" : "kann";
                       return (
                         <li key={p.userId}>
                           <label className={label}>
@@ -108,7 +109,7 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
                             <span className="min-w-0">
                               <span className="block text-[14px] font-medium">{p.name}{p.position && <span className="font-normal text-muted-foreground"> · {p.position}</span>}</span>
                               <span className="block text-[12.5px] text-muted-foreground">
-                                {[p.fits.length === picked.length ? (picked.length === 1 ? "kann diese Schicht" : `kann alle ${picked.length} Schichten`) : `kann ${p.fits.length} von ${picked.length}${part(p.fits)}`, p.balanceMinutes !== null && "Konto " + signedHours(p.balanceMinutes), waiting && `${waiting} schon gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}
+                                {[p.fits.length === picked.length ? (picked.length === 1 ? `${verb} diese Schicht` : `${verb} alle ${picked.length} Schichten`) : `${verb} ${p.fits.length} von ${picked.length}${part(p.fits)}`, p.balanceMinutes !== null && "Konto " + signedHours(p.balanceMinutes), waiting && `${waiting} schon gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}
                               </span>
                               {p.fits.some((f) => f.away) && <span className="block text-[12.5px] font-medium text-warn">Eigentlich nicht da: {p.fits.filter((f) => f.away).map((f) => `${day(f.shiftId)} ${f.away}`).join("; ")}</span>}
                               {p.fits.some((f) => f.dayOff) && <span className="block text-[12.5px] text-muted-foreground">Hat sonst frei: {p.fits.filter((f) => f.dayOff).map((f) => day(f.shiftId)).join("; ")}</span>}

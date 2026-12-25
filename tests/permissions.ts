@@ -114,6 +114,18 @@ export async function permissionTests(t: TestContext) {
   await mA.request("/api/schedules/" + planA.id, "PATCH", { isPublic: true });
   await mB.request("/api/schedules/" + planB.id, "PATCH", { isPublic: true });
 
+  // --- Art der Abwesenheit nur mit dem Recht an Abwesenheiten -------------
+  const awayDay = addDate(day, 14), awayWeek = isoWeek(awayDay), awayPlan = (await mB.request("/api/schedules?kw=" + awayWeek.weekNumber + "&year=" + awayWeek.year + "&standort=" + b2.id)).schedule;
+  const awayShift = (await mB.request("/api/shifts", "POST", { scheduleId: awayPlan.id, dayOfWeek: dow, shiftFrom: "08:00", shiftTo: "16:00", maxEmployees: 1 })).shifts[0];
+  const awayEntry = (await admin.request("/api/absences", "POST", { userId: users.staffB.id, categoryId: t.categoryId, dateFrom: awayDay, dateTo: awayDay, status: "APPROVED" }, 201)).absence;
+  const blockedFor = async (s: typeof admin) => (await s.request("/api/shifts/" + awayShift.id + "/replacements")).blocked;
+  const seenByB = await blockedFor(mB);
+  check(seenByB.length === 1 && seenByB[0].userId === users.staffB.id && seenByB[0].reason === "abwesend", "planning alone does not reveal why someone is absent");
+  check((await blockedFor(admin)).find((p: any) => p.userId === users.staffB.id).reason === "abwesend (Urlaub)", "the administration sees the kind of absence");
+  await mB.request("/api/shifts/" + awayShift.id + "/replacements", "POST", { mode: "agreed", userId: users.staffA.id }, 403);
+  await admin.request("/api/absences/" + awayEntry.id, "DELETE");
+  await mB.request("/api/shifts/" + awayShift.id, "DELETE");
+
   // --- "Plan ansehen" erlaubt keine Bearbeitung und keine Personaldaten ---
   const viewerPlan = await viewer.request(plan(b1));
   check(viewerPlan.access.view && !viewerPlan.access.edit && !viewerPlan.access.publish && !viewerPlan.access.viewTime && viewerPlan.schedule.shifts.some((s: any) => s.id === shiftA.id && s.bookings.some((b: any) => b.userId === users.staffA.id)), "view right shows names in the plan, nothing to edit");

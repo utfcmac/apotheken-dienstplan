@@ -42,7 +42,7 @@ export async function steppingInTests(t: TestContext) {
   await admin.request("/api/bookings", "POST", { shiftId: mon.id, userId: users.apoB.id }, 409);
   for (const name of ["apoA", "pkaD"]) { await post(mon.id, "agreed", name, 409); await admin.request("/api/bookings", "POST", { shiftId: mon.id, userId: users[name].id, agreed: true }, 409); }
   check(!(await booked(mon.id)).length, "sickness and missing qualification stay blocked even with consent");
-  await b.request("/api/bookings", "POST", { shiftId: mon.id, userId: users.apoB.id, agreed: true }, 403);
+  await b.request("/api/bookings", "POST", { shiftId: mon.id, userId: users.apoB.id, agreed: true }, 404);
   await b.request("/api/shifts/" + mon.id + "/replacements", "POST", { mode: "agreed", userId: users.apoB.id }, 404);
 
   // Fragen und selbst zusagen
