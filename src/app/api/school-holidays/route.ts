@@ -28,11 +28,7 @@ export async function PUT(request: Request) {
       states: z.array(z.string().refine((s) => !!landName(s), "Unbekanntes Bundesland.")).transform((s) => [...new Set(s)]).refine((s) => s.length <= MAX_WEITERE, `Höchstens ${MAX_WEITERE} weitere Bundesländer.`),
       auto: z.boolean(),
     }));
-    const keep = [...data.states, await mainState(orgId)].filter((s) => s !== null);
-    await db.$transaction([
-      db.organization.update({ where: { id: orgId }, data: { schoolStates: data.states, schoolAutoLoad: data.auto } }),
-      db.calendarPeriod.deleteMany({ where: { organizationId: orgId, automatic: true, region: { notIn: keep } } }),
-    ]);
+    await db.organization.update({ where: { id: orgId }, data: { schoolStates: data.states, schoolAutoLoad: data.auto } });
     return { failed: (await loadSchoolHolidays(orgId)) ?? [] };
   });
 }

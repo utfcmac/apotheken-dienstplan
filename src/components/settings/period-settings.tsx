@@ -10,12 +10,15 @@ import { json, selectClass, useAction } from "@/components/workforce/client";
 import { landName } from "@/lib/schulferien";
 import { LandWahl } from "./school-holiday-settings";
 
-type Period = { id: string; kind: "SCHOOL_HOLIDAY" | "BLOCKED"; name: string; region: string | null; automatic: boolean; from: string; to: string };
+export type Period = { id: string; kind: "SCHOOL_HOLIDAY" | "BLOCKED"; name: string; region: string | null; automatic: boolean; from: string; to: string };
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+// Unter "settings", damit ein neues Hauptland auch hier sofort ankommt.
+export const usePeriods = () => useQuery({ queryKey: ["settings", "periods"], queryFn: () => json<{ periods: Period[] }>("/api/periods") });
 
 /** Urlaubssperren und von Hand eingetragene oder importierte Ferien. */
 export function PeriodSettings() {
-  const query = useQuery({ queryKey: ["periods"], queryFn: () => json<{ periods: Period[] }>("/api/periods") });
+  const query = usePeriods();
   const action = useAction(), [kind, setKind] = useState<Period["kind"]>("BLOCKED");
   const periods = query.data?.periods.filter((p) => !p.automatic) ?? [];
   return (
