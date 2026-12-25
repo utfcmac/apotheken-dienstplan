@@ -71,6 +71,12 @@ model Organization {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
   balanceEntries BalanceEntry[]
+  /// Weitere Bundeslaender fuer die Schulferien. Das Hauptland steht bei den Feiertagen.
+  schoolStates   String[]  @default([])
+  schoolAutoLoad Boolean   @default(true)
+  /// Letztes vollstaendiges Laden und letzter Fehlschlag.
+  schoolLoadedAt DateTime?
+  schoolFailedAt DateTime?
 
   members           OrganizationMember[]
   calendarPeriods   CalendarPeriod[]
@@ -757,6 +763,10 @@ model CalendarPeriod {
   name           String
   dateFrom       DateTime   @db.Date
   dateTo         DateTime   @db.Date
+  /// Bundesland der Schulferien, z. B. "SH"; leer = ohne Zuordnung.
+  region         String?
+  /// Automatisch geladen: wird beim naechsten Laden ersetzt.
+  automatic      Boolean    @default(false)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
