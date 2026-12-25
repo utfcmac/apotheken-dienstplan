@@ -44,8 +44,8 @@ export function BesetzungsKurve({ anzeige, date }: { anzeige: BesetzungAnzeige |
   if (!tag) return <div className="h-[85px] border-b print:hidden" aria-busy="true" />;
   const luecke = tag.luecken.length > 0;
   return (
-    <button type="button" data-besetzung={date} aria-haspopup="dialog" aria-label={"Besetzung ansehen: " + beschreibung(tag)} title={beschreibung(tag)} onClick={() => anzeige.oeffnen(date)} className={cn(KNOPF, "min-h-[85px] border-b bg-card px-2 pt-2 pb-1.5")}>
-      <span className="relative block h-[50px] border-b border-foreground/25">
+    <button type="button" data-besetzung={date} aria-haspopup="dialog" aria-label={"Besetzung ansehen: " + beschreibung(tag)} title={beschreibung(tag)} onClick={() => anzeige.oeffnen(date)} className={cn(KNOPF, "flex min-h-[85px] flex-col border-b bg-card px-2 pt-2 pb-1.5")}>
+      <span className="relative block h-[50px] w-full shrink-0 border-b border-foreground/25">
         <Treppe stufen={tag.stufen} achse={anzeige.achse} max={anzeige.max} />
       </span>
       <span className={cn("tabular mt-1.5 flex items-start gap-1 text-[11.5px] leading-[15px]", luecke ? "font-medium text-destructive" : "text-muted-foreground")}>
