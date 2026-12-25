@@ -29,7 +29,8 @@ export type PlanIssue = {
   text: string;
 };
 
-const clock = (minutes: number) => {
+/** Uhrzeit zu Minuten seit Mitternacht; auch ueber den Tag hinaus. */
+export const clock = (minutes: number) => {
   const m = ((minutes % DAY) + DAY) % DAY;
   return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 };
@@ -73,25 +74,30 @@ export function segments(need: Need, shifts: { start: number; end: number }[]): 
   return sorted.slice(1).map((end, i) => [sorted[i], end]);
 }
 
-export function coverageIssues(all: Need[], shifts: CheckShift[], qualifications: Map<string, string[]>): PlanIssue[] {
-  const issues: PlanIssue[] = [];
-  for (const need of all) {
-    const gaps: { start: number; end: number; have: number }[] = [];
+export type Gap = { need: Need; start: number; end: number; have: number };
+
+/** Zeitraeume, in denen weniger passende Personen eingeteilt sind, als eine Regel verlangt. */
+export function coverageGaps(all: Need[], shifts: CheckShift[], qualifications: Map<string, string[]>): Gap[] {
+  return all.flatMap((need) => {
+    const gaps: Gap[] = [];
     for (const [start, end] of segments(need, shifts)) {
       const people = new Set<string>();
       for (const s of shifts) if (s.start <= start && s.end >= end) for (const u of s.userIds) if (satisfies(need.rule.qualification, qualifications.get(u) ?? [])) people.add(u);
       if (people.size >= need.rule.minCount) continue;
       const last = gaps[gaps.length - 1];
       if (last && last.end === start && last.have === people.size) last.end = end;
-      else gaps.push({ start, end, have: people.size });
+      else gaps.push({ need, start, end, have: people.size });
     }
+    return gaps;
+  });
+}
+
+export function coverageIssues(all: Need[], shifts: CheckShift[], qualifications: Map<string, string[]>): PlanIssue[] {
+  return coverageGaps(all, shifts, qualifications).map(({ need, start, end, have }) => {
     const who = need.rule.qualification?.split(",").map((q) => q.trim()).join(" oder ") ?? "Personen";
-    for (const g of gaps) {
-      const text = need.rule.minCount === 1 ? `Kein ${who === "Personen" ? "Personal" : who} eingeteilt` : `${g.have} von ${need.rule.minCount} ${who} eingeteilt`;
-      issues.push({ key: `coverage:${need.rule.id}:${g.start}`, level: "error", kind: "coverage", date: need.date, text: `${text}: ${clock(g.start)}–${clock(g.end)} Uhr` });
-    }
-  }
-  return issues;
+    const text = need.rule.minCount === 1 ? `Kein ${who === "Personen" ? "Personal" : who} eingeteilt` : `${have} von ${need.rule.minCount} ${who} eingeteilt`;
+    return { key: `coverage:${need.rule.id}:${start}`, level: "error", kind: "coverage", date: need.date, text: `${text}: ${clock(start)}–${clock(end)} Uhr` };
+  });
 }
 
 /**

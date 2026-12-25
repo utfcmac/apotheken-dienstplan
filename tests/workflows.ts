@@ -16,9 +16,11 @@ import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
 import { appTests, firebaseEnv, startFirebase } from "./app";
 import { hoursTests } from "./hours";
 import { ruleTests } from "./rules";
+import { staffingRuleTests, staffingTests } from "./staffing";
 
 async function main() {
 await ruleTests();
+staffingRuleTests();
 const sql = new PGlite();
 const migrations = (await readdir("prisma/migrations")).filter(x => /^\d/.test(x)).sort();
 for (const migration of migrations) await sql.exec(await readFile("prisma/migrations/" + migration + "/migration.sql", "utf8"));
@@ -136,6 +138,8 @@ try {
   await replacement.request("/api/mod-requests/" + request.id, "PATCH", { volunteer: true }, 404);
   await admin.request("/api/employees/" + users.replacement.memberId + "/access", "PUT", { kind: "branch", branchId: branch.id, rights: ["REQUEST_SHIFTS"] });
   await replacement.request("/api/mod-requests/" + request.id, "PATCH", { volunteer: true });
+  const targetFor = async (c: any) => (await c.request("/api/mod-requests")).requests.find((r: any) => r.id === request.id).target;
+  check((await targetFor(admin))?.lastName && !(await targetFor(employee)), "only those who decide see who wants to take over");
   await employee.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" }, 403);
   await admin.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" });
   await admin.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" }, 409);
@@ -229,6 +233,7 @@ try {
 await replacementTests(context);
 await appTests(context);
 await hoursTests(context);
+await staffingTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);
