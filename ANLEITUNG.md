@@ -48,6 +48,13 @@ Jede Person stellt das selbst ein: unten auf den eigenen Namen, dann **Benachric
 
 Gründe von Abwesenheiten und Inhalte persönlicher Nachrichten verlassen den Dienstplan dabei nicht.
 
+## Android-App
+Die App zeigt Mitarbeitenden ihre veröffentlichten Schichten der nächsten 60 Tage, auch ohne Netz, und lässt sie bestätigen. Angemeldet wird sich mit der Adresse des Dienstplans und denselben Zugangsdaten wie im Browser.
+
+- Der Server muss vom Handy aus über **https** mit einem gültigen Zertifikat erreichbar sein. Mit `DOMAIN="localhost"` geht das nicht.
+- Die Testversion („Dienstplan Test“) erlaubt zusätzlich `http://`-Adressen, nur zum Ausprobieren im eigenen Netz.
+- Handy verloren? Im Browser auf den eigenen Namen, dann **Handys mit der App**. Ein neues Passwort meldet alle Handys ab, nach 60 Tagen ohne Nutzung endet die Anmeldung von selbst.
+
 ## So rechnen die Konten
 - Tagessoll = Wochenstunden geteilt durch die Zahl der Arbeitstage, nur an vereinbarten Arbeitstagen.
 - Feiertage und genehmigte Abwesenheiten haben kein Soll. Bei „Überstundenabbau“ bleibt das Soll bestehen, das Konto sinkt.

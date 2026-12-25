@@ -4,8 +4,9 @@ import { signOut } from "next-auth/react";
 import { useState } from "react";
 import { useTheme } from "next-themes";
 import { PasswordDialog } from "./password-dialog";
+import { PhonesDialog } from "./phones-dialog";
 import { NotificationsDialog } from "./notifications-dialog";
-import { Bell, KeyRound, LogOut, Moon, Sun } from "lucide-react";
+import { Bell, KeyRound, Smartphone, LogOut, Moon, Sun } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +31,7 @@ export function UserMenu({
 }) {
   const { data: member } = useCurrentMember();
   const { theme, setTheme } = useTheme();
+  const [phones, setPhones] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [password, setPassword] = useState(false);
 
@@ -41,6 +43,7 @@ export function UserMenu({
   return (
     <>
     <PasswordDialog open={password} onOpenChange={setPassword} />
+    <PhonesDialog open={phones} onOpenChange={setPhones} />
     <NotificationsDialog open={notifications} onOpenChange={setNotifications} />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -122,6 +125,10 @@ export function UserMenu({
         <DropdownMenuItem onClick={() => setNotifications(true)}>
           <Bell className="mr-2 size-4" />
           Benachrichtigungen
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPhones(true)}>
+          <Smartphone className="mr-2 size-4" />
+          Handys mit der App
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setPassword(true)}>
           <KeyRound className="mr-2 size-4" />

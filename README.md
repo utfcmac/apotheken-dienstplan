@@ -12,6 +12,14 @@ Prisma bleibt bewusst auf Version 7: Version 8 ist eine Neuentwicklung mit ander
 ## Betrieb
 Installation, Backup und Aktualisierung stehen in [ANLEITUNG.md](ANLEITUNG.md).
 
+## Android-App
+Liegt in `android/` (Kotlin, Jetpack Compose, ab Android 8). Bauen mit Android Studio oder:
+```bash
+cd android
+./gradlew testDebugUnitTest assembleDebug   # APK: app/build/outputs/apk/debug/
+```
+Mit `DIENSTPLAN_URL`, `DIENSTPLAN_EMAIL` und `DIENSTPLAN_PASSWORD` läuft zusätzlich ein Test gegen einen echten Server – nur mit Beispieldaten benutzen, er bestätigt eine Schicht.
+
 ## Entwicklung
 ```bash
 cp .env.example .env      # Werte eintragen

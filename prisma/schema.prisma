@@ -39,6 +39,7 @@ model User {
   createdIssues     BranchIssue[]
   pushDevices       PushDevice[]
   shiftOffers       ShiftOffer[]
+  appSessions       AppSession[]
 
   @@map("users")
 }
@@ -642,6 +643,23 @@ model ContractPeriod {
 }
 
 /// Angemeldetes Geraet fuer Push-Nachrichten.
+/// Anmeldung der Handy-App. Gespeichert ist nur der Hash des Zugangsschluessels.
+model AppSession {
+  id             String   @id @default(cuid())
+  userId         String
+  tokenHash      String   @unique
+  label          String   @default("")
+  /// Stand von User.sessionVersion bei der Anmeldung: ein neues Passwort beendet auch die App.
+  sessionVersion Int
+  createdAt      DateTime @default(now())
+  lastUsedAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("app_sessions")
+}
+
 model PushDevice {
   id        String   @id @default(cuid())
   userId    String

@@ -13,6 +13,7 @@ import { berlinDate, berlinTime, addDate, isoWeek, weekDate, recordMinutes } fro
 import { permissionTests, type TestContext, type TestPerson } from "./permissions";
 import { pharmacyTests } from "./pharmacy";
 import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
+import { appTests } from "./app";
 import { ruleTests } from "./rules";
 
 async function main() {
@@ -214,6 +215,7 @@ try {
   await permissionTests(context);
   await pharmacyTests(context);
 await replacementTests(context);
+await appTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);

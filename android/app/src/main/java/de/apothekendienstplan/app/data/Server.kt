@@ -1,0 +1,83 @@
+package de.apothekendienstplan.app.data
+
+import android.os.Build
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** Antwort des Servers mit Fehlerstatus; [message] ist fuer Menschen gedacht. */
+class ServerException(val status: Int, message: String) : Exception(message)
+
+/** Eingegebene Adresse vereinheitlichen; null, wenn sie nicht benutzbar ist. */
+fun serverAddress(input: String, allowHttp: Boolean): String? {
+    val text = input.trim()
+    if (text.isEmpty()) return null
+    val url = (if ("://" in text) text else "https://$text").toHttpUrlOrNull() ?: return null
+    if (!url.isHttps && !allowHttp) return null
+    if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+    // Kopierte Links enthalten oft noch /login oder /dashboard.
+    return url.newBuilder().encodedPath("/").query(null).fragment(null).build().toString().trimEnd('/')
+}
+
+@Serializable private data class LoginRequest(val email: String, val password: String, val device: String)
+@Serializable private data class LoginResponse(val token: String)
+@Serializable private data class ShiftRequest(val shiftId: String)
+@Serializable private data class ErrorResponse(val error: String? = null)
+
+class Server(
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        // Der Schluessel soll nie einer Weiterleitung folgen.
+        .followRedirects(false)
+        .callTimeout(20, TimeUnit.SECONDS)
+        .build(),
+) {
+    suspend fun login(server: String, email: String, password: String): Session {
+        val device = listOf(Build.MANUFACTURER, Build.MODEL).joinToString(" ").trim().take(80)
+        val body = AppJson.encodeToString(LoginRequest(email.trim(), password, device))
+        return Session(server, AppJson.decodeFromString<LoginResponse>(call(server, "/api/app/login", "POST", null, body)).token)
+    }
+
+    suspend fun start(session: Session): Start =
+        AppJson.decodeFromString(call(session.server, "/api/app/start", "GET", session.token))
+
+    suspend fun confirm(session: Session, shiftId: String) {
+        call(session.server, "/api/bookings", "PATCH", session.token, AppJson.encodeToString(ShiftRequest(shiftId)))
+    }
+
+    suspend fun logout(session: Session) {
+        call(session.server, "/api/app/session", "DELETE", session.token)
+    }
+
+    private suspend fun call(server: String, path: String, method: String, token: String?, json: String? = null): String = withContext(Dispatchers.IO) {
+        val body: RequestBody? = json?.toRequestBody(JSON)
+        val request = Request.Builder().url(server + path).method(method, body)
+            .header("Accept", "application/json")
+            .apply { if (token != null) header("Authorization", "Bearer $token") }
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body.string()
+            val isJson = response.header("Content-Type").orEmpty().startsWith("application/json")
+            if (response.isSuccessful && isJson) return@use text
+            val message = if (isJson) runCatching { AppJson.decodeFromString<ErrorResponse>(text).error }.getOrNull() else null
+            throw ServerException(if (response.isSuccessful) 0 else response.code, message ?: "Unter dieser Adresse antwortet kein Dienstplan.")
+        }
+    }
+
+    private companion object { val JSON = "application/json".toMediaType() }
+}
+
+/** Verstaendlicher Text zu einem Fehler. */
+fun explain(error: Throwable): String = when (error) {
+    is ServerException -> error.message!!
+    is javax.net.ssl.SSLException -> "Die Verbindung ist nicht sicher: Das Zertifikat des Servers ist ungültig."
+    is IOException -> "Keine Verbindung zum Server. Prüfe Internet und Adresse."
+    else -> "Die Antwort des Servers ist unverständlich. Ist die App aktuell?"
+}

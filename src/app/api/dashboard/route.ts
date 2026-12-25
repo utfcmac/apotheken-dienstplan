@@ -3,19 +3,9 @@ import { db } from "@/lib/db";
 import { addDate, berlinDate, berlinTime, minuteOfDay, shiftRange } from "@/lib/berlin";
 import { branchIds, can, requireAccess, staffIds, timeScope, type Access } from "@/lib/access";
 import { checkAssignment, shiftInclude, shiftView } from "@/lib/planning";
+import { ownShifts } from "@/lib/own-shifts";
 import { monthlyReport } from "@/lib/report";
 import { planningOverview } from "@/lib/overview";
-
-/** Eigene, veroeffentlichte Schichten ab jetzt (60 Tage). */
-async function ownShifts(a: Access, today: string) {
-  const year = Number(today.slice(0, 4));
-  const shifts = await db.shift.findMany({
-    where: { deletedAt: null, bookings: { some: { userId: a.userId } }, schedule: { organizationId: a.orgId, deletedAt: null, isPublic: true, year: { gte: year - 1, lte: year + 1 } } },
-    include: shiftInclude,
-  });
-  const now = Date.parse(today) / 60000 + minuteOfDay(berlinTime());
-  return shifts.map((s) => ({ s, r: shiftRange(s) })).filter(({ r }) => r.end > now && r.date <= addDate(today, 60)).sort((x, y) => x.r.start - y.r.start).map(({ s }) => shiftView(s, a));
-}
 
 /** Offene Schichten an Standorten mit Freigabe "Offene Schichten sehen und anfragen". */
 async function requestableShifts(a: Access, today: string) {
