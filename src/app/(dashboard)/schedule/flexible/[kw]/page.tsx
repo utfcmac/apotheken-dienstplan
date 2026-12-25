@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { ScheduleGridWrapper } from "@/components/schedule/schedule-grid-wrapper";
 import { berlinDate } from "@/lib/berlin";
 import { leseWoche, planPfad, wocheAm, wocheText } from "@/lib/plan-zeitraum";
-import { getWeekDates } from "@/lib/utils/calendar";
 
 interface ScheduleKWPageProps {
   params: Promise<{ kw: string }>;
@@ -17,7 +16,6 @@ export default async function ScheduleKWPage({ params, searchParams }: ScheduleK
   if (!woche) redirect(planPfad("flexible", wocheText(wocheAm(berlinDate())), { standort }));
 
   const { weekNumber, year } = woche;
-  const weekDateStrings = getWeekDates(weekNumber, year).map((d) => d.toISOString());
 
-  return <ScheduleGridWrapper weekNumber={weekNumber} year={year} weekDateStrings={weekDateStrings} standort={standort ?? null} />;
+  return <ScheduleGridWrapper weekNumber={weekNumber} year={year} standort={standort ?? null} />;
 }

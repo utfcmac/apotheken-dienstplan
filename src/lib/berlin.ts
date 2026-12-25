@@ -16,6 +16,8 @@ export function weekDate(year: number, week: number, day = 1): string {
   jan4.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (week - 1) * 7 + day - 1);
   return jan4.toISOString().slice(0, 10);
 }
+/** Montag bis Sonntag einer Woche. */
+export const weekDays = (year: number, week: number) => [1, 2, 3, 4, 5, 6, 7].map((d) => weekDate(year, week, d));
 export function isoWeek(date: string): { year: number; weekNumber: number } {
   const d = new Date(date + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7);
