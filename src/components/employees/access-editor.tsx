@@ -253,7 +253,7 @@ function RechteAuswahl<K extends string>({ options, value, normalize, onChange, 
           <label key={o.key} className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
-              className="mt-0.5 size-4 shrink-0 accent-[var(--brand)]"
+              className="mt-0.5 size-4 shrink-0 accent-primary"
               checked={checked}
               disabled={disabled || folgt}
               onChange={(e) => onChange(normalize(e.target.checked ? [...value, o.key] : value.filter((r) => r !== o.key)))}

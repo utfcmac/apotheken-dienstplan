@@ -1,6 +1,11 @@
 package de.apothekendienstplan.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
@@ -9,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.apothekendienstplan.app.data.Absence
@@ -96,6 +102,20 @@ class ScreenTest {
         assertEquals(listOf("a1" to true), sent)
     }
 
+    @Test fun newOfferIsVisibleUnlessScrolled() {
+        val long = start.copy(shifts = (4..28).map { Shift("s$it", "2027-01-%02d".format(it), "08:30", "17:00", title = "PTA", branch = branch) })
+        var state by mutableStateOf(UiState.SignedIn(long, loaded))
+        compose.setContent { DienstplanTheme { HomeScreen(state, Actions(), now) { loaded } } }
+        compose.onNodeWithText("Heute, Montag, 4. Januar").assertIsDisplayed()
+        state = state.copy(start = long.copy(offers = listOf(offer)))
+        compose.onNodeWithText("Kannst du einspringen?").assertIsDisplayed()
+
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(12)
+        state = state.copy(start = long.copy(offers = listOf(offer, offer.copy(id = "a2"))))
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Kannst du einspringen?").assertCountEquals(0)
+    }
+
     @Test fun pushIsOffered() {
         var on = 0
         var later = 0
@@ -149,7 +169,7 @@ class ScreenTest {
         var withdrawn = ""
         show(UiState.SignedIn(start.copy(userId = "x"), loaded, tab = Tab.ABSENCES, absences = absences), actions = Actions(withdraw = { withdrawn = it }))
         compose.onNodeWithText("25,5 Tage").assertIsDisplayed()
-        compose.onNodeWithText("5 Tage von 30,5 Tage genehmigt · 1 Tag beantragt").assertIsDisplayed()
+        compose.onNodeWithText("5 Tage von 30,5 Tagen genehmigt · 1 Tag beantragt").assertIsDisplayed()
         picture("urlaub")
         compose.onNodeWithText("Zurückziehen").performClick()
         assertEquals("", withdrawn)

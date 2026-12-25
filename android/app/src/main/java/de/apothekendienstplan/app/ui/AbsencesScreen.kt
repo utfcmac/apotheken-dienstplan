@@ -68,7 +68,7 @@ fun AbsencesTab(state: UiState.SignedIn, actions: Actions, today: LocalDate, inn
 private fun Account(year: VacationYear) = Panel {
     Detail("Resturlaub ${year.year}")
     Text(days(year.remaining), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = if (year.remaining < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-    Detail("${days(year.taken.toDouble())} von ${days(year.total)} genehmigt" + if (year.requested > 0) " · ${days(year.requested.toDouble())} beantragt" else "")
+    Detail("${days(year.taken.toDouble())} von ${days(year.total, dative = true)} genehmigt" + if (year.requested > 0) " · ${days(year.requested.toDouble())} beantragt" else "")
 }
 
 @Composable

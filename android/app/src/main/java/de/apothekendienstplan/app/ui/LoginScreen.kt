@@ -63,7 +63,7 @@ fun LoginScreen(state: UiState.SignedOut, testVersion: Boolean, onLogin: (String
             Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Image(
                     painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
-                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Brand),
                 )
                 Text("Dienstplan", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                 Text("Melde dich mit denselben Daten an wie im Browser.", color = MaterialTheme.colorScheme.onSurfaceVariant)

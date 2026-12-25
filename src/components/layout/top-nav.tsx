@@ -55,8 +55,8 @@ function Dienstzeit() {
 }
 
 /**
- * Kopfschiene der Arbeitsoberflaeche. Auf dem Handy traegt sie die
- * Wortmarke, ab Tablet den Namen des aktuellen Bereichs - die
+ * Kopfschiene der Arbeitsoberflaeche. Auf dem Handy traegt sie Markenrot
+ * und Wortmarke, ab Tablet den Namen des aktuellen Bereichs - die
  * Navigation selbst steht dann links in der Seitenleiste.
  */
 export function TopNav() {
@@ -65,17 +65,14 @@ export function TopNav() {
   const titel = seitenTitel(pathname, me);
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-card">
-      {/* Markenlinie: das einzige Farbelement der Kopfschiene. */}
-      <div className="app-markenlinie h-[2px]" aria-hidden="true" />
-
+    <header className="sticky top-0 z-30 border-b bg-card max-md:border-[var(--schiene)] max-md:bg-[var(--schiene)]">
       <div className="flex h-14 items-center gap-3 px-4 md:px-6 lg:px-8">
         <Link
           href="/dashboard"
-          className="flex shrink-0 items-center md:hidden"
+          className="app-auf-marke flex shrink-0 items-center md:hidden"
           aria-label={APP_NAME + " - zur Startseite"}
         >
-          <Wortmarke className="text-primary" />
+          <Wortmarke className="text-white" />
         </Link>
 
         <h2 className="hidden min-w-0 truncate text-[15px] leading-none font-semibold tracking-[-0.02em] md:block">
@@ -87,8 +84,8 @@ export function TopNav() {
             <Dienstzeit />
           </span>
           <ConnectionStatus />
-          <span className="md:hidden">
-            <UserMenu />
+          <span className="app-auf-marke md:hidden">
+            <UserMenu dunkel />
           </span>
         </div>
       </div>

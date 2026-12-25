@@ -26,7 +26,7 @@ export function ConnectionStatus() {
 
   return (
     <span
-      className="flex items-center gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
+      className="flex items-center gap-1.5 rounded-md border border-destructive/30 bg-card px-2 py-1 text-xs font-medium text-destructive"
       title={
         reconnecting
           ? "Verbindung wird wiederhergestellt"

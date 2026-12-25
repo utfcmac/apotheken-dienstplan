@@ -10,34 +10,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-// Rot ist die Marke und steht nie fuer einen Fehler: Fehler sind orange, Erledigtes ist gruen (tertiary).
+/** Markenrot: nur Kopfzeile und Zeichen. Im Inhalt steht Rot allein fuer Fehler. */
+val Brand = Color(0xFFC4122F)
+private val BrandDark = Color(0xFF8C0F24)
+
+@Composable
+fun brandSurface() = if (MaterialTheme.colorScheme.background == Dark.background) BrandDark else Brand
+
 private val Light = lightColorScheme(
-    primary = Color(0xFFC4122F), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFBDFE1), onPrimaryContainer = Color(0xFF7A0C1F),
-    secondary = Color(0xFF7A0C1F), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFBDFE1), onSecondaryContainer = Color(0xFF7A0C1F),
+    primary = Color(0xFF2B2D33), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6E7EA), onPrimaryContainer = Color(0xFF1C1D20),
+    secondary = Color(0xFF56585F), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE6E7EA), onSecondaryContainer = Color(0xFF1C1D20),
     tertiary = Color(0xFF237249), onTertiary = Color.White,
     tertiaryContainer = Color(0xFFDDEFE4), onTertiaryContainer = Color(0xFF12452B),
-    background = Color(0xFFF8F4F3), onBackground = Color(0xFF241719),
-    surface = Color(0xFFF8F4F3), onSurface = Color(0xFF241719), onSurfaceVariant = Color(0xFF5C494B),
-    surfaceVariant = Color(0xFFF1E9E8),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFF1E9E8),
-    outline = Color(0xFFA98A8A), outlineVariant = Color(0xFFE0D2D0),
-    error = Color(0xFFA84A00), onError = Color.White, errorContainer = Color(0xFFFBE6D3), onErrorContainer = Color(0xFF6B2F00),
+    background = Color(0xFFF5F5F6), onBackground = Color(0xFF1C1D20),
+    surface = Color(0xFFF5F5F6), onSurface = Color(0xFF1C1D20), onSurfaceVariant = Color(0xFF56585F),
+    surfaceVariant = Color(0xFFECECEF),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFECECEF),
+    outline = Color(0xFF8B8E97), outlineVariant = Color(0xFFDCDDE1),
+    error = Color(0xFFC22121), onError = Color.White, errorContainer = Color(0xFFFBE3E1), onErrorContainer = Color(0xFF7A1212),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFFFF7381), onPrimary = Color(0xFF33040C),
-    primaryContainer = Color(0xFF5E1522), onPrimaryContainer = Color(0xFFFFDADD),
-    secondary = Color(0xFFF0B9BD), onSecondary = Color(0xFF33040C),
-    secondaryContainer = Color(0xFF5E1522), onSecondaryContainer = Color(0xFFFFDADD),
+    primary = Color(0xFFE4E5E9), onPrimary = Color(0xFF1C1D20),
+    primaryContainer = Color(0xFF33363D), onPrimaryContainer = Color(0xFFE9EAED),
+    secondary = Color(0xFFB4B7BF), onSecondary = Color(0xFF1C1D20),
+    secondaryContainer = Color(0xFF3D4048), onSecondaryContainer = Color(0xFFE9EAED),
     tertiary = Color(0xFF6FCF9B), onTertiary = Color(0xFF06301A),
     tertiaryContainer = Color(0xFF1D4A32), onTertiaryContainer = Color(0xFFD3F2E0),
-    background = Color(0xFF1B1213), onBackground = Color(0xFFF0E3E2),
-    surface = Color(0xFF1B1213), onSurface = Color(0xFFF0E3E2), onSurfaceVariant = Color(0xFFCDB4B4),
-    surfaceVariant = Color(0xFF322225),
-    surfaceContainerLowest = Color(0xFF1B1213), surfaceContainerLow = Color(0xFF281B1D), surfaceContainer = Color(0xFF281B1D), surfaceContainerHigh = Color(0xFF322225), surfaceContainerHighest = Color(0xFF3D282B),
-    outline = Color(0xFFCF9DA0), outlineVariant = Color(0xFF553D40),
-    error = Color(0xFFF0954A), onError = Color(0xFF3A1900), errorContainer = Color(0xFF4F2A0C), onErrorContainer = Color(0xFFFBE6D3),
+    background = Color(0xFF141518), onBackground = Color(0xFFE9EAED),
+    surface = Color(0xFF141518), onSurface = Color(0xFFE9EAED), onSurfaceVariant = Color(0xFFB4B7BF),
+    surfaceVariant = Color(0xFF282A30),
+    surfaceContainerLowest = Color(0xFF141518), surfaceContainerLow = Color(0xFF1E2024), surfaceContainer = Color(0xFF1E2024), surfaceContainerHigh = Color(0xFF282A30), surfaceContainerHighest = Color(0xFF33363D),
+    outline = Color(0xFFA5A8B1), outlineVariant = Color(0xFF3D4048),
+    error = Color(0xFFFF7A72), onError = Color(0xFF3B0606), errorContainer = Color(0xFF561A18), onErrorContainer = Color(0xFFFFDAD6),
 )
 
 /** Farben wie in der Web-Version. */

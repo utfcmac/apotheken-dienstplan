@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,15 +57,23 @@ fun spanLabel(from: LocalDate, to: LocalDate): String = if (from == to) from.for
 fun duration(seconds: Long): String = "${seconds / 3600}:${(seconds / 60 % 60).toString().padStart(2, '0')} Std."
 
 /** 12.0 wird zu 12, 12.5 zu 12,5. */
-fun days(value: Double): String = (if (value % 1 == 0.0) value.toLong().toString() else value.toString().replace('.', ',')) + if (value == 1.0) " Tag" else " Tage"
+fun days(value: Double, dative: Boolean = false): String = (if (value % 1 == 0.0) value.toLong().toString() else value.toString().replace('.', ',')) + if (value == 1.0) " Tag" else if (dative) " Tagen" else " Tage"
 
 val Wide = Modifier.widthIn(max = 600.dp).fillMaxWidth()
 
 @Composable
-fun TabList(bottom: PaddingValues, content: LazyListScope.() -> Unit) = LazyColumn(
-    Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, bottom.calculateBottomPadding() + 24.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, content = content,
-)
+fun TabList(bottom: PaddingValues, content: LazyListScope.() -> Unit) {
+    val list = rememberLazyListState()
+    // Die Liste haelt sonst die bisher erste Zeile fest, und oben eingefuegte Anfragen oder Hinweise blieben unsichtbar.
+    // Wer schon gescrollt hat, behaelt seine Stelle.
+    SideEffect {
+        if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 && !list.isScrollInProgress) list.requestScrollToItem(0)
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(), list, contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, bottom.calculateBottomPadding() + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, content = content,
+    )
+}
 
 @Composable
 fun Panel(border: Color = MaterialTheme.colorScheme.outlineVariant, content: @Composable ColumnScope.() -> Unit) = Surface(

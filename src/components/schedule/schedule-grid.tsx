@@ -256,12 +256,12 @@ function offeneMenge(shifts: ShiftData[]): number {
 
 /**
  * Spaltenkopf des Boards: Tag, Datum und die Lage in einer Zeile.
- * Der heutige Tag traegt die Markenkante - keine zweite Auszeichnung.
+ * Der heutige Tag traegt die dunkle Kante - keine zweite Auszeichnung.
  */
 function TagesKopf({ kuerzel, datum, anzahl, offen, heute, breit = false }: { kuerzel: string; datum: string; anzahl: number; offen: number; heute: boolean; breit?: boolean }) {
   return (
     <div className={cn("relative border-b", breit ? "px-4 py-2.5" : "px-3 py-2", heute ? "bg-[var(--flaeche-heute)]" : "app-panel-kopf")}>
-      {heute && <span aria-hidden="true" className="app-markenlinie absolute inset-x-0 top-0 h-[2px]" />}
+      {heute && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-primary" />}
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[13px] font-semibold tracking-[-0.01em]">
           {kuerzel}

@@ -43,7 +43,7 @@ export function PeriodSettings() {
       {!!query.data?.periods.length && (
         <ul className="divide-y rounded-[var(--radius)] border text-sm">
           {query.data.periods.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 px-3 py-2"><span className={"size-2.5 shrink-0 rounded-full " + (p.kind === "BLOCKED" ? "bg-destructive" : "bg-info")} /><span className="flex-1">{p.name}<span className="text-muted-foreground"> · {p.kind === "BLOCKED" ? "Sperre" : "Ferien"}</span></span><span className="tabular text-muted-foreground">{day(p.from)}–{day(p.to)}</span>
+            <li key={p.id} className="flex items-center gap-3 px-3 py-2"><span className={"size-2.5 shrink-0 rounded-full " + (p.kind === "BLOCKED" ? "bg-warn" : "bg-info")} /><span className="flex-1">{p.name}<span className="text-muted-foreground"> · {p.kind === "BLOCKED" ? "Sperre" : "Ferien"}</span></span><span className="tabular text-muted-foreground">{day(p.from)}–{day(p.to)}</span>
               <Button size="icon-sm" variant="ghost" aria-label={p.name + " löschen"} disabled={action.isPending} onClick={() => action.mutate({ url: "/api/periods", method: "DELETE", data: { id: p.id }, message: "Gelöscht" })}><Trash2 className="size-3.5" /></Button></li>
           ))}
         </ul>

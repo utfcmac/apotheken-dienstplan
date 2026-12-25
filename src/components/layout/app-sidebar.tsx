@@ -49,9 +49,9 @@ function eintragKlassen(active: boolean, collapsed: boolean) {
 }
 
 /**
- * Linke Navigationsschiene ab Tablet-Breite. Sie ist die dunkle
- * Strukturflaeche der Oberflaeche: Navigation und Konto liegen hier,
- * die Arbeitsflaeche rechts daneben bleibt hell und ruhig.
+ * Linke Navigationsschiene ab Tablet-Breite. Sie ist die rote
+ * Markenflaeche der Oberflaeche: Navigation und Konto liegen hier,
+ * die Arbeitsflaeche rechts daneben bleibt neutral, damit Rot dort nur Fehler meint.
  */
 export function AppSidebar() {
   const pathname = usePathname();
@@ -83,9 +83,6 @@ export function AppSidebar() {
         collapsed ? "w-[68px]" : "w-[228px]"
       )}
     >
-      {/* Markenlinie, durchgehend mit der Kopfschiene. */}
-      <div className="app-markenlinie h-[2px]" aria-hidden="true" />
-
       <div
         className={cn(
           "flex h-14 shrink-0 items-center border-b border-[var(--schiene-linie)]",
@@ -120,7 +117,7 @@ export function AppSidebar() {
                 aria-hidden="true"
               />
             ) : (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.06em] text-[color:var(--schiene-gedimmt)] uppercase opacity-70">
+              <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.06em] text-[color:var(--schiene-gedimmt)] uppercase">
                 {group.title}
               </p>
             )}
@@ -137,11 +134,11 @@ export function AppSidebar() {
                       title={collapsed ? item.label : undefined}
                       className={eintragKlassen(active, collapsed)}
                     >
-                      {/* Aktiv: schmale Markenkante statt Farbflaeche. */}
+                      {/* Aktiv: dunklere Flaeche mit weisser Kante. */}
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-[var(--brand)]"
+                          className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-white"
                         />
                       )}
                       <Icon className="size-[18px] shrink-0" />
@@ -149,7 +146,7 @@ export function AppSidebar() {
                       {count > 0 && (
                         <span
                           className={cn(
-                            "app-kennzahl flex min-w-5 items-center justify-center rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-[11px] text-white",
+                            "app-kennzahl flex min-w-5 items-center justify-center rounded-full bg-white px-1.5 py-0.5 text-[11px] text-[color:var(--schiene)]",
                             collapsed ? "absolute top-0.5 right-2 min-w-4 px-1" : "ml-auto"
                           )}
                         >
@@ -186,7 +183,7 @@ export function AppSidebar() {
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-[var(--brand)]"
+                  className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-white"
                 />
               )}
               <Icon className="size-[18px] shrink-0" />

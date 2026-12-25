@@ -35,20 +35,20 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* Markenseite: der Verlauf der Dachmarke, einmal und gross. */}
-      <aside className="app-marke-verlauf app-auf-marke hidden flex-col justify-between p-10 lg:flex">
+      {/* Markenseite: einfarbig wie die Navigation. */}
+      <aside className="app-schiene app-auf-marke hidden flex-col justify-between p-10 lg:flex">
         <Wortmarke className="text-white" />
         <p className="max-w-[22ch] text-[30px] leading-[1.15] font-[550] tracking-[-0.04em] text-white">
           Dienste planen, Zeiten erfassen, Team informieren.
         </p>
-        <p className="text-[12px] text-white/70">
+        <p className="text-[12px] text-[color:var(--schiene-gedimmt)]">
           Interner Zugang
         </p>
       </aside>
 
       <main className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-[22rem]">
-          <Wortmarke className="mb-8 text-primary lg:hidden" />
+          <Wortmarke className="mb-8 text-[color:var(--brand)] lg:hidden" />
 
           <p className="app-label">{APP_NAME}</p>
           <h1 className="mt-1 mb-6 text-[28px] leading-none font-[560] tracking-[-0.03em]">

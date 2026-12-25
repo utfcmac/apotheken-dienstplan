@@ -1,6 +1,7 @@
 package de.apothekendienstplan.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,17 +24,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.view.WindowCompat
 import de.apothekendienstplan.app.PushStatus
 import de.apothekendienstplan.app.R
 import de.apothekendienstplan.app.Tab
@@ -90,17 +95,31 @@ fun HomeScreen(state: UiState.SignedIn, actions: Actions, now: LocalDateTime = L
     }
 }
 
+/** Helle Uhr und Symbole auf der roten Kopfzeile. Beim Verlassen (Anmeldung) gilt wieder die vorige Farbe. */
+@Composable
+private fun LightStatusBarIcons() {
+    val view = LocalView.current
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window, view) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        val before = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = false
+        onDispose { bars.isAppearanceLightStatusBars = before }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TopBar(state: UiState.SignedIn, actions: Actions) {
     var menu by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     if (leaving) Ask("Abmelden?", "Dein Plan wird von diesem Handy gelöscht.", "Abmelden", { leaving = false }, actions.logout)
+    LightStatusBarIcons()
     TopAppBar(
         title = {
             Column {
                 Text(state.start?.let { "Hallo, ${it.firstName}" } ?: "Dienstplan", fontWeight = FontWeight.SemiBold)
-                state.start?.let { Text(it.organization, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                state.start?.let { Text(it.organization, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium) }
             }
         },
         actions = {
@@ -118,7 +137,10 @@ private fun TopBar(state: UiState.SignedIn, actions: Actions) {
                 }
             }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = brandSurface(), scrolledContainerColor = brandSurface(),
+            titleContentColor = Color.White, actionIconContentColor = Color.White,
+        ),
     )
 }
 
@@ -129,7 +151,7 @@ private fun BottomBar(state: UiState.SignedIn, now: LocalDateTime, show: (Tab) -
         NavigationBarItem(
             state.tab == Tab.SHIFTS, { show(Tab.SHIFTS) },
             {
-                BadgedBox({ if (offers > 0) Badge { Text("$offers", Modifier.semantics { contentDescription = if (offers == 1) "1 Anfrage" else "$offers Anfragen" }) } }) { Icon(painterResource(R.drawable.ic_shifts), null) }
+                BadgedBox({ if (offers > 0) Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Text("$offers", Modifier.semantics { contentDescription = if (offers == 1) "1 Anfrage" else "$offers Anfragen" }) } }) { Icon(painterResource(R.drawable.ic_shifts), null) }
             },
             label = { Text("Schichten") },
         )

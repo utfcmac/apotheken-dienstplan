@@ -12,20 +12,20 @@
   --color-foreground: var(--foreground);
   --font-sans: "Archivo Variable", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  /* Status. Rot ist die Marke und steht nie fuer einen Fehler:
-     ok = Gruen, Fehler = Orange, Hinweis = Ocker, info = Blau. */
+  /* Status. Das Markenrot steht nur in der Navigationsschiene, der Kopfleiste
+     auf dem Handy und im Zeichen. Im Inhalt ist Rot allein der Fehler:
+     ok = Gruen, Fehler = Rot, Hinweis = Ocker, info = Blau. */
   --color-ok: var(--service);
   --color-warn: var(--hint);
   --color-info: var(--security);
-  --color-brand: var(--brand);
   --color-ink: var(--ink);
   /* Ohne Schatten: Tiefe entsteht aus Flaeche und Linie. */
-  --shadow-2xs: 0 1px 0 rgba(36, 18, 20, 0.04);
-  --shadow-xs: 0 1px 0 rgba(36, 18, 20, 0.05);
-  --shadow-sm: 0 1px 0 rgba(36, 18, 20, 0.06);
-  --shadow-md: 0 1px 0 rgba(36, 18, 20, 0.08);
-  --shadow-lg: 0 2px 0 rgba(36, 18, 20, 0.1);
-  --shadow-xl: 0 2px 0 rgba(36, 18, 20, 0.12);
+  --shadow-2xs: 0 1px 0 rgba(28, 29, 32, 0.04);
+  --shadow-xs: 0 1px 0 rgba(28, 29, 32, 0.05);
+  --shadow-sm: 0 1px 0 rgba(28, 29, 32, 0.06);
+  --shadow-md: 0 1px 0 rgba(28, 29, 32, 0.08);
+  --shadow-lg: 0 2px 0 rgba(28, 29, 32, 0.1);
+  --shadow-xl: 0 2px 0 rgba(28, 29, 32, 0.12);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -67,27 +67,19 @@
 /* Farben und Masse der Anwendung. */
 
 :root {
-  /* --- Grundfarben --- */
-  --paper: #f8f4f3;
-  --ink: #241719;
-  --ink-muted: #5c494b;
-  --line: #e0d2d0;
-  --soft: #f4e6e5;
+  /* --- Grundfarben: neutral --- */
+  --paper: #f5f5f6;
+  --ink: #1c1d20;
+  --ink-muted: #56585f;
+  --line: #dcdde1;
+  --soft: #edeef0;
 
   /* --- Marke und Status --- */
   --brand: #c4122f;
-  --deep: #7a0c1f;
   --security: #245fb5;
-  --fire: #a84a00;
+  --fire: #c22121;
   --hint: #7d5f00;
   --service: #237249;
-
-  /* Dunkle Strukturflaechen (Zertifikatsbereich, Fusszeile). */
-  --cert-bg: #2b1a1c;
-  --cert-card: #3a2427;
-  --cert-line: #6b4d50;
-  --cert-text: #f3e6e5;
-  --cert-accent: #dcc3c2;
 
   /* Radien wie im Designsystem: 24px fuer grosse Flaechen,
      8px fuer Bedienelemente. */
@@ -105,34 +97,34 @@
   --card-foreground: var(--ink);
   --popover: #ffffff;
   --popover-foreground: var(--ink);
-  --primary: var(--brand);
+  --primary: #2b2d33;
   --primary-foreground: #ffffff;
   --secondary: var(--soft);
-  --secondary-foreground: var(--deep);
-  --muted: #f1e9e8;
+  --secondary-foreground: var(--ink);
+  --muted: #ececef;
   --muted-foreground: var(--ink-muted);
-  --accent: #fbdfe1;
-  --accent-foreground: var(--deep);
+  --accent: #e6e7ea;
+  --accent-foreground: var(--ink);
   --destructive: var(--fire);
   --border: var(--line);
   --input: var(--line);
-  --ring: var(--brand);
+  --ring: var(--primary);
 
-  /* Diagramme: Sparten zuerst, dann Tiefblau und Sekundaertext. */
+  /* Diagramme: Sparten zuerst, dann Grautoene. */
   --chart-1: var(--security);
   --chart-2: var(--service);
   --chart-3: var(--fire);
-  --chart-4: var(--deep);
+  --chart-4: var(--primary);
   --chart-5: var(--ink-muted);
 
   --sidebar: #ffffff;
   --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--brand);
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--deep);
+  --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--line);
-  --sidebar-ring: var(--brand);
+  --sidebar-ring: var(--ring);
 
   /* ----------------------------------------------------------
      Arbeitsoberflaeche ("Operations Console")
@@ -149,70 +141,55 @@
   --linie: var(--line);
   --linie-fein: color-mix(in oklab, var(--line) 50%, transparent);
 
-  /* Navigationsschiene: dunkle Strukturflaeche des Designsystems. */
-  --schiene: var(--cert-bg);
-  --schiene-flaeche: var(--cert-card);
-  --schiene-linie: color-mix(in oklab, var(--cert-line) 65%, transparent);
+  /* Navigationsschiene: einfarbig im Markenrot, ohne Verlauf. */
+  --schiene: var(--brand);
+  --schiene-flaeche: #ab0f28;
+  --schiene-linie: rgba(255, 255, 255, 0.22);
   --schiene-text: #ffffff;
-  --schiene-gedimmt: var(--cert-accent);
-  --schiene-aktiv: color-mix(in oklab, var(--brand) 34%, var(--cert-bg));
+  --schiene-gedimmt: #ffe9eb;
+  --schiene-aktiv: #920b20;
 
   /* Radienstufen: 8px Bedienelement, 12px Panel, 24px Grossflaeche. */
   --radius-panel: calc(var(--radius) * 1.5);
 
-  /* Hoehe der Kopfschiene (2px Markenlinie + 56px Zeile).
+  /* Hoehe der Kopfschiene (56px Zeile und Linie).
      Klebende Unterkoepfe setzen darauf auf. */
-  --kopf-hoehe: 58px;
+  --kopf-hoehe: 57px;
 
-  /* Heutiger Tag im Plan - eine Spur Marke, kein Farbkasten. */
-  --flaeche-heute: color-mix(in oklab, var(--brand) 5%, var(--card));
+  /* Heutiger Tag im Plan - eine Spur dunkler, kein Farbkasten. */
+  --flaeche-heute: color-mix(in oklab, var(--ink) 5%, var(--card));
 }
 
 /* Dunkelmodus */
 .dark {
-  --paper: #1b1213;
-  --ink: #f0e3e2;
-  --ink-muted: #f0b9bd;
-  --line: #553d40;
-  --soft: #281b1d;
+  --paper: #141518;
+  --ink: #e9eaed;
+  --ink-muted: #b4b7bf;
+  --line: #3d4048;
+  --soft: #1e2024;
 
   --service: #4fbf9b;
   --security: #7fb0ea;
+  --fire: #ff7a72;
   --hint: #e3c04a;
 
-  --background: var(--paper);
-  --foreground: var(--ink);
-  --card: #281b1d;
-  --card-foreground: var(--ink);
-  --popover: #281b1d;
-  --popover-foreground: var(--ink);
-  --primary: #ff7381;
-  --primary-foreground: #33040c;
-  --secondary: #3d282b;
-  --secondary-foreground: #f0e3e2;
-  --muted: #322225;
-  --muted-foreground: #cdb4b4;
-  --accent: #3d282b;
-  --accent-foreground: #ffc4c9;
-  --destructive: #f0954a;
-  --border: var(--line);
-  --input: #553d40;
-  --ring: #ff7381;
+  --card: #1e2024;
+  --popover: #1e2024;
+  --primary: #e4e5e9;
+  --primary-foreground: #1c1d20;
+  --secondary: #2f3239;
+  --muted: #282a30;
+  --accent: #33363d;
 
   --chart-1: #6f9fd8;
   --chart-2: #4fbf9b;
-  --chart-3: #f0954a;
-  --chart-4: #f0b9bd;
-  --chart-5: #cdb4b4;
 
-  --sidebar: #281b1d;
-  --sidebar-foreground: var(--ink);
-  --sidebar-primary: #ff7381;
-  --sidebar-primary-foreground: #33040c;
-  --sidebar-accent: #3d282b;
-  --sidebar-accent-foreground: #f0b9bd;
-  --sidebar-border: var(--line);
-  --sidebar-ring: #ff7381;
+  --sidebar: #1e2024;
+  --sidebar-primary-foreground: #1c1d20;
+
+  --schiene: #8c0f24;
+  --schiene-flaeche: #7a0c1f;
+  --schiene-aktiv: #620817;
 }
 
 @layer base {
@@ -272,7 +249,7 @@
 
   /* Fokusring wie im Designsystem; auf Markenflaechen weiss. */
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 3px solid var(--brand);
+    outline: 3px solid var(--ring);
     outline-offset: 6px;
     border-radius: 3px;
   }
@@ -282,8 +259,8 @@
   }
 
   ::selection {
-    background: #fbc9ce;
-    color: #5c0817;
+    background: #cfd3db;
+    color: #1c1d20;
   }
 
   /* Rueckmeldung beginnt beim Druck, nicht beim Loslassen. */
@@ -310,27 +287,9 @@
     color: var(--muted-foreground);
   }
 
-  /* Dunkle Strukturflaeche (Kopfleiste, Fusszeile) - deckend, kein Glas. */
-  .app-flaeche-dunkel {
-    background: var(--cert-bg);
-    color: #ffffff;
-    border-color: var(--cert-line);
-  }
-
   /* Grosse, klar abgegrenzte Flaeche - 24px wie im Designsystem. */
   .app-flaeche {
     border-radius: var(--radius-flaeche);
-  }
-
-  /* Markenflaeche mit dem Verlauf der Startseite. */
-  .app-marke-verlauf {
-    background: linear-gradient(
-      114deg,
-      var(--brand) 5%,
-      #a30f28 53%,
-      var(--deep) 100%
-    );
-    color: #ffffff;
   }
 
   /* Lesbare Zeilenlaenge fuer Fliesstext in Modulen. */
@@ -359,25 +318,10 @@
     background: var(--flaeche-vertieft);
   }
 
-  /* Dunkle Navigationsschiene. */
+  /* Markenflaeche: Navigationsschiene, Kopfleiste auf dem Handy, Anmeldung. */
   .app-schiene {
     background: var(--schiene);
     color: var(--schiene-text);
-  }
-
-  /* Markenlinie: der Markenverlauf als 2px-Kante, sparsam gesetzt. */
-  .app-markenlinie {
-    background-image: linear-gradient(
-      114deg,
-      var(--brand) 5%,
-      #a30f28 53%,
-      var(--deep) 100%
-    );
-  }
-
-  /* Wortmarke auf dunkler Flaeche: eine Farbe, volle Deckung. */
-  .app-marke-hell {
-    filter: brightness(0) invert(1);
   }
 
   /* Kennzahl: gleich breite Ziffern, enger Satz. */
@@ -422,13 +366,13 @@
 /* Mehr Kontrast: kraeftigere Linien und Sekundaertexte. */
 @media (prefers-contrast: more) {
   :root {
-    --line: #a98a8a;
-    --ink-muted: #33201f;
+    --line: #8b8e97;
+    --ink-muted: #2b2d33;
   }
 
   .dark {
-    --line: #cf9da0;
-    --ink-muted: #f7e4e3;
+    --line: #a5a8b1;
+    --ink-muted: #f0f1f3;
   }
 }
 

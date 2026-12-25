@@ -99,13 +99,12 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Der Verlauf der Dachmarke - einmal je Seite, ganz oben. */}
-      <header className="app-marke-verlauf app-auf-marke flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-panel)] px-5 py-4">
+      <header className="app-panel flex flex-wrap items-center justify-between gap-4 px-5 py-4">
         <div className="min-w-0">
-          <p className="text-[12px] text-white/70">{dateLabel(data.today)}</p>
-          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.03em] text-white">Guten Tag, {data.firstName}</h1>
+          <p className="text-[12px] text-muted-foreground">{dateLabel(data.today)}</p>
+          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.03em]">Guten Tag, {data.firstName}</h1>
         </div>
-        <Button asChild variant="outline" size="sm" className="border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white">
+        <Button asChild variant="outline" size="sm">
           <Link href={data.manager ? "/schedule/month" : "/schedule/employee"}>
             Dienstplan öffnen
             <ArrowRight className="size-3.5" />

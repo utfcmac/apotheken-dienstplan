@@ -386,7 +386,7 @@ export function BriefingButton({
         <Button
           variant="outline"
           size="sm"
-          className={cn("gap-1.5", hasBriefing && "border-primary/40 text-[var(--brand)]")}
+          className={cn("gap-1.5", hasBriefing && "border-primary/40 text-primary")}
         >
           <FileText className="size-3.5" />
           Briefing

@@ -109,7 +109,7 @@ export function ScheduleToolbar({
             <h1 className="app-kennzahl text-[21px] leading-none">
               KW {String(weekNumber).padStart(2, "0")}
               <span className="ml-2 text-[13px] font-normal tracking-normal text-muted-foreground">
-                {formatDateShort(weekDates[0])}.–{formatDateShort(weekDates[6])}.{year}
+                {formatDateShort(weekDates[0])}.–{formatDateShort(weekDates[6])}.{weekDates[6].getFullYear()}
               </span>
             </h1>
           </div>
