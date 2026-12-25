@@ -11,12 +11,12 @@ export default function ReportingLoading() {
         </div>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <Skeleton className="h-24 rounded-lg" />
-        <Skeleton className="h-24 rounded-lg" />
-        <Skeleton className="h-24 rounded-lg" />
-        <Skeleton className="h-24 rounded-lg" />
+        <Skeleton className="h-24 rounded-[var(--radius-panel)]" />
+        <Skeleton className="h-24 rounded-[var(--radius-panel)]" />
+        <Skeleton className="h-24 rounded-[var(--radius-panel)]" />
+        <Skeleton className="h-24 rounded-[var(--radius-panel)]" />
       </div>
-      <div className="rounded-lg border border-border bg-white">
+      <div className="rounded-[var(--radius-panel)] border bg-card">
         <div className="p-4">
           <Skeleton className="h-64 w-full" />
         </div>
