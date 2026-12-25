@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { isToday } from "date-fns";
+import { format, isToday } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
@@ -127,6 +127,16 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
     setFormOpen(true);
   }
 
+  // Sprung zum Tag aus dem Monatsplan, sobald der Plan steht (nur Handy: dort stehen die Tage untereinander).
+  useEffect(() => {
+    const day = window.location.hash.startsWith("#tag-") ? document.getElementById(window.location.hash.slice(1)) : null;
+    const toolbar = document.querySelector("[data-plan-toolbar]");
+    if (!scheduleId || !day || !toolbar) return;
+    // Die Leiste bleibt beim Scrollen stehen und ist je nach Breite verschieden hoch.
+    day.style.scrollMarginTop = parseFloat(getComputedStyle(toolbar).top) + toolbar.getBoundingClientRect().height + 8 + "px";
+    day.scrollIntoView();
+  }, [scheduleId]);
+
   if (isLoading) return <ScheduleGridSkeleton />;
 
   if (error || !data) {
@@ -216,7 +226,7 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
             const dayShifts = shiftsByDay[dayOfWeek] ?? [];
             const heute = isToday(date);
             return (
-              <div key={dayOfWeek} className="app-panel overflow-hidden">
+              <div key={dayOfWeek} id={"tag-" + format(date, "yyyy-MM-dd")} className="app-panel overflow-hidden">
                 <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} breit />
                 <div className={cn("space-y-2 p-3", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
                   {dayShifts.length === 0 && <p className="py-2 text-center text-[12px] text-muted-foreground">Keine Schichten</p>}

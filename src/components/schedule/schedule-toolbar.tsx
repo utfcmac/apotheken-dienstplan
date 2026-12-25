@@ -88,7 +88,7 @@ export function ScheduleToolbar({
   const fehlendeBestätigungen = shifts.reduce((summe, shift) => summe + shift.bookings.filter((b) => !b.confirmedAt).length, 0);
 
   return (
-    <div className="sticky top-[var(--kopf-hoehe)] z-20 -mx-4 mb-4 border-b bg-background px-4 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+    <div data-plan-toolbar className="sticky top-[var(--kopf-hoehe)] z-20 -mx-4 mb-4 border-b bg-background px-4 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
       {/* Zeile 1: Standort, Woche und Ansicht */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 pb-2.5">
         <div className="flex items-center gap-2.5">

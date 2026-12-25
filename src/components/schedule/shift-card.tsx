@@ -66,6 +66,12 @@ export function ShiftCard({
       ? `${shift.pauseValue} Min/Std`
       : `${shift.pauseValue} Min/Schicht`;
 
+  // Die Karte steht im Wochenplan und im Fenster des Monatsplans.
+  function refreshPlans() {
+    queryClient.invalidateQueries({ queryKey: ["schedule"] });
+    queryClient.invalidateQueries({ queryKey: ["branch-month"] });
+  }
+
   // Book mutation
   const bookMutation = useMutation({
     mutationFn: async (userId: string) => {
@@ -83,7 +89,7 @@ export function ShiftCard({
     onSuccess: (result: { warnings?: string[] }) => {
       toast.success(canEdit ? "Mitarbeiter zugewiesen" : "Übernahme angefragt");
       if (result.warnings?.length) toast.warning("Bitte prüfen", { description: result.warnings.join(" · "), duration: 10000 });
-      queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      refreshPlans();
     },
     onError: (error: Error) => {
       toast.error(error.message);
@@ -106,7 +112,7 @@ export function ShiftCard({
     },
     onSuccess: () => {
       toast.success("Mitarbeiter abgebucht");
-      queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      refreshPlans();
     },
     onError: (error: Error) => {
       toast.error(error.message);
@@ -127,7 +133,7 @@ export function ShiftCard({
     },
     onSuccess: () => {
       toast.success("Platz hinzugefügt");
-      queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      refreshPlans();
     },
     onError: (error: Error) => {
       toast.error(error.message);
@@ -175,7 +181,7 @@ export function ShiftCard({
       <button
         type="button"
         className={cn(
-          "w-full space-y-1 px-2.5 py-2 text-left",
+          "w-full space-y-1 px-2.5 py-2 text-left -outline-offset-2",
           canEdit && "cursor-pointer transition-colors hover:bg-[var(--flaeche-kopf)]"
         )}
         onClick={() => canEdit && onEdit(shift)}
@@ -302,7 +308,7 @@ export function ShiftCard({
                 >
                 <button
                   type="button"
-                  className="opacity-0 group-hover/slot:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                  className="opacity-0 group-hover/slot:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
                   title="Abbuchen"
                   aria-label={`${booking.user.firstName} ${booking.user.lastName} aus der Schicht entfernen`}
                 >
