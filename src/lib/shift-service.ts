@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { Prisma, Schedule } from "@prisma/client";
 import { ApiError } from "./errors";
 import { timeSchema } from "./api";
-import { checkAssignment, notify, shiftInclude, shiftText } from "./planning";
-import { isoWeek, weekDate, addDate } from "./berlin";
+import { loadObstacles, notify, shiftInclude, shiftText } from "./planning";
+import { isoWeek, weekDate, addDate, shiftRange } from "./berlin";
 import { assertCan, branchHolders, type Access } from "./access";
 
 type Tx = Prisma.TransactionClient;
@@ -85,10 +85,16 @@ export async function updateShift(tx: Tx, a: Access, id: string, data: z.output<
   const effective = { ...existing, ...fields, scheduleId: schedule.id, schedule };
   if (effective.shiftFrom === effective.shiftTo && effective.kind !== "NIGHT_DUTY") throw new ApiError(SAME_TIME);
   if (effective.maxEmployees < existing.bookings.length) throw new ApiError("Die Schicht hat mehr Zuweisungen als Plätze.", 409);
+  // Eine Zusage ausserhalb der Verfuegbarkeit gilt nur fuer die zugesagte Zeit.
+  const before = shiftRange(existing), after = shiftRange(effective), covered = after.start >= before.start && after.end <= before.end;
+  const regular: string[] = [];
   for (const booking of existing.bookings) {
-    const warnings = await checkAssignment(tx, effective, booking.userId);
-    if (warnings.length) throw new ApiError(booking.user.firstName + ": " + warnings.join(" "), 409);
+    const obstacles = await loadObstacles(tx, effective, booking.userId), problems = obstacles.filter((o) => o.kind !== "away" || !booking.stepsIn || !covered);
+    const again = booking.stepsIn && problems.some((o) => o.kind === "away") ? ` Die Zusage galt nur für ${shiftText(existing)}. Bitte erst aus der Schicht nehmen und neu fragen.` : "";
+    if (problems.length) throw new ApiError(booking.user.firstName + ": " + problems.map((o) => o.text).join(" ") + again, 409);
+    if (booking.stepsIn && !obstacles.length) regular.push(booking.id);
   }
+  if (regular.length) await tx.booking.updateMany({ where: { id: { in: regular } }, data: { stepsIn: false } });
   const shift = await tx.shift.update({ where: { id }, data: { ...fields, scheduleId: schedule.id }, include: shiftInclude });
   await tx.booking.updateMany({ where: { shiftId: id }, data: { confirmedAt: null } });
   if (existing.schedule.isPublic || schedule.isPublic) await notify(tx, a.orgId, a.userId, existing.bookings.map(b => b.userId), "Schicht geändert – bitte bestätigen", shiftText(shift) + ". Bitte prüfe Zeit und Einsatzort.", id);
