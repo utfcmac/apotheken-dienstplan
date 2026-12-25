@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getCurrentMember, isAdminOrAbove } from "@/lib/auth-helpers";
 import { SUPPORTED_COUNTRIES } from "@/lib/holidays";
 import { regenerateHolidays } from "@/lib/holiday-calendar";
+import { loadSchoolHolidays } from "@/lib/schulferien-laden";
 
 // GET /api/settings — get all settings for the org
 export async function GET() {
@@ -139,6 +140,8 @@ export async function PATCH(request: NextRequest) {
           : (existing?.state ?? null);
 
     await regenerateHolidays(member.organizationId, country, state);
+    // Die Schulferien folgen dem Hauptland. Ein Ausfall des Dienstes haelt das Speichern nicht auf.
+    await loadSchoolHolidays(member.organizationId).catch((error) => console.error("Schulferien konnten nicht geladen werden", error));
   }
 
   return NextResponse.json({ success: true });

@@ -5,11 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorMessage, json } from "@/components/workforce/client";
+import type { FerienAnzeige } from "@/lib/schulferien";
 import { AbsenceForm, type AbsenceData, type EmployeeOption } from "./absence-form";
 
 type Overview = {
   year: number; holidays: string[];
-  periods: { id: string; kind: "SCHOOL_HOLIDAY" | "BLOCKED"; name: string; from: string; to: string }[];
+  blocked: { id: string; name: string; from: string; to: string }[];
+  schulferien: FerienAnzeige;
   people: { userId: string; name: string; position: string | null; vacation: { total: number; taken: number; requested: number; remaining: number } | null; absences: { id: string; from: string; to: string; pending: boolean; name: string; color: string }[] }[];
 };
 const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -32,7 +34,9 @@ export function YearOverview() {
   const background = d && (
     <>
       {MONTHS.map((m, i) => <span key={m} className="absolute inset-y-0 border-l border-[var(--linie-fein)]" style={{ left: ((Date.UTC(year, i, 1) - start) / DAY / total) * 100 + "%" }} />)}
-      {d.periods.map((p) => <span key={p.id} title={`${p.name} (${label(p.from)}–${label(p.to)})`} className={"absolute inset-y-0 " + (p.kind === "BLOCKED" ? "bg-warn/20" : "bg-info/10")} style={box(p.from, p.to)} />)}
+      {/* Durchscheinend uebereinander: je mehr Laender Ferien haben, desto dunkler. */}
+      {d.schulferien.ferien.map((p) => <span key={p.id} className="absolute inset-y-0 bg-foreground/[0.045]" style={box(p.from, p.to)} />)}
+      {d.blocked.map((p) => <span key={p.id} title={`${p.name} (${label(p.from)}–${label(p.to)})`} className="absolute inset-y-0 bg-warn/20" style={box(p.from, p.to)} />)}
       {d.holidays.map((h) => <span key={h} className="absolute inset-y-0 bg-foreground/15" style={box(h, h)} />)}
       {today.startsWith(year + "-") && <span className="absolute inset-y-0 w-px bg-primary" style={{ left: (at(today) / total) * 100 + "%" }} />}
     </>
@@ -57,6 +61,22 @@ export function YearOverview() {
               <div className="relative h-8 flex-1">{MONTHS.map((m, i) => <span key={m} className="absolute top-2 pl-1" style={{ left: ((Date.UTC(year, i, 1) - start) / DAY / total) * 100 + "%" }}>{m}</span>)}</div>
               <div className="w-32 shrink-0 px-3 py-2 text-right">Resturlaub</div>
             </div>
+            {d.schulferien.laender.map((land) => {
+              const ferien = d.schulferien.ferien.filter((f) => f.region === land.code);
+              return (
+                <div key={land.kurz} data-ferien={land.kurz} className="app-panel-kopf flex items-center text-[11.5px] text-muted-foreground last-of-type:border-b">
+                  <div className="w-44 shrink-0 truncate px-3 py-[3px]">{land.code && <span className="mr-1.5 inline-block w-5 font-semibold text-foreground">{land.code}</span>}{land.name}</div>
+                  <div className="relative h-4 flex-1">
+                    {ferien.map((f) => {
+                      const text = `${land.name}: ${f.name}, ${label(f.from)}–${label(f.to)}`;
+                      return <span key={f.id} role="img" aria-label={text} title={text} className="absolute inset-y-0 min-w-[3px] overflow-hidden rounded-[2px] bg-foreground/20 text-center text-[10px] leading-4 font-semibold text-foreground" style={box(f.from, f.to)}>{at(f.to) - at(f.from) >= 9 ? land.code : null}</span>;
+                    })}
+                    {!ferien.length && <span className="absolute inset-y-0 leading-4">keine Ferientermine für {year} hinterlegt</span>}
+                  </div>
+                  <div className="w-32 shrink-0" />
+                </div>
+              );
+            })}
             {d.people.map((p) => (
               <div key={p.userId} className="flex border-b border-[var(--linie-fein)] last:border-b-0">
                 <div className="w-44 shrink-0 px-3 py-1.5"><p className="truncate text-[13px] font-medium">{p.name}</p><p className="truncate text-[11.5px] text-muted-foreground">{p.position}</p></div>
@@ -76,7 +96,7 @@ export function YearOverview() {
         </div>
       )}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-muted-foreground">
-        <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-info/25 align-[-1px]" />Schulferien</span>
+        {d && d.schulferien.laender.length > 0 && <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-foreground/10 align-[-1px]" />Schulferien{d.schulferien.laender.length > 1 && ", dunkler = in mehreren Ländern"}</span>}
         <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-warn/25 align-[-1px]" />Urlaubssperre</span>
         <span><span className="mr-1.5 inline-block size-3 rounded-sm bg-foreground/20 align-[-1px]" />Feiertag</span>
         <span><span className="mr-1.5 inline-block size-3 rounded-sm border border-dashed border-foreground align-[-1px]" />beantragt</span>

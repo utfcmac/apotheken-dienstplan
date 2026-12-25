@@ -17,10 +17,12 @@ import { appTests, firebaseEnv, startFirebase } from "./app";
 import { hoursTests } from "./hours";
 import { ruleTests } from "./rules";
 import { staffingRuleTests, staffingTests } from "./staffing";
+import { ferienEnv, schulferienRuleTests, schulferienTests, startFerien } from "./schulferien";
 
 async function main() {
 await ruleTests();
 staffingRuleTests();
+schulferienRuleTests();
 const sql = new PGlite();
 const migrations = (await readdir("prisma/migrations")).filter(x => /^\d/.test(x)).sort();
 for (const migration of migrations) await sql.exec(await readFile("prisma/migrations/" + migration + "/migration.sql", "utf8"));
@@ -53,12 +55,13 @@ await client.$disconnect();
 
 startMailServer();
 startFirebase();
+startFerien();
 const port = Number(process.env.TEST_PORT || 3305);
 const base = "http://127.0.0.1:" + port;
 // Der eigene Server (server.ts) statt "next dev": nur so laufen Socket.IO und
 // die Echtzeit-Rechtepruefung mit.
 const child = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "server.ts"], {
-  cwd: process.cwd(), windowsHide: true, env: { ...process.env, NODE_ENV: "development", NEXT_DEV_WEBPACK: "1", PORT: String(port), DATABASE_URL: url, DATABASE_POOL_MAX: "1", AUTH_SECRET: "integration-test-secret-only-0123456789abcdef", AUTH_TRUST_HOST: "true", AUTH_URL: base, APP_URL: base, ALLOW_REGISTRATION: "false", SMTP_URL: "smtp://127.0.0.1:" + SMTP_PORT, ...firebaseEnv, MAIL_FROM: "Dienstplan <plan@dienstplan-test.invalid>", NEXT_TELEMETRY_DISABLED: "1", TZ: "Europe/Berlin" },
+  cwd: process.cwd(), windowsHide: true, env: { ...process.env, NODE_ENV: "development", NEXT_DEV_WEBPACK: "1", PORT: String(port), DATABASE_URL: url, DATABASE_POOL_MAX: "1", AUTH_SECRET: "integration-test-secret-only-0123456789abcdef", AUTH_TRUST_HOST: "true", AUTH_URL: base, APP_URL: base, ALLOW_REGISTRATION: "false", SMTP_URL: "smtp://127.0.0.1:" + SMTP_PORT, ...firebaseEnv, ...ferienEnv, MAIL_FROM: "Dienstplan <plan@dienstplan-test.invalid>", NEXT_TELEMETRY_DISABLED: "1", TZ: "Europe/Berlin" },
   stdio: ["ignore", "pipe", "pipe"]
 });
 let serverLog = "";
@@ -234,6 +237,7 @@ await replacementTests(context);
 await appTests(context);
 await hoursTests(context);
 await staffingTests(context);
+await schulferienTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);

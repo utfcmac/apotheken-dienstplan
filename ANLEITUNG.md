@@ -28,7 +28,7 @@ scripts/lokal-app.sh
 
 ## Ersteinrichtung
 1. Unter **/register** Betrieb und Administratorkonto anlegen. Danach ist die Registrierung automatisch gesperrt.
-2. **Einstellungen → Abwesenheiten:** Bundesland für die Feiertage wählen.
+2. **Einstellungen → Abwesenheiten:** Bundesland für die Feiertage wählen, bei Bedarf weitere Bundesländer für die Schulferien.
 3. **Einstellungen → Stundenkonto:** festlegen, ob erfasste Zeiten oder der Dienstplan zählen.
 4. **Standorte:** Öffnungszeiten und Mindestbesetzung eintragen. „Mindestens 1 Apotheker“ ist vorbelegt.
 5. **Mitarbeiter** anlegen, Einladungslinks weitergeben und je Person Qualifikation, Vertragszeit mit Arbeitstagen, Urlaubsanspruch und Anfangsstand des Stundenkontos hinterlegen.
@@ -63,7 +63,11 @@ Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-
 ## Urlaub
 - Beim Eintragen und Genehmigen steht, ob die Mindestbesetzung noch reicht, welche Schichten betroffen sind, wer gleichzeitig fehlt und wie viel Urlaub übrig bleibt. Es wird gewarnt, nicht blockiert.
 - **Abwesenheiten → Jahr** zeigt das Team über das ganze Jahr mit Feiertagen, Schulferien, Urlaubssperren und Resturlaub. Mitarbeitende sehen dort nur sich selbst.
-- Schulferien (Kalenderdatei `.ics`) und Urlaubssperren stehen unter **Einstellungen → Abwesenheiten**.
+- Urlaubssperren stehen unter **Einstellungen → Abwesenheiten**.
+- **Schulferien** erscheinen je Bundesland als Streifen (zum Beispiel HH, SH, NI) in der Jahresübersicht und im Monatsplan. Zum Bundesland der Feiertage lassen sich bis zu vier weitere wählen. Feiertage und Sollstunden richten sich nur nach dem Hauptland.
+  - Der Server lädt die Termine einmal pro Woche von [OpenHolidays](https://www.openholidaysapi.org/) (offene Daten, Lizenz [ODbL](https://opendatacommons.org/licenses/odbl/)). Er braucht dafür Zugang zu `openholidaysapi.org` und überträgt nur Bundesland und Zeitraum. Fällt der Dienst aus, bleiben die letzten Termine stehen. Das Laden lässt sich abschalten.
+  - Als Ersatz geht weiterhin eine Kalenderdatei (`.ics`) je Bundesland.
+  - Nicht enthalten sind bewegliche Ferientage einzelner Schulen, abweichende Ferien auf Sylt, Föhr, Amrum, Helgoland und den Halligen sowie reine Berufsschultermine.
 
 ## Benachrichtigungen und Kalender
 Jede Person stellt das selbst ein: unten auf den eigenen Namen, dann **Benachrichtigungen**.

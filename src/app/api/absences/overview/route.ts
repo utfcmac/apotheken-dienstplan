@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireAccess, staffIds } from "@/lib/access";
 import { berlinDate } from "@/lib/berlin";
 import { absencesOf, contractInclude, contractsOf, holidaySet, vacationDays } from "@/lib/balance";
+import { schoolHolidays } from "@/lib/schulferien-laden";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 /** Jahresuebersicht: eigene Zeile immer, andere nur mit dem Recht "Abwesenheiten". */
@@ -15,15 +16,17 @@ export async function GET(request: Request) {
     const managed = staffIds(a, "MANAGE_ABSENCES");
     const members = await db.organizationMember.findMany({ where: { organizationId: a.orgId, isActive: true, ...(managed ? { userId: { in: [a.userId, ...managed] } } : {}) }, include: { ...contractInclude, vacationYears: { where: { year } }, user: { select: { firstName: true, lastName: true } } }, orderBy: [{ user: { lastName: "asc" } }, { user: { firstName: "asc" } }] });
     const ids = members.map((m) => m.userId);
-    const [absences, spans, holidays, periods] = await Promise.all([
+    const [absences, spans, holidays, blocked, schulferien] = await Promise.all([
       db.absence.findMany({ where: { userId: { in: ids }, status: { in: ["APPROVED", "PENDING"] }, category: { organizationId: a.orgId }, ...within }, select: { id: true, userId: true, dateFrom: true, dateTo: true, status: true, category: { select: { name: true, color: true } } }, orderBy: { dateFrom: "asc" } }),
       absencesOf(a.orgId, ids), holidaySet(a.orgId),
-      db.calendarPeriod.findMany({ where: { organizationId: a.orgId, ...within }, orderBy: { dateFrom: "asc" } }),
+      db.calendarPeriod.findMany({ where: { organizationId: a.orgId, kind: "BLOCKED", ...within }, orderBy: { dateFrom: "asc" } }),
+      schoolHolidays(a.orgId, year + "-01-01", year + "-12-31"),
     ]);
     return {
       year,
       holidays: [...holidays].filter((d) => d.startsWith(year + "-")).sort(),
-      periods: periods.map((p) => ({ id: p.id, kind: p.kind, name: p.name, from: iso(p.dateFrom), to: iso(p.dateTo) })),
+      blocked: blocked.map((p) => ({ id: p.id, name: p.name, from: iso(p.dateFrom), to: iso(p.dateTo) })),
+      schulferien,
       people: members.map((m) => {
         const special = m.vacationYears[0], entitled = special?.days ?? m.vacationDays, contracts = contractsOf(m), own = spans.get(m.userId) ?? [];
         const taken = vacationDays(contracts, own, holidays, year, true), requested = vacationDays(contracts, own, holidays, year, false);
