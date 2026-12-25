@@ -138,9 +138,9 @@ export function DivisionList() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Arbeitsbereiche</h1>
+          <h2 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Arbeitsbereiche</h2>
           <p className="text-sm text-muted-foreground">
             Organisiere dein Team in Arbeitsbereiche
           </p>
@@ -178,7 +178,7 @@ export function DivisionList() {
             <div key={division.id} className="relative">
               <DivisionCard division={division} isAdmin={isAdmin} />
               {/* Assign button for admin */}
-              {isAdmin && (
+              {isAdmin && !division.isSystem && (
                 <div className="mt-1 flex justify-end px-1">
                   <Button
                     variant="ghost"
@@ -213,7 +213,7 @@ export function DivisionList() {
                 value={selectedUserId}
                 onValueChange={setSelectedUserId}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Mitarbeiter" className="w-full">
                   <SelectValue placeholder="Mitarbeiter wählen..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -256,7 +256,7 @@ function DivisionListSkeleton() {
   return (
     <div className="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: 3 }).map((_, i) => (
-        <Card key={i} className="overflow-hidden">
+        <Card key={i} className="gap-0 overflow-hidden py-0">
           <Skeleton className="h-1.5 w-full" />
           <div className="p-4 space-y-3">
             <Skeleton className="h-5 w-40" />

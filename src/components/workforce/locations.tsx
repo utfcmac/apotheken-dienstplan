@@ -23,6 +23,9 @@ type Location = {
   staffingRules: RuleDraft[];
 };
 
+/** Das Formular steht über der Liste und wäre sonst außerhalb des Bildes. */
+const zumFormular = (el: HTMLDivElement | null) => el?.scrollIntoView({ behavior: "smooth", block: "start" });
+
 /** Standorte. Anlegen und Ändern nur für Admins - die Pruefung liegt auf dem Server. */
 export function Locations() {
   const query = useQuery({ queryKey: ["branches"], queryFn: () => json<{ branches: Location[] }>("/api/branches") });
@@ -67,13 +70,14 @@ export function Locations() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[16px] font-semibold tracking-[-0.02em]">Standorte</h2>
+        <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Standorte</h1>
         {admin && <Button onClick={() => bearbeiten(null)}>Standort anlegen</Button>}
       </div>
       <ErrorMessage error={query.error} />
 
       {admin && edit !== undefined && (
-        <Card className="p-4">
+        <Card className="scroll-mt-20 p-4" ref={zumFormular}>
+          <h3 className="text-[14px] font-semibold tracking-[-0.02em]">{edit ? edit.name + " bearbeiten" : "Neuer Standort"}</h3>
           <form key={edit?.id || "neu"} className="grid gap-4 sm:grid-cols-2" onSubmit={speichern}>
             <label>Name<Input name="name" defaultValue={edit?.name} maxLength={100} required /></label>
             <label>Adresse<Input name="address" defaultValue={edit?.address || ""} maxLength={500} /></label>

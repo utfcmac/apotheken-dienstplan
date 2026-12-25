@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,8 +19,12 @@ export function BranchPicker({ href, title = "Standort wählen" }: { href: (bran
     queryKey: ["branches", "VIEW_SCHEDULE"],
     queryFn: () => json<{ branches: BranchOption[] }>("/api/branches?right=VIEW_SCHEDULE"),
   });
+  const router = useRouter();
+  // Bei nur einem Standort gibt es nichts zu wählen.
+  const einziger = query.data?.branches.length === 1 ? href(query.data.branches[0].id) : null;
+  useEffect(() => { if (einziger) router.replace(einziger); }, [einziger, router]);
   if (query.error) return <ErrorMessage error={query.error} />;
-  if (!query.data) {
+  if (!query.data || einziger) {
     return (
       <div className="app-panel mt-4 space-y-3 p-4" aria-busy="true">
         <Skeleton className="h-4 w-40" />
@@ -33,7 +39,8 @@ export function BranchPicker({ href, title = "Standort wählen" }: { href: (bran
       <h2 className="text-[20px] font-semibold tracking-[-0.03em]">{title}</h2>
       {!branches.length ? (
         <div className="app-panel p-5 text-[14px] text-muted-foreground">
-          Für dich ist noch kein Standortplan freigegeben. Freigaben vergibt die Administration unter Mitarbeiter › Freigaben.
+          Für dich ist kein Standortplan freigegeben. Freigaben vergibt die Administration. Deine eigenen Einsätze findest du unter{" "}
+          <Link href="/schedule/employee" className="font-medium text-primary underline-offset-4 hover:underline">Mein Dienstplan</Link>.
         </div>
       ) : (
         <div className="app-panel overflow-hidden">

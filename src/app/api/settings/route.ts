@@ -1,3 +1,4 @@
+import { validationText } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -9,11 +10,11 @@ import { regenerateHolidays } from "@/lib/holiday-calendar";
 export async function GET() {
   const member = await getCurrentMember();
   if (!member) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bitte erneut anmelden." }, { status: 401 });
   }
 
   if (!isAdminOrAbove(member.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "Das darf nur die Administration." }, { status: 403 });
   }
 
   const org = await db.organization.findUnique({
@@ -50,7 +51,7 @@ export async function GET() {
 // PATCH /api/settings — update settings
 const updateSettingsSchema = z.object({
   // Organization fields
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   address: z.string().optional(),
 
   // Time settings
@@ -68,24 +69,24 @@ const updateSettingsSchema = z.object({
 export async function PATCH(request: NextRequest) {
   const member = await getCurrentMember();
   if (!member) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bitte erneut anmelden." }, { status: 401 });
   }
 
   if (!isAdminOrAbove(member.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "Das darf nur die Administration." }, { status: 403 });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
   }
 
   const parsed = updateSettingsSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation failed", details: parsed.error.issues },
+      { error: validationText(parsed.error), details: parsed.error.issues },
       { status: 400 }
     );
   }

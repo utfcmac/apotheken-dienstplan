@@ -33,6 +33,7 @@ type Shift = {
   bookings: {
     userId: string;
     confirmedAt: string | null;
+    unavailable?: boolean;
     user: { firstName: string; lastName: string };
   }[];
 };
@@ -129,7 +130,7 @@ export function Dashboard() {
               {data.manager
                 ? `${data.reports.employees.length} ${data.reports.employees.length === 1 ? "Person" : "Personen"} in deiner Auswertung`
                 : eigeneMonatszeile
-                  ? `${stunden(eigeneMonatszeile.totalMinutes)} erfasst${eigeneMonatszeile.targetMinutes !== null ? ` · Soll ${stunden(eigeneMonatszeile.targetMinutes)}` : ""} · Abweichung zum Plan ${stunden(eigeneMonatszeile.deviationMinutes)}`
+                  ? `${stunden(eigeneMonatszeile.totalMinutes)} erfasst${eigeneMonatszeile.targetMinutes !== null ? ` · Soll ${stunden(eigeneMonatszeile.targetMinutes)}` : ""} · eingeplant ${stunden(eigeneMonatszeile.plannedMinutes)}`
                   : "Noch keine Zeiten erfasst"}
             </p>
           </div>
@@ -204,7 +205,7 @@ function ManagerStart({ data }: { data: ManagerData }) {
           }}
         />
         {data.own.length > 0 && (
-          <Abschnitt titel="Deine nächsten Schichten" leer="" eintraege={data.own.slice(0, 8)} render={(s) => <SchichtZeile key={s.id} shift={s} />} />
+          <Abschnitt titel="Deine nächsten Schichten" leer="" eintraege={data.own.slice(0, 8)} render={(s) => <SchichtZeile key={s.id} shift={s} warnung={s.bookings.some((b) => b.userId === data.userId && b.unavailable) ? "Abwesend" : undefined} />} />
         )}
       </div>
     </>
@@ -234,7 +235,7 @@ function StandortZeile({ branch }: { branch: BranchCard }) {
                 {branch.openSlots} {branch.openSlots === 1 ? "offener Platz" : "offene Plätze"}
               </Link>
             ) : (
-              <span className="text-muted-foreground">voll besetzt</span>
+              <span className="text-muted-foreground">{branch.shifts ? "voll besetzt" : "nichts geplant"}</span>
             )}
             {branch.draftWeeks ? <span className="text-muted-foreground">{branch.draftWeeks} {branch.draftWeeks === 1 ? "Woche" : "Wochen"} im Entwurf</span> : null}
           </>
@@ -278,6 +279,7 @@ function MitarbeiterStart({ data, action }: { data: EmployeeData; action: Return
                 {nächste.branch.address ? ` · ${nächste.branch.address}` : ""}
               </p>
             )}
+            {eigeneBuchung?.unavailable && <p className="text-[14px] font-medium text-warn">An diesem Tag bist du abwesend gemeldet. Die Leitung sucht Ersatz.</p>}
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
@@ -301,7 +303,10 @@ function MitarbeiterStart({ data, action }: { data: EmployeeData; action: Return
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Abschnitt titel="Weitere eigene Schichten" leer="Keine weiteren Schichten geplant." eintraege={data.own.slice(1, 8)} render={(s) => <SchichtZeile key={s.id} shift={s} />} />
+        <Abschnitt titel="Weitere eigene Schichten" leer="Keine weiteren Schichten geplant." eintraege={data.own.slice(1, 8)} render={(s) => {
+          const eigene = s.bookings.find((b) => b.userId === data.userId);
+          return <SchichtZeile key={s.id} shift={s} warnung={eigene?.unavailable ? "Abwesend" : undefined} aktion={eigene && !eigene.unavailable && !eigene.confirmedAt && <Button size="xs" variant="outline" disabled={action.isPending} onClick={() => action.mutate({ url: "/api/bookings", method: "PATCH", data: { shiftId: s.id }, message: "Schicht bestätigt" })}>Bestätigen</Button>} />;
+        }} />
         <Abschnitt
           titel="Offene Schichten für dich"
           leer="Aktuell keine passenden offenen Schichten an deinen freigegebenen Standorten."

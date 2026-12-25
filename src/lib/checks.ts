@@ -122,7 +122,7 @@ export function personIssues(person: { userId: string; name: string; weeklyMinut
     const gross = regular.reduce((sum, s) => sum + (s.end - s.start), 0);
     const pause = regular.reduce((sum, s) => sum + pauseMinutes(s), 0) + Math.max(0, span - gross);
     const required = net > 540 ? 45 : net > 360 ? 30 : 0;
-    if (pause < required) issues.push({ key: `break:${userId}:${date}`, level: "warn", kind: "break", date, userId, text: `${name}: ${pause ? "nur " + pause : "keine"} Minuten Pause geplant (mindestens ${required})` });
+    if (pause < required) issues.push({ key: `break:${userId}:${date}`, level: "warn", kind: "break", date, userId, text: `${name}: ${pause ? `nur ${pause} Min.` : "keine"} Pause geplant (mindestens ${required} Min.)` });
   });
 
   const week = own.filter((s) => inWeek.has(s.date));

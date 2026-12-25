@@ -165,6 +165,7 @@ try {
   check((await employee.request("/api/time/watch")).running === null, "work end persists");
   await employee.request("/api/time", "POST", { type: "MANUAL", userId: users.employee.id, date: today, timeFrom: "08:00", timeTo: "16:00", categoryId: foreignCategory.id }, 400);
   const time = (await employee.request("/api/time", "POST", { type: "MANUAL", userId: users.employee.id, date: today, timeFrom: "08:00", timeTo: "16:00" }, 201)).record;
+  await employee.request("/api/time", "POST", { type: "MANUAL", userId: users.employee.id, date: today, timeFrom: "15:30", timeTo: "17:00" }, 409);
   const correction = (await employee.request("/api/time/" + time.id, "PATCH", { timeTo: "17:00", breakMinutes: 30, reason: "Arbeitsende falsch erfasst" })).correction;
   await employee.request("/api/time/corrections", "PATCH", { id: correction.id, status: "APPROVED" }, 403);
   await foreign.request("/api/time/corrections", "PATCH", { id: correction.id, status: "APPROVED" }, 404);

@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { getCurrentMember } from "./auth-helpers";
 import { db } from "./db";
 import { ApiError } from "./errors";
+import { validationText } from "./validation";
 
 export { ApiError };
 export async function requireMember() {
@@ -22,7 +23,7 @@ export async function api(work: () => Promise<unknown>) {
     return result instanceof Response ? result : NextResponse.json(result);
   } catch (error) {
     if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status });
-    if (error instanceof z.ZodError) return NextResponse.json({ error: error.issues.map(i => i.message).join("; ") }, { status: 400 });
+    if (error instanceof z.ZodError) return NextResponse.json({ error: validationText(error) }, { status: 400 });
     if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) return NextResponse.json({ error: "Der Eintrag wurde inzwischen geändert oder existiert bereits. Bitte neu laden." }, { status: 409 });
     console.error("API error", error);
     return NextResponse.json({ error: "Speichern oder Laden fehlgeschlagen. Bitte erneut versuchen." }, { status: 500 });

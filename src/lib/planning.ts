@@ -13,6 +13,9 @@ export const shiftInclude = {
   division: true,
   bookings: { include: { user: { select: publicUser } } },
 } as const;
+/** Schicht in Worten für Nachrichten: "Di., 29.12., 08:00–16:30 · Hauptapotheke". */
+export const shiftText = (s: { shiftFrom: string; shiftTo: string; dayOfWeek: number; schedule: { year: number; weekNumber: number; branch?: { name: string } | null } }) =>
+  new Date(shiftRange(s).date + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }) + ", " + s.shiftFrom + "–" + s.shiftTo + (s.schedule.branch ? " · " + s.schedule.branch.name : "");
 export type PlannedShift = Shift & { schedule: Schedule };
 export type ShiftWithRelations = Prisma.ShiftGetPayload<{ include: typeof shiftInclude }>;
 
@@ -70,7 +73,8 @@ export function assignmentProblems(data: AssignmentData, shift: PlannedShift, us
     const division = data.divisions.get(shift.divisionId);
     if (division && !division.isSystem && division.members.length && !division.members.some((m) => m.userId === userId)) problems.push("Mitarbeiter gehört nicht zum Arbeitsbereich.");
   }
-  if (shift.requiredQualifications.some((q) => !satisfies(q, member.qualifications))) problems.push("Erforderliche Qualifikation fehlt.");
+  const missing = shift.requiredQualifications.filter((q) => !satisfies(q, member.qualifications));
+  if (missing.length) problems.push(`Erforderliche Qualifikation fehlt: ${missing.join(", ")}.`);
   const range = shiftRange(shift), lastDate = lastShiftDate(shift);
   // Der Grund bleibt Personaldaten; fuer die Planung genuegt "nicht verfuegbar".
   if (data.absences.some((x) => x.userId === userId && x.from <= lastDate && x.to >= range.date)) problems.push("Mitarbeiter ist zu diesem Zeitpunkt nicht verfügbar.");
@@ -120,7 +124,7 @@ export async function assign(tx: Tx, a: Access, shiftId: string, userId: string)
   if (warnings.length) throw new ApiError(warnings.join(" "), 409);
   await tx.shiftOffer.updateMany({ where: { shiftId, userId, state: "OPEN" }, data: { state: "CLOSED" } });
   const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId }, include: { user: { select: publicUser } } });
-  if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftRange(shift).date + ": " + shift.shiftFrom + "–" + shift.shiftTo + ". Bitte bestätigen.", shiftId);
+  if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftText(shift) + ". Bitte bestätigen.", shiftId);
   return { booking, shift };
 }
 
@@ -151,7 +155,7 @@ export async function ineffectiveBookings(tx: Tx, orgId: string, shifts: ShiftWi
 /**
  * Schicht fuer die Ausgabe - nur die Felder, die die betrachtende Person
  * sehen darf. Namen anderer Eingeteilter nur mit "Dienstplan ansehen";
- * Bestaetigungs- und Verfuegbarkeitsstatus nur fuer die Planung.
+ * Bestaetigungs- und Verfuegbarkeitsstatus nur fuer die Planung und die eigene Person.
  */
 export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set<string> = new Set()) {
   const branchId = shift.schedule.branchId;
@@ -173,7 +177,7 @@ export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set
     bookings: shift.bookings.filter(b => fullPlan || b.userId === a.userId).map(b => ({
       id: b.id, shiftId: b.shiftId, userId: b.userId, bookedAt: b.bookedAt, user: b.user,
       confirmedAt: planner || b.userId === a.userId ? b.confirmedAt : null,
-      ...(planner ? { unavailable: ineffective.has(b.id) } : {}),
+      ...(planner || b.userId === a.userId ? { unavailable: ineffective.has(b.id) } : {}),
     })),
     occupiedCount: shift.bookings.length,
     missing: Math.max(0, shift.maxEmployees - (planner ? effective : shift.bookings.length)),

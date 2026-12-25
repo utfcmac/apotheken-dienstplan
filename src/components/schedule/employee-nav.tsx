@@ -11,7 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn, stundenText } from "@/lib/utils";
 import { creditedMinutes } from "@/lib/berlin";
 import type { ShiftData } from "@/types/schedule";
 
@@ -113,14 +113,14 @@ export function EmployeeNav({
               <>
                 {selectedEmployee.user.firstName} {selectedEmployee.user.lastName}
                 <Badge variant="secondary" className="tabular ml-1 px-1.5 py-0 text-[10px]">
-                  {(employeeHours[selectedEmployee.user.id] ?? 0).toFixed(1)} h
+                  {stundenText(employeeHours[selectedEmployee.user.id] ?? 0)}
                 </Badge>
               </>
             ) : (
               <>
                 Alle Mitarbeiter
                 <Badge variant="secondary" className="tabular ml-1 px-1.5 py-0 text-[10px]">
-                  {totalHours.toFixed(1)} h
+                  {stundenText(totalHours)}
                 </Badge>
               </>
             )}
@@ -160,7 +160,7 @@ export function EmployeeNav({
               </div>
               <span className="flex-1 text-left">Alle Mitarbeiter</span>
               <Badge variant="secondary" className="tabular px-1.5 py-0 text-[10px]">
-                {totalHours.toFixed(1)} h
+                {stundenText(totalHours)}
               </Badge>
             </button>
 
@@ -197,7 +197,7 @@ export function EmployeeNav({
                       variant="secondary"
                       className="tabular px-1.5 py-0 text-[10px]"
                     >
-                      {hours.toFixed(1)} h
+                      {stundenText(hours)}
                     </Badge>
                   )}
                 </button>
@@ -213,6 +213,7 @@ export function EmployeeNav({
           variant="ghost"
           size="sm"
           className="size-7 p-0"
+          aria-label="Alle Mitarbeiter zeigen"
           onClick={() => onSelectEmployee(null)}
         >
           <X className="size-3.5" />

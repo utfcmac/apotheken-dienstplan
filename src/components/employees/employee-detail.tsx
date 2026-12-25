@@ -119,11 +119,13 @@ function getRoleBadgeColor(role: string) {
 
 // Inline editable field component
 function InlineEdit({
+  label,
   value,
   onSave,
   type = "text",
   disabled = false,
 }: {
+  label: string;
   value: string;
   onSave: (val: string) => void;
   type?: string;
@@ -156,6 +158,7 @@ function InlineEdit({
             if (e.key === "Escape") handleCancel();
           }}
           autoFocus
+          aria-label={label}
           className="h-7 text-sm"
         />
         <Button
@@ -181,15 +184,16 @@ function InlineEdit({
   }
 
   return (
-    <div className="group flex items-center gap-1">
-      <span className="text-sm">{value || "-"}</span>
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="min-w-0 text-sm break-words">{value || "–"}</span>
       {!disabled && (
         <button
           onClick={() => {
             setDraft(value);
             setEditing(true);
           }}
-          className="invisible group-hover:visible text-muted-foreground hover:text-foreground"
+          aria-label={label + " ändern"}
+          className="relative text-muted-foreground after:absolute after:-inset-2.5 hover:text-foreground"
         >
           <Pencil className="size-3" />
         </button>
@@ -245,8 +249,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
     },
     onSuccess: () => {
       toast.success("Gespeichert");
-      queryClient.invalidateQueries({ queryKey: ["employee", memberId] });
-      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -269,9 +272,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
     },
     onSuccess: () => {
       toast.success("Rolle geändert");
-      queryClient.invalidateQueries({ queryKey: ["employee", memberId] });
-      queryClient.invalidateQueries({ queryKey: ["access", memberId] });
-      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -450,6 +451,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
               <div className="grid grid-cols-[120px_1fr] items-center">
                 <span className="text-sm text-muted-foreground">Vorname</span>
                 <InlineEdit
+                  label="Vorname"
                   value={employee.user.firstName}
                   onSave={(v) => updateMutation.mutate({ firstName: v })}
                   disabled={!canEdit}
@@ -458,6 +460,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
               <div className="grid grid-cols-[120px_1fr] items-center">
                 <span className="text-sm text-muted-foreground">Nachname</span>
                 <InlineEdit
+                  label="Nachname"
                   value={employee.user.lastName}
                   onSave={(v) => updateMutation.mutate({ lastName: v })}
                   disabled={!canEdit}
@@ -466,6 +469,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
               <div className="grid grid-cols-[120px_1fr] items-center">
                 <span className="text-sm text-muted-foreground">Spitzname</span>
                 <InlineEdit
+                  label="Spitzname"
                   value={employee.user.nickname || ""}
                   onSave={(v) => updateMutation.mutate({ nickname: v })}
                   disabled={!canEdit}
@@ -479,6 +483,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                   E-Mail
                 </span>
                 <InlineEdit
+                  label="E-Mail"
                   value={employee.user.email}
                   onSave={(v) => updateMutation.mutate({ email: v })}
                   type="email"
@@ -493,6 +498,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                   Telefon
                 </span>
                 <InlineEdit
+                  label="Telefon"
                   value={employee.user.phone || ""}
                   onSave={(v) => updateMutation.mutate({ phone: v })}
                   type="tel"
@@ -510,7 +516,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                   onValueChange={(v) => roleMutation.mutate(v)}
                   disabled={roleMutation.isPending}
                 >
-                  <SelectTrigger className="w-[160px] h-8">
+                  <SelectTrigger className="w-[160px] h-8" aria-label="Rolle">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -537,6 +543,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
                   placeholder="Notiz hinzufügen..."
+                  aria-label="Neue Notiz"
                   className="min-h-[60px]"
                 />
                 <Button
@@ -548,6 +555,8 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                     }
                   }}
                   disabled={!noteText.trim() || noteMutation.isPending}
+                  aria-label="Notiz speichern"
+                  title="Notiz speichern"
                 >
                   {noteMutation.isPending ? (
                     <Loader2 className="size-4 animate-spin" />

@@ -46,7 +46,7 @@ export function OpeningHoursEditor({ value, onChange }: { value: OpeningHours; o
               </span>
             ))}
             {spans.length === 0 && <span className="text-muted-foreground">geschlossen</span>}
-            {spans.length === 1 && <Button type="button" size="sm" variant="ghost" onClick={() => set(day, [[spans[0][0], "13:00"], ["14:00", spans[0][1] > "14:00" ? spans[0][1] : "18:00"]])}>Mittagspause</Button>}
+            {spans.length === 1 && <Button type="button" size="sm" variant="ghost" onClick={() => set(day, [[spans[0][0], "13:00"], ["14:00", spans[0][1] > "14:00" ? spans[0][1] : "18:00"]])}>+ Mittagspause</Button>}
           </div>
         );
       })}

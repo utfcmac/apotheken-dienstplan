@@ -28,7 +28,7 @@ export async function GET(_request: Request, context: Context) {
   });
 }
 
-const briefingSchema = z.object({ text: z.string().min(1, "Text darf nicht leer sein").max(5000) });
+const briefingSchema = z.object({ text: z.string().trim().min(1, "Text darf nicht leer sein").max(5000) });
 
 export async function POST(request: Request, context: Context) {
   return api(async () => {

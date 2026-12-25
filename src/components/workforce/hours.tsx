@@ -62,7 +62,7 @@ export function HourEntries({ memberId, className }: { memberId: string; classNa
             <li key={e.id} className="space-y-2 py-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <p className="tabular"><span className="font-semibold">{signedDuration(e.minutes)}</span> · {fullDate(e.date)}</p>
-                <p className={cn("text-[12.5px]", e.status === "APPROVED" ? "text-ok" : e.status === "DECLINED" ? "text-destructive" : "text-muted-foreground")}>{STATUS[e.status]}</p>
+                <p className={cn("text-[12.5px]", e.status === "APPROVED" ? "text-ok" : e.status === "DECLINED" ? "text-destructive" : "text-muted-foreground")}>{STATUS[e.status]}{e.status === "APPROVED" && e.date === berlinDate() ? " · zählt ab morgen" : ""}</p>
               </div>
               <p className="break-words text-muted-foreground">{e.reason}</p>
               {e.canDecide ? <Decide id={e.id} action={action} /> : e.canWithdraw && <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate({ url: "/api/balance-entries/" + e.id, method: "DELETE", message: "Meldung zurückgezogen" })}>Zurückziehen</Button>}

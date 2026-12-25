@@ -121,7 +121,7 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
 
   return (
     <>
-    <Card className="overflow-hidden">
+    <Card className="gap-0 overflow-hidden py-0">
       {/* Color accent - top bar */}
       <div className="h-1.5" style={{ backgroundColor: division.color }} />
 
@@ -157,6 +157,7 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
                 size="icon"
                 className="size-7 text-muted-foreground hover:text-destructive"
                 onClick={handleDelete}
+                aria-label={division.title + " löschen"}
                 disabled={deleteMutation.isPending}
               >
                 {deleteMutation.isPending ? (
@@ -184,6 +185,7 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
             size="sm"
             className="h-7 text-xs"
             onClick={() => setExpanded(!expanded)}
+            aria-expanded={expanded}
           >
             {expanded ? (
               <>
@@ -244,12 +246,13 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
                       <span className="text-sm flex-1 truncate">
                         {m.lastName}, {m.firstName}
                       </span>
-                      {isAdmin && (
+                      {isAdmin && !division.isSystem && (
                         <Button
                           variant="ghost"
                           size="icon"
                           className="size-6 text-muted-foreground hover:text-destructive shrink-0"
                           onClick={() => unassignMutation.mutate(m.id)}
+                          aria-label={m.firstName + " " + m.lastName + " entfernen"}
                           disabled={unassignMutation.isPending}
                         >
                           <X className="size-3" />

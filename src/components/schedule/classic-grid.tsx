@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
 import { planPfad, wocheText } from "@/lib/plan-zeitraum";
+import { ErrorMessage } from "@/components/workforce/client";
 import { PlanLaden, PlanLeiste } from "./plan-leiste";
 import type { ScheduleData, ShiftData } from "@/types/schedule";
 
@@ -26,7 +27,7 @@ interface ClassicGridProps {
  * Each cell shows booked employees for that shift on that day.
  */
 export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGridProps) {
-  const { data, isLoading } = useQuery<{ schedule: ScheduleData }>({
+  const { data, isLoading, error } = useQuery<{ schedule: ScheduleData }>({
     queryKey: ["schedule", weekNumber, year, standort ?? "alle"],
     queryFn: async () => {
       const res = await fetch(`/api/schedules?kw=${weekNumber}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
@@ -62,7 +63,7 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
 
     // Sort by start time
     const sortedSlots = Array.from(slotMap.entries()).sort(([, a], [, b]) =>
-      a.from.localeCompare(b.from) || a.branchName.localeCompare(b.branchName, "de")
+      a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.branchName.localeCompare(b.branchName, "de")
     );
 
     // Build grid: for each slot+day, find matching shifts
@@ -83,6 +84,8 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
   if (isLoading) {
     return <PlanLaden />;
   }
+
+  if (error) return <div className="pt-4"><ErrorMessage error={error} /></div>;
 
   const leiste = (
     <PlanLeiste>
@@ -145,7 +148,7 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
                     />
                     <div>
                       <div className="text-xs font-medium">
-                        {slot.from} - {slot.to}
+                        {slot.from}–{slot.to}
                       </div>
                       {slot.branchName && (
                         <div className="text-[10px] text-muted-foreground truncate max-w-[100px]">{slot.branchName}</div>
@@ -182,16 +185,20 @@ export function ClassicGrid({ weekNumber, year, weekDates, standort }: ClassicGr
                       ) : (
                         <div className="space-y-0.5">
                           {cellShifts.flatMap((shift) =>
-                            shift.bookings.length > 0 ? (
-                              shift.bookings.map((booking) => (
+                            shift.bookings.length > 0 ? [
+                              ...shift.bookings.map((booking) => (
                                 <div
                                   key={booking.id}
-                                  className="text-[11px] truncate"
+                                  className="text-[11px]"
                                 >
-                                  {booking.user.firstName} {booking.user.lastName}
+                                  <span className={cn(booking.unavailable && "line-through")}>{booking.user.firstName} {booking.user.lastName}</span>
+                                  {booking.unavailable && <span className="block font-medium text-destructive">fällt aus</span>}
                                 </div>
-                              ))
-                            ) : (
+                              )),
+                              (shift.occupiedCount ?? shift.bookings.length) < shift.maxEmployees && (
+                                <div key={shift.id + "offen"} className="text-[11px] text-destructive">{shift.maxEmployees - (shift.occupiedCount ?? shift.bookings.length)} offen</div>
+                              ),
+                            ] : (
                               <div key={shift.id} className="text-[10px] text-muted-foreground italic">
                                 <Badge variant="secondary" className="text-[9px] px-1 py-0">
                                   {shift.bookings.length}/{shift.maxEmployees}

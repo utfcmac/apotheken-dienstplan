@@ -9,9 +9,9 @@ import { isRegistrationOpen, passwordSchema } from "@/lib/security";
 const registerSchema = z.object({
   email: z.string().email(),
   password: passwordSchema,
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
-  companyName: z.string().min(1),
+  firstName: z.string().trim().min(1),
+  lastName: z.string().trim().min(1),
+  companyName: z.string().trim().min(1),
 });
 
 export async function POST(req: Request) {
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
   }
   const parsed = registerSchema.safeParse(body);
   if (!parsed.success) {

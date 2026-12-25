@@ -50,9 +50,9 @@ const STATES: Record<string, { value: string; label: string }[]> = {
   ],
   AT: [
     { value: "B", label: "Burgenland" },
-    { value: "K", label: "Kaernten" },
-    { value: "NO", label: "Niederoesterreich" },
-    { value: "OO", label: "Oberoesterreich" },
+    { value: "K", label: "Kärnten" },
+    { value: "NO", label: "Niederösterreich" },
+    { value: "OO", label: "Oberösterreich" },
     { value: "S", label: "Salzburg" },
     { value: "ST", label: "Steiermark" },
     { value: "T", label: "Tirol" },
@@ -67,7 +67,7 @@ const STATES: Record<string, { value: string; label: string }[]> = {
     { value: "AG", label: "Aargau" },
     { value: "BS", label: "Basel-Stadt" },
     { value: "BL", label: "Basel-Landschaft" },
-    { value: "GR", label: "Graubuenden" },
+    { value: "GR", label: "Graubünden" },
     { value: "TI", label: "Tessin" },
     { value: "VS", label: "Wallis" },
   ],
@@ -300,6 +300,8 @@ export function AbsenceSettings({
                       key={c}
                       type="button"
                       onClick={() => setEditColor(c)}
+                      aria-label={"Farbe " + (COLORS.indexOf(c) + 1)}
+                      aria-pressed={editColor === c}
                       className={`size-5 rounded-full border-2 transition-all ${
                         editColor === c
                           ? "border-foreground scale-110"
@@ -397,6 +399,8 @@ export function AbsenceSettings({
                   key={c}
                   type="button"
                   onClick={() => setNewColor(c)}
+                  aria-label={"Farbe " + (COLORS.indexOf(c) + 1)}
+                  aria-pressed={newColor === c}
                   className={`size-5 rounded-full border-2 transition-all ${
                     newColor === c
                       ? "border-foreground scale-110"
@@ -468,7 +472,7 @@ export function AbsenceSettings({
           </div>
 
           <div className="space-y-2">
-            <Label>Bundesland</Label>
+            <Label>{country === "CH" ? "Kanton" : "Bundesland"}</Label>
             <Select
               value={state}
               onValueChange={(v) => {

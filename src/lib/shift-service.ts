@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { Prisma, Schedule } from "@prisma/client";
 import { ApiError } from "./errors";
 import { timeSchema } from "./api";
-import { checkAssignment, notify, shiftInclude } from "./planning";
-import { isoWeek, weekDate, addDate, shiftRange } from "./berlin";
+import { checkAssignment, notify, shiftInclude, shiftText } from "./planning";
+import { isoWeek, weekDate, addDate } from "./berlin";
 import { assertCan, branchHolders, type Access } from "./access";
 
 type Tx = Prisma.TransactionClient;
@@ -91,6 +91,6 @@ export async function updateShift(tx: Tx, a: Access, id: string, data: z.output<
   }
   const shift = await tx.shift.update({ where: { id }, data: { ...fields, scheduleId: schedule.id }, include: shiftInclude });
   await tx.booking.updateMany({ where: { shiftId: id }, data: { confirmedAt: null } });
-  if (existing.schedule.isPublic || schedule.isPublic) await notify(tx, a.orgId, a.userId, existing.bookings.map(b => b.userId), "Schicht geändert – bitte bestätigen", shiftRange(shift).date + ", " + shift.shiftFrom + "–" + shift.shiftTo + ". Bitte prüfe Zeit und Einsatzort.", id);
+  if (existing.schedule.isPublic || schedule.isPublic) await notify(tx, a.orgId, a.userId, existing.bookings.map(b => b.userId), "Schicht geändert – bitte bestätigen", shiftText(shift) + ". Bitte prüfe Zeit und Einsatzort.", id);
   return { shift, previousBranchId: existing.schedule.branchId };
 }

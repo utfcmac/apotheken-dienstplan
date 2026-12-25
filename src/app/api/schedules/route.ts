@@ -48,8 +48,8 @@ export async function GET(request: Request) {
         let schedule = await tx.schedule.findFirst({ where: { organizationId: a.orgId, branchId, weekNumber, year, deletedAt: null } });
         if (!schedule && branch && access.edit && branch.isActive) schedule = await ensureSchedule(tx, a.orgId, branch.id, { weekNumber, year });
         const visible = schedule && (access.planner || schedule.isPublic);
-        const shifts = visible ? (await tx.shift.findMany({ where: { scheduleId: schedule!.id, deletedAt: null }, include: shiftInclude, orderBy: [{ dayOfWeek: "asc" }, { shiftFrom: "asc" }] })).filter(visibleFor(a)) : [];
-        const ineffective = access.planner ? await ineffectiveBookings(tx, a.orgId, shifts) : new Set<string>();
+        const shifts = visible ? (await tx.shift.findMany({ where: { scheduleId: schedule!.id, deletedAt: null }, include: shiftInclude, orderBy: [{ dayOfWeek: "asc" }, { shiftFrom: "asc" }, { shiftTo: "asc" }, { createdAt: "asc" }, { id: "asc" }] })).filter(visibleFor(a)) : [];
+        const ineffective = await ineffectiveBookings(tx, a.orgId, shifts);
         const base = schedule && visible ? schedule : { id: "", isPublic: false, settingsLayout: "LAYOUT_1" as const, showTitle: true, showPauses: true };
         return {
           schedule: { id: base.id, organizationId: a.orgId, branchId, weekNumber, year, isPublic: base.isPublic, settingsLayout: base.settingsLayout, showTitle: base.showTitle, showPauses: base.showPauses, shifts: shifts.map(s => shiftView(s, a, ineffective)) },
@@ -69,10 +69,9 @@ export async function GET(request: Request) {
       const shifts = (await tx.shift.findMany({
         where: { deletedAt: null, schedule: { organizationId: a.orgId, weekNumber, year, deletedAt: null }, OR: scope },
         include: shiftInclude,
-        orderBy: [{ dayOfWeek: "asc" }, { shiftFrom: "asc" }],
+        orderBy: [{ dayOfWeek: "asc" }, { shiftFrom: "asc" }, { shiftTo: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       })).filter(visibleFor(a));
-      const planned = shifts.filter(s => can(a, "VIEW_SCHEDULE", s.schedule.branchId) && (a.isAdmin || manager));
-      const ineffective = await ineffectiveBookings(tx, a.orgId, planned);
+      const ineffective = await ineffectiveBookings(tx, a.orgId, shifts);
       return {
         schedule: { id: "", organizationId: a.orgId, branchId: null, weekNumber, year, isPublic: shifts.every(s => s.schedule.isPublic), settingsLayout: "LAYOUT_1", showTitle: true, showPauses: true, shifts: shifts.map(s => shiftView(s, a, ineffective)) },
         merged: true,

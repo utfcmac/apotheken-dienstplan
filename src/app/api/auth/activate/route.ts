@@ -7,7 +7,7 @@ import { passwordSchema } from "@/lib/security-shared";
 /** Passwort ueber einen Einladungs- oder Ruecksetzlink festlegen. Der Link gilt genau einmal. */
 export async function POST(request: Request) {
   return api(async () => {
-    const data = await body(request, z.object({ token: z.string().uuid(), password: passwordSchema }));
+    const data = await body(request, z.object({ token: z.string({ error: "Der Link ist ungültig oder abgelaufen." }).uuid("Der Link ist ungültig oder abgelaufen."), password: passwordSchema }));
     const hash = await bcrypt.hash(data.password, 12);
     const userId = await serial(async (tx) => {
       const m = await tx.organizationMember.findFirst({ where: { activationToken: data.token, activationExpiresAt: { gt: new Date() }, isActive: true } });

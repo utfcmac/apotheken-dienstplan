@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { canSeeTime, requireAccess } from "@/lib/access";
-import { timeChange, snapshot, timeReviewers, validatedTimeChange } from "@/lib/time-service";
+import { timeChange, snapshot, timeReviewers, requireFreeTime, validatedTimeChange } from "@/lib/time-service";
 import { notify } from "@/lib/planning";
 
 type Context = { params: Promise<{ id: string }> };
@@ -16,6 +16,7 @@ export async function PATCH(request: Request, context: Context) {
       const record = await tx.timeRecord.findFirst({ where: { id, organizationId: a.orgId } });
       if (!record || !(record.userId === a.userId || canSeeTime(a, record, "edit"))) throw new ApiError("Zeitbuchung nicht gefunden.", 404);
       await validatedTimeChange(tx, a.orgId, record, data);
+      if (record.type !== "MANUAL_DURATION" && (data.date || data.timeFrom || data.timeTo)) await requireFreeTime(tx, a.orgId, record.userId, { ...snapshot(record), ...data } as { date: string; timeFrom: string; timeTo: string }, id);
       if (await tx.timeCorrection.findFirst({ where: { recordId: id, status: "PENDING" } })) throw new ApiError("Für diese Buchung wartet bereits eine Korrektur auf Freigabe.", 409);
       const correction = await tx.timeCorrection.create({ data: { organizationId: a.orgId, recordId: id, requesterId: a.userId, reason, before: snapshot(record), proposed: data } });
       await notify(tx, a.orgId, a.userId, await timeReviewers(tx, a.orgId, record), "Zeitkorrektur zur Freigabe", reason);

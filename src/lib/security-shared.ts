@@ -9,8 +9,8 @@ export const PASSWORD_HINT =
 
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_MIN_LENGTH, `Passwort muss mindestens ${PASSWORD_MIN_LENGTH} Zeichen lang sein`)
-  .max(128, "Passwort ist zu lang")
-  .regex(/[a-z]/, "Passwort braucht mindestens einen Kleinbuchstaben")
-  .regex(/[A-Z]/, "Passwort braucht mindestens einen Großbuchstaben")
-  .regex(/[0-9]/, "Passwort braucht mindestens eine Zahl");
+  .min(PASSWORD_MIN_LENGTH, `Passwort muss mindestens ${PASSWORD_MIN_LENGTH} Zeichen lang sein.`)
+  .max(128, "Passwort ist zu lang.")
+  .regex(/[a-z]/, "Passwort braucht mindestens einen Kleinbuchstaben.")
+  .regex(/[A-Z]/, "Passwort braucht mindestens einen Großbuchstaben.")
+  .regex(/[0-9]/, "Passwort braucht mindestens eine Zahl.");

@@ -225,7 +225,7 @@ export function OptionsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
+        <Button variant="outline" size="sm" className="w-full justify-start gap-1.5">
           <Settings2 className="size-3.5" />
           Optionen
         </Button>
@@ -386,7 +386,7 @@ export function BriefingButton({
         <Button
           variant="outline"
           size="sm"
-          className={cn("gap-1.5", hasBriefing && "border-primary/40 text-primary")}
+          className={cn("w-full justify-start gap-1.5", hasBriefing && "border-primary/40 text-primary")}
         >
           <FileText className="size-3.5" />
           Briefing

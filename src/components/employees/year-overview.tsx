@@ -45,7 +45,7 @@ export function YearOverview() {
           <Button variant="outline" size="icon-sm" aria-label="Vorjahr" onClick={() => setYear(year - 1)}><ChevronLeft className="size-4" /></Button>
           <span className="tabular min-w-12 text-center font-semibold">{year}</span>
           <Button variant="outline" size="icon-sm" aria-label="Folgejahr" onClick={() => setYear(year + 1)}><ChevronRight className="size-4" /></Button>
-          <Button size="sm" onClick={() => setForm({ from: today })}>Abwesenheit eintragen</Button>
+          <Button size="sm" onClick={() => setForm({ from: today })}>{(list.data?.people.length ?? 0) > 1 ? "Abwesenheit eintragen" : "Abwesenheit beantragen"}</Button>
         </div>
       </div>
       <ErrorMessage error={query.error} />

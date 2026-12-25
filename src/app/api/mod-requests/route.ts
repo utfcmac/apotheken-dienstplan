@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { branchHolders, branchIds, can, requireAccess, type Access } from "@/lib/access";
-import { checkAssignment, notify, shiftInclude, shiftView, type ShiftWithRelations } from "@/lib/planning";
+import { checkAssignment, notify, shiftInclude, shiftText, shiftView, type ShiftWithRelations } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
 import { shiftRange } from "@/lib/berlin";
 import { nowMinutes } from "@/lib/replacement";
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       const old = await tx.modRequest.findUnique({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } } });
       if (old?.state === "OPEN") throw new ApiError("Es besteht bereits ein offener Antrag.", 409);
       const record = await tx.modRequest.upsert({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } }, create: { ...data, userId: a.userId }, update: { kind: data.kind, note: data.note, state: "OPEN", targetUserId: null, sentAt: new Date() } });
-      await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Neuer Schichtantrag", data.kind === "SWAP" ? "Eine Schicht wurde zum Tausch angeboten." : "Eine offene Schicht wurde angefragt.", shift.id);
+      await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Neuer Schichtantrag", data.kind === "SWAP" ? "Zum Tausch angeboten: " + shiftText(shift) + "." : "Angefragt wurde die offene Schicht " + shiftText(shift) + ".", shift.id);
       return { record, branchId };
     });
     emitToBranch(a.orgId, result.branchId, "booking:changed", [a.userId]);

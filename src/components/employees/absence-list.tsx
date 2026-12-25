@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import {
@@ -72,7 +72,7 @@ function formatDateRange(from: string, to: string): string {
   if (from.slice(0, 10) === to.slice(0, 10)) {
     return format(dateFrom, "dd.MM.yyyy");
   }
-  return `${format(dateFrom, "dd.MM.")} - ${format(dateTo, "dd.MM.yyyy")}`;
+  return `${format(dateFrom, dateFrom.getFullYear() === dateTo.getFullYear() ? "dd.MM." : "dd.MM.yyyy")} – ${format(dateTo, "dd.MM.yyyy")}`;
 }
 
 // ---------- Component ----------
@@ -96,6 +96,7 @@ export function AbsenceList() {
   // Fetch absences
   const { data, isLoading, error } = useQuery<AbsenceResponse>({
     queryKey: ["absences", activeTab],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await fetch(`/api/absences?${queryParams.toString()}`);
       if (!res.ok) throw new Error("Fehler beim Laden der Abwesenheiten");
@@ -159,7 +160,7 @@ export function AbsenceList() {
     },
     onSuccess: () => {
       toast.success("Abwesenheit abgelehnt");
-      queryClient.invalidateQueries({ queryKey: ["absences"] });
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -176,7 +177,7 @@ export function AbsenceList() {
     },
     onSuccess: () => {
       toast.success("Abwesenheit gelöscht");
-      queryClient.invalidateQueries({ queryKey: ["absences"] });
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -231,6 +232,7 @@ export function AbsenceList() {
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
+                aria-pressed={active}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                   active
@@ -278,7 +280,7 @@ export function AbsenceList() {
           <p className="text-sm text-muted-foreground mt-1">
             {search
               ? "Keine Ergebnisse für die Suche."
-              : "Noch keine Abwesenheitsanfragen vorhanden."}
+              : activeTab === "all" ? "Noch keine Abwesenheiten vorhanden." : "In dieser Auswahl gibt es keine Einträge."}
           </p>
         </Card>
       )}
@@ -286,14 +288,14 @@ export function AbsenceList() {
       {/* Desktop Table */}
       {!isLoading && !error && filteredAbsences.length > 0 && (
         <>
-          <Card className="hidden md:block overflow-hidden">
+          <Card className="hidden md:block gap-0 overflow-hidden py-0">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Mitarbeiter</TableHead>
                   <TableHead>Kategorie</TableHead>
                   <TableHead>Zeitraum</TableHead>
-                  <TableHead className="text-center">Tage</TableHead>
+                  <TableHead className="text-center">Kalendertage</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Aktionen</TableHead>
                 </TableRow>
@@ -443,7 +445,7 @@ export function AbsenceList() {
                     <div className="text-sm text-muted-foreground tabular-nums">
                       {formatDateRange(absence.dateFrom, absence.dateTo)}
                       <span className="ml-2">
-                        ({days} Tag{days !== 1 ? "e" : ""})
+                        ({days} Kalendertag{days !== 1 ? "e" : ""})
                       </span>
                     </div>
                     <div className="flex items-center gap-1">
@@ -535,7 +537,7 @@ export function AbsenceList() {
 
 function AbsenceListSkeleton() {
   return (
-    <Card className="overflow-hidden">
+    <Card className="gap-0 overflow-hidden py-0">
       <div className="p-4 space-y-4">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3">

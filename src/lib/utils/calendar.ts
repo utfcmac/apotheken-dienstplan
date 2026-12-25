@@ -39,7 +39,7 @@ export function formatKW(weekNumber: number, year: number): string {
  * Format a date as "dd.MM" (e.g. "24.02").
  */
 export function formatDateShort(date: Date): string {
-  return format(date, "dd.MM");
+  return format(date, "dd.MM.");
 }
 
 /** German day abbreviations (Mon-Sun in ISO order). */

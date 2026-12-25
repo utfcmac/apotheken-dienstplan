@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { api, body, requireMember, serial, ApiError } from "@/lib/api";
 import { assertCan, requireAccess } from "@/lib/access";
-import { assign, assignableUserIds, notify } from "@/lib/planning";
+import { assign, assignableUserIds, notify, shiftInclude, shiftText } from "@/lib/planning";
+import { addDate, shiftRange } from "@/lib/berlin";
 import { emitToBranch } from "@/lib/emit";
 import { db } from "@/lib/db";
 import { planIssues } from "@/lib/plan-checks";
@@ -23,7 +24,11 @@ export async function POST(request: Request) {
     });
     emitToBranch(a.orgId, shift.schedule.branchId, "booking:changed", [data.userId]);
     // Hinweise blockieren nicht - die Planung entscheidet.
-    const warnings = (await planIssues(db, a, shift.schedule, data.userId)).map((i) => i.text);
+    // Nur, was mit dieser Schicht zu tun hat: ihr Tag, die Ruhezeit danach und die Wochensumme.
+    const { date } = shiftRange(shift), next = addDate(date, 1);
+    const warnings = (await planIssues(db, a, shift.schedule, data.userId))
+      .filter((i) => i.date === date || i.kind === "week" || i.kind === "contract" || (i.kind === "rest" && i.date === next))
+      .map((i) => i.text);
     return { booking, warnings };
   });
 }
@@ -33,11 +38,11 @@ export async function DELETE(request: Request) {
     const a = await requireAccess();
     const data = await body(request, input);
     const branchId = await serial(async tx => {
-      const booking = await tx.booking.findFirst({ where: { ...data, shift: { schedule: { organizationId: a.orgId } } }, include: { shift: { include: { schedule: true } } } });
+      const booking = await tx.booking.findFirst({ where: { ...data, shift: { schedule: { organizationId: a.orgId } } }, include: { shift: { include: shiftInclude } } });
       if (!booking) throw new ApiError("Zuweisung nicht gefunden.", 404);
       assertCan(a, "EDIT_SHIFTS", booking.shift.schedule.branchId);
       await tx.booking.delete({ where: { id: booking.id } });
-      if (booking.shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [data.userId], "Schichtzuweisung aufgehoben", "Deine Zuweisung wurde aufgehoben.", data.shiftId);
+      if (booking.shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [data.userId], "Schichtzuweisung aufgehoben", "Du bist nicht mehr eingeteilt: " + shiftText(booking.shift) + ".", data.shiftId);
       return booking.shift.schedule.branchId;
     });
     emitToBranch(a.orgId, branchId, "booking:changed", [data.userId]);

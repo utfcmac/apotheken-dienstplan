@@ -42,7 +42,7 @@ export function rollenName(role?: string): string {
     case "ADMIN":
       return "Administration";
     case "MANAGER":
-      return "Disposition";
+      return "Manager";
     case "EMPLOYEE":
       return "Mitarbeiter";
     default:

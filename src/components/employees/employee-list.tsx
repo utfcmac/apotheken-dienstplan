@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -128,6 +129,7 @@ export function EmployeeList() {
 
   const { data, isLoading, error } = useQuery<EmployeeResponse>({
     queryKey: ["employees", activeTab, search],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await fetch(`/api/employees?${queryParams.toString()}`);
       if (res.status === 403) throw new Error("Dir sind keine Mitarbeitenden zugeordnet. Zuordnungen vergibt die Administration.");
@@ -181,6 +183,7 @@ export function EmployeeList() {
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
+                aria-pressed={active}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                   active
@@ -227,7 +230,7 @@ export function EmployeeList() {
       {/* Desktop Table */}
       {!isLoading && !error && data?.members && data.members.length > 0 && (
         <>
-          <Card className="hidden md:block overflow-hidden">
+          <Card className="hidden md:block gap-0 overflow-hidden py-0">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -260,7 +263,7 @@ export function EmployeeList() {
                         </Avatar>
                         <div>
                           <div className="font-medium">
-                            {emp.user.lastName}, {emp.user.firstName}
+                            <Name emp={emp} link={profil(emp)} />
                           </div>
                           {emp.user.nickname && (
                             <div className="text-xs text-muted-foreground">
@@ -325,7 +328,7 @@ export function EmployeeList() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">
-                        {emp.user.lastName}, {emp.user.firstName}
+                        <Name emp={emp} link={profil(emp)} />
                       </span>
                       {getRoleBadge(emp.role)}
                     </div>
@@ -337,7 +340,7 @@ export function EmployeeList() {
                     {!emp.isActive ? (
                       <Badge variant="destructive">Inaktiv</Badge>
                     ) : !emp.isActivated ? (
-                      <AlertTriangle className="size-4 text-warn" />
+                      <span className="text-xs text-warn">Nicht freigeschaltet</span>
                     ) : null}
                   </div>
                 </div>
@@ -350,9 +353,15 @@ export function EmployeeList() {
   );
 }
 
+/** Der Name ist der Link: die Zeile reagiert auf die Maus, der Link auch auf Tastatur und Vorleseprogramm. */
+function Name({ emp, link }: { emp: Employee; link: boolean }) {
+  const name = `${emp.user.lastName}, ${emp.user.firstName}`;
+  return link ? <Link href={`/employees/${emp.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{name}</Link> : name;
+}
+
 function EmployeeListSkeleton() {
   return (
-    <Card className="overflow-hidden">
+    <Card className="gap-0 overflow-hidden py-0">
       <div className="p-4 space-y-4">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3">

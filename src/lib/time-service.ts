@@ -30,6 +30,22 @@ export async function validatedTimeChange(tx: Tx, org: string, record: TimeRecor
   return { ...fields, ...(date ? { date: new Date(date) } : {}), ...(breakMinutes !== undefined ? { breakSeconds: Math.round(breakMinutes * 60) } : {}), ...(clocksChanged ? { startedAt: null, endedAt: null } : {}) };
 }
 
+/** Dieselbe Person kann nicht zweimal gleichzeitig arbeiten; doppelte Einträge ließen sich später nicht mehr löschen. */
+export async function requireFreeTime(tx: Tx, orgId: string, userId: string, record: { date: string; timeFrom: string | null; timeTo: string | null }, exceptId?: string) {
+  if (!record.timeFrom || !record.timeTo) return;
+  const span = (date: string, from: string, to: string) => {
+    const start = Date.parse(date + "T00:00:00Z") / 60000 + minuteOfDay(from);
+    return { start, end: start + rangeMinutes(from, to) };
+  };
+  const own = span(record.date, record.timeFrom, record.timeTo);
+  const others = await tx.timeRecord.findMany({
+    where: { organizationId: orgId, userId, id: { not: exceptId }, timeFrom: { not: null }, timeTo: { not: null }, date: { gte: new Date(addDate(record.date, -1)), lte: new Date(addDate(record.date, 1)) } },
+    select: { date: true, timeFrom: true, timeTo: true },
+  });
+  const clash = others.find((o) => o.timeFrom !== o.timeTo && overlaps(own, span(o.date.toISOString().slice(0, 10), o.timeFrom!, o.timeTo!)));
+  if (clash) throw new ApiError(`Für diese Zeit gibt es schon einen Eintrag (${clash.timeFrom}–${clash.timeTo} Uhr).`, 409);
+}
+
 /**
  * Zuordnungsregel fuer Zeitbuchungen:
  * Eine Buchung gehoert zu dem Standort der veroeffentlichten Schicht, der die

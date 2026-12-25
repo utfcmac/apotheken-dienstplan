@@ -205,8 +205,7 @@ export function WishRequestButton({
           <DialogHeader>
             <DialogTitle>Wunsch senden</DialogTitle>
             <DialogDescription>
-              Sende einen Wunsch für diese Schicht. Dein Manager wird
-              benachrichtigt.
+              Sende einen Wunsch für diese Schicht. Die Leitung wird benachrichtigt.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">

@@ -1,5 +1,7 @@
 import { PortalSidebar } from "@/components/portal/portal-sidebar";
 
+export const metadata = { title: "Nachrichten" };
+
 export default function PortalLayout({
   children,
 }: {

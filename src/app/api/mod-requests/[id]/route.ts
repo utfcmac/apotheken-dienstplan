@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { branchHolders, can, requireAccess } from "@/lib/access";
-import { assign, checkAssignment, notify, shiftInclude } from "@/lib/planning";
+import { assign, checkAssignment, notify, shiftInclude, shiftText } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
 
 type Context = { params: Promise<{ id: string }> };
@@ -25,7 +25,7 @@ export async function PATCH(request: Request, context: Context) {
         if (r.shift.bookings.some(b => b.userId === a.userId)) warnings.push("Bereits zugewiesen.");
         if (warnings.length) throw new ApiError(warnings.join(" "), 409);
         const updated = await tx.modRequest.update({ where: { id }, data: { targetUserId: a.userId } });
-        await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Schichttausch zur Freigabe", "Jemand möchte die angebotene Schicht übernehmen.", r.shiftId);
+        await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Schichttausch zur Freigabe", "Jemand möchte die angebotene Schicht übernehmen: " + shiftText(r.shift) + ".", r.shiftId);
         return { updated, branchId, affected: [a.userId, r.userId] };
       }
       if (!handler || !data.state) throw new ApiError("Nur die Planung dieses Standorts darf Anträge entscheiden.", 403);
@@ -42,7 +42,7 @@ export async function PATCH(request: Request, context: Context) {
       }
       const updated = await tx.modRequest.update({ where: { id }, data: { state: data.state } });
       const affected = [r.userId, ...(r.targetUserId ? [r.targetUserId] : [])];
-      await notify(tx, a.orgId, a.userId, affected, data.state === "ACCEPTED" ? "Schichtantrag genehmigt" : "Schichtantrag abgelehnt", "Der Antrag zu deiner Schicht wurde bearbeitet.", r.shiftId);
+      await notify(tx, a.orgId, a.userId, affected, data.state === "ACCEPTED" ? "Schichtantrag genehmigt" : "Schichtantrag abgelehnt", "Schicht: " + shiftText(r.shift) + ".", r.shiftId);
       return { updated, branchId, affected };
     });
     emitToBranch(a.orgId, result.branchId, "booking:changed", result.affected);

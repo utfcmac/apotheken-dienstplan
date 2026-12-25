@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { json } from "@/components/workforce/client";
+import { ErrorMessage, json } from "@/components/workforce/client";
 
 type Settings = { push: boolean; email: boolean; emailAvailable: boolean; publicKey: string; devices: { id: string; label: string; endpoint: string; createdAt: string }[]; calendar: boolean };
 const URL_PATH = "/api/me/notifications";
@@ -54,6 +54,8 @@ export function NotificationsDialog({ open, onOpenChange }: { open: boolean; onO
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) setLink(""); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Benachrichtigungen und Kalender</DialogTitle><DialogDescription>Bei neuen oder geänderten Schichten, Anfragen zum Einspringen und Entscheidungen zu Anträgen.</DialogDescription></DialogHeader>
+        <ErrorMessage error={query.error} />
+        {query.isLoading && <p className="text-sm text-muted-foreground">Lädt …</p>}
         {s && (
           <div className="space-y-6 text-sm">
             <section className="space-y-3">

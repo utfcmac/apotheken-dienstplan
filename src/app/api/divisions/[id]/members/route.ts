@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 async function divisionFor(a: Access, id: string) {
   requireAdmin(a);
   const division = await db.division.findFirst({ where: { id, organizationId: a.orgId, deletedAt: null } });
-  if (!division) throw new ApiError("Not found", 404);
+  if (!division) throw new ApiError("Nicht gefunden.", 404);
   return division;
 }
 
@@ -18,10 +18,11 @@ export async function GET(_request: Request, context: Context) {
   return api(async () => {
     const a = await requireAccess();
     const division = await divisionFor(a, (await context.params).id);
-    const members = await db.divisionMember.findMany({ where: { divisionId: division.id }, select: { userId: true } });
+    const members = division.isSystem ? null : await db.divisionMember.findMany({ where: { divisionId: division.id }, select: { userId: true } });
     const people = await db.organizationMember.findMany({
-      where: { organizationId: a.orgId, userId: { in: members.map((m) => m.userId) }, isActive: true },
+      where: { organizationId: a.orgId, ...(members ? { userId: { in: members.map((m) => m.userId) } } : {}), isActive: true },
       select: { role: true, user: { select: { id: true, firstName: true, lastName: true, email: true, profileImage: true } } },
+      orderBy: [{ user: { lastName: "asc" } }, { user: { firstName: "asc" } }],
     });
     return { members: people.map((p) => ({ ...p.user, role: p.role })) };
   });
@@ -49,7 +50,7 @@ export async function DELETE(request: Request, context: Context) {
     const division = await divisionFor(a, (await context.params).id);
     const { userId } = await body(request, assignSchema);
     const result = await db.divisionMember.deleteMany({ where: { divisionId: division.id, userId } });
-    if (!result.count) throw new ApiError("Not found", 404);
+    if (!result.count) throw new ApiError("Nicht gefunden.", 404);
     return { success: true };
   });
 }
