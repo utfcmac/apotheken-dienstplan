@@ -26,6 +26,7 @@ model User {
   calendarHash   String?   @unique
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  balanceEntries BalanceEntry[]
 
   memberships       OrganizationMember[]
   sentMessages      Message[]            @relation("sender")
@@ -69,6 +70,7 @@ model Organization {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+  balanceEntries BalanceEntry[]
 
   members           OrganizationMember[]
   calendarPeriods   CalendarPeriod[]
@@ -580,6 +582,29 @@ model TimeCorrection {
 
   @@index([organizationId, status])
   @@map("time_corrections")
+}
+
+/// Ueberstunden (positiv) oder Minusstunden (negativ) auf dem Stundenkonto, wenn
+/// der Dienstplan als geleistet gilt. Genehmigte Buchungen bleiben bestehen;
+/// Irrtuemer gleicht eine Gegenbuchung aus.
+model BalanceEntry {
+  id             String        @id @default(cuid())
+  organizationId String
+  userId         String
+  date           DateTime      @db.Date
+  minutes        Int
+  reason         String
+  status         AbsenceStatus @default(PENDING)
+  createdBy      String
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([userId, date])
+  @@map("balance_entries")
 }
 
 /// NIGHT_DUTY ist der Notdienst: darf 24 Stunden dauern (Beginn = Ende).

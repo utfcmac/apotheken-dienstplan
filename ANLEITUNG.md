@@ -70,6 +70,7 @@ Mitarbeitende können in der App:
 - ihre veröffentlichten Schichten der nächsten 60 Tage sehen (auch ohne Netz) und bestätigen,
 - auf „Kannst du einspringen?“ antworten; eine Zusage teilt sofort ein,
 - Urlaub und andere Abwesenheiten beantragen, offene Anträge zurückziehen und den Resturlaub sehen,
+- Überstunden und Minusstunden melden, wenn der Dienstplan als geleistet gilt (siehe „Überstunden ohne Stempeln“),
 - ein- und ausstempeln, mit Pausen. Das braucht Internet, es zählt die Uhrzeit des Servers. Vergessene Stempel korrigiert man im Browser.
 
 Planen, Genehmigen und Auswerten geht nur im Browser.
@@ -92,10 +93,18 @@ Ohne diese Schritte funktioniert die App, meldet sich aber nicht von selbst.
 
 Titel und Text sind verschlüsselt, den Schlüssel kennen nur der Server und das jeweilige Handy. Google sieht, dass und wann ein Handy eine Nachricht bekommt, aber nicht was darin steht. Handys ohne Google-Play-Dienste bekommen keine Benachrichtigungen.
 
+## Überstunden ohne Stempeln
+Dafür unter **Einstellungen → Stundenkonto** den „Veröffentlichten Dienstplan“ wählen. Der Plan gilt dann als geleistet, erfasste Zeiten zählen nicht mit.
+1. Mitarbeitende melden Abweichungen unter **Zeiterfassung → Überstunden melden** oder in der App unter **Stunden**: Tag, Dauer, Grund und ob sie länger oder kürzer gearbeitet haben.
+2. Die Leitung entscheidet unter **Heute → Anträge bearbeiten**. Erst eine genehmigte Meldung ändert das Stundenkonto.
+3. Die Leitung kann Stunden auch direkt eintragen: **Mitarbeiter → Person → Stunden eintragen**, zum Beispiel für ausgezahlte Überstunden.
+
+Entscheiden dürfen Inhaber, Administration und Manager mit dem Personalrecht „Stammdaten bearbeiten“, Manager nicht über eigene Stunden. Genehmigte Einträge bleiben stehen; einen Irrtum gleicht ein Gegeneintrag aus.
+
 ## So rechnen die Konten
 - Tagessoll = Wochenstunden geteilt durch die Zahl der Arbeitstage, nur an vereinbarten Arbeitstagen.
 - Feiertage und genehmigte Abwesenheiten haben kein Soll. Bei „Überstundenabbau“ bleibt das Soll bestehen, das Konto sinkt.
-- Der Kontostand reicht immer bis gestern.
+- Der Kontostand reicht immer bis gestern. Überstunden von heute zählen also ab morgen.
 - Eine geänderte Vertragszeit gilt ab ihrem Stichtag, frühere Monate bleiben gleich.
 
 **Wichtig:** Die Prüfungen sind Planungshilfen und ersetzen keine arbeits-, tarif- oder apothekenrechtliche Prüfung. Nicht abgebildet sind unter anderem Jugendarbeitsschutz, Mutterschutz, Tarifzuschläge und halbe Feiertage.

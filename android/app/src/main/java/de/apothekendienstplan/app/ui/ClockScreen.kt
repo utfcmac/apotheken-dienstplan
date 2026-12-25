@@ -30,13 +30,15 @@ fun ClockTab(state: UiState.SignedIn, actions: Actions, today: LocalDate, wallCl
     if (stopping) Ask("Ausstempeln?", "Danach lässt sich die Zeit nur noch im Browser über einen Korrekturantrag ändern.", "Ausstempeln", { stopping = false }) { actions.stamp(Stamp.STOP) }
     TabList(inner) {
         state.problem?.let { item("problem") { Problem(it, state.loading, state.loadedAt.takeIf { state.start != null }, actions.refresh) } }
+        val hours = state.start?.hours
+        if (hours != null) hoursItems(hours, state.busy, actions)
         if (state.start != null) item("uhr") {
             Panel {
                 val clock = state.start.clock
                 val busy = UiState.CLOCK in state.busy
                 if (clock == null) {
                     Text("Du bist nicht eingestempelt", style = MaterialTheme.typography.titleMedium)
-                    Detail("Zum Stempeln braucht das Handy Internet. Es zählt die Uhrzeit des Servers.")
+                    Detail(if (hours == null) "Zum Stempeln braucht das Handy Internet. Es zählt die Uhrzeit des Servers." else "Gestempelte Zeiten zählen hier nicht für das Stundenkonto, dort gilt der Dienstplan.")
                     Big(if (busy) "Einen Moment …" else "Einstempeln", !busy) { actions.stamp(Stamp.START) }
                 } else {
                     Running(clock, state.loadedAt, today, wallClock)

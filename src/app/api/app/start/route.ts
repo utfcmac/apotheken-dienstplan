@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import { requireAccess } from "@/lib/access";
+import { ownHours } from "@/lib/balance-entries";
 import { berlinDate } from "@/lib/berlin";
 import { db } from "@/lib/db";
 import { firebaseClient } from "@/lib/firebase";
@@ -22,7 +23,7 @@ async function clock(organizationId: string, userId: string) {
 export async function GET() {
   return api(async () => {
     const a = await requireAccess(), today = berlinDate();
-    const [shifts, offers, running] = await Promise.all([ownShifts(a, today), ownOffers(a), clock(a.orgId, a.userId)]);
+    const [shifts, offers, running, hours] = await Promise.all([ownShifts(a, today), ownOffers(a), clock(a.orgId, a.userId), ownHours(a)]);
     return {
       userId: a.userId, firstName: a.member.user.firstName, lastName: a.member.user.lastName, organization: a.member.organization.name, today,
       shifts: shifts.map((s) => ({
@@ -33,6 +34,8 @@ export async function GET() {
       })),
       offers: offers.map((o) => ({ id: o.id, date: o.date, from: o.shiftFrom, to: o.shiftTo, endsNextDay: o.endsNextDay, nightDuty: o.kind === "NIGHT_DUTY", title: o.title, branch: o.branch })),
       clock: running,
+      /** Stundenkonto mit Ueber- und Minusstunden; null, wenn erfasste Zeiten zaehlen. */
+      hours,
       /** Angaben fuer Firebase; null, wenn der Server keinen Push an die App kann. */
       push: firebaseClient(),
     };

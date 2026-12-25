@@ -51,7 +51,7 @@ private const val CHANNEL = "dienstplan"
 private const val IN_APP = "in-app"
 
 /** Diese Ziele zeigt die App selbst, alles andere oeffnet der Browser. */
-fun opensInApp(link: String) = link.startsWith("/dashboard") || link.startsWith("/employees/absences") || !link.startsWith("/")
+fun opensInApp(link: String) = link.startsWith("/dashboard") || link.startsWith("/employees/absences") || link.startsWith("/time") || !link.startsWith("/")
 
 /** Wer die App oeffnet, sieht diese Neuigkeiten dort. Sonst bliebe die Zahl am App-Symbol stehen. Nachrichten fuer den Browser bleiben. */
 fun clearSeenNews(context: Context) {

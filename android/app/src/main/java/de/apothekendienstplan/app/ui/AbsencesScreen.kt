@@ -80,12 +80,7 @@ private fun AbsenceCard(absence: Absence, busy: Boolean, onWithdraw: () -> Unit)
         Text(absence.category)
         absence.note?.ifBlank { null }?.let { Detail(it) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val (text, color) = when (absence.status) {
-                "APPROVED" -> "✓ Genehmigt" to MaterialTheme.colorScheme.tertiary
-                "DECLINED" -> "✕ Abgelehnt" to MaterialTheme.colorScheme.error
-                else -> "Wartet auf Entscheidung" to MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Text(text, Modifier.weight(1f), color = color, style = MaterialTheme.typography.labelLarge)
+            Decision(absence.status, Modifier.weight(1f))
             if (absence.status == "PENDING") TextButton({ asking = true }, enabled = !busy) { Text("Zurückziehen") }
         }
     }

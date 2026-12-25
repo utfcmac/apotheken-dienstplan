@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     Actions(
                         refresh = model::refresh, show = model::show, confirm = model::confirm, answer = model::answer, stamp = model::stamp,
                         openForm = model::openForm, closeForm = model::closeForm, checkForm = model::checkForm, sendForm = model::sendForm, withdraw = model::withdraw,
+                        openHours = model::openHours, closeHours = model::closeHours, sendHours = model::sendHours, withdrawHours = model::withdrawHours,
                         enablePush = { if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else model.enablePush() },
                         disablePush = model::disablePush, postponePush = model::postponePush,
                         openPushSettings = { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) },
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(LINK)
         when {
             link.startsWith("/employees/absences") -> model.show(Tab.ABSENCES)
+            link.startsWith("/time") -> model.show(Tab.CLOCK)
             opensInApp(link) -> model.show(Tab.SHIFTS)
             else -> lifecycleScope.launch {
                 if (model.state.first { it !is UiState.Opening } !is UiState.SignedIn) return@launch

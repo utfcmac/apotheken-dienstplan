@@ -5,6 +5,7 @@ import { branchIds, can, requireAccess, staffIds, timeScope, type Access } from 
 import { checkAssignment, shiftInclude, shiftView } from "@/lib/planning";
 import { ownShifts } from "@/lib/own-shifts";
 import { monthlyReport } from "@/lib/report";
+import { planCounts } from "@/lib/balance-entries";
 import { planningOverview } from "@/lib/overview";
 
 /** Offene Schichten an Standorten mit Freigabe "Offene Schichten sehen und anfragen". */
@@ -52,12 +53,14 @@ export async function GET() {
     const handle = branchIds(a, "HANDLE_REQUESTS");
     const absences = staffIds(a, "MANAGE_ABSENCES")?.filter((id) => id !== a.userId) ?? null;
     const corrections = a.isAdmin || (!!branchIds(a, "EDIT_TIME")?.length && !!staffIds(a, "VIEW_HOURS")?.some((id) => id !== a.userId));
+    const entries = await planCounts(a.orgId) ? staffIds(a, "EDIT_PROFILE")?.filter((id) => id !== a.userId) ?? null : [];
     const issues = a.isAdmin || !!branchIds(a, "MANAGE_ISSUES")?.length;
     const plans = a.isAdmin || !!branchIds(a, "VIEW_SCHEDULE")?.length;
-    const [pendingRequests, pendingAbsences, pendingCorrections] = await Promise.all([
+    const [pendingRequests, pendingAbsences, pendingCorrections, pendingHours] = await Promise.all([
       handle && !handle.length ? null : db.modRequest.count({ where: { state: "OPEN", shift: { deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null, ...(handle ? { branchId: { in: handle } } : {}) } } } }),
       absences && !absences.length ? null : db.absence.count({ where: { status: "PENDING", category: { organizationId: a.orgId }, ...(absences ? { userId: { in: absences } } : {}) } }),
       corrections ? db.timeCorrection.count({ where: { organizationId: a.orgId, status: "PENDING", record: timeScope(a, "edit") } }) : null,
+      entries && !entries.length ? null : db.balanceEntry.count({ where: { organizationId: a.orgId, status: "PENDING", ...(entries ? { userId: { in: entries } } : {}) } }),
     ]);
     const { views, ...cards } = overview;
     const todayShifts = views.filter((s) => s.date === today || (s.date === addDate(today, -1) && s.endsNextDay)).filter((s) => can(a, "VIEW_SCHEDULE", s.branchId));
@@ -69,7 +72,7 @@ export async function GET() {
       counts: {
         openSlots: plans ? views.reduce((sum, s) => sum + s.missing, 0) : null,
         unconfirmed: plans ? views.reduce((sum, s) => sum + (s.isPublic ? s.bookings.filter((b) => !b.confirmedAt).length : 0), 0) : null,
-        pendingRequests, pendingAbsences, pendingCorrections,
+        pendingRequests, pendingAbsences, pendingCorrections, pendingHours,
         openIssues: issues ? cards.branches.reduce((sum, b) => sum + (b.issuesOpen ?? 0), 0) : null,
       },
     };

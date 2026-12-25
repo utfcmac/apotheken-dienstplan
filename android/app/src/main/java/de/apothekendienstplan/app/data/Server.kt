@@ -57,6 +57,7 @@ private fun isLocalAddress(address: InetAddress): Boolean {
 @Serializable private data class OfferRequest(val accept: Boolean)
 @Serializable private data class StampRequest(val action: String)
 @Serializable private data class AbsenceRequest(val userId: String, val categoryId: String, val dateFrom: String, val dateTo: String, val note: String?)
+@Serializable private data class HoursRequest(val date: String, val minutes: Int, val reason: String)
 @Serializable private data class PushRequest(val token: String, val key: String, val enable: Boolean)
 @Serializable private data class TestRequest(val test: Boolean)
 @Serializable private data class ErrorResponse(val error: String? = null)
@@ -101,6 +102,14 @@ class Server(
 
     suspend fun withdrawAbsence(session: Session, id: String) {
         call(session.server, "/api/absences/$id", "DELETE", session.token)
+    }
+
+    suspend fun reportHours(session: Session, day: LocalDate, minutes: Int, reason: String) {
+        call(session.server, "/api/balance-entries", "POST", session.token, AppJson.encodeToString(HoursRequest("$day", minutes, reason.trim())))
+    }
+
+    suspend fun withdrawHours(session: Session, id: String) {
+        call(session.server, "/api/balance-entries/$id", "DELETE", session.token)
     }
 
     suspend fun registerPush(session: Session, address: String, key: String, enable: Boolean) {

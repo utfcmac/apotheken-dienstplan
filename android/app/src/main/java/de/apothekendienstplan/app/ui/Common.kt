@@ -109,3 +109,14 @@ fun Ask(title: String, text: String, confirm: String, onDismiss: () -> Unit, onC
     confirmButton = { TextButton({ onDismiss(); onConfirm() }) { Text(confirm) } },
     dismissButton = { TextButton(onDismiss) { Text("Abbrechen") } },
 )
+
+/** Stand eines Antrags oder einer Meldung. */
+@Composable
+fun Decision(status: String, modifier: Modifier = Modifier) {
+    val (text, color) = when (status) {
+        "APPROVED" -> "✓ Genehmigt" to MaterialTheme.colorScheme.tertiary
+        "DECLINED" -> "✕ Abgelehnt" to MaterialTheme.colorScheme.error
+        else -> "Wartet auf Entscheidung" to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(text, modifier, color = color, style = MaterialTheme.typography.labelLarge)
+}

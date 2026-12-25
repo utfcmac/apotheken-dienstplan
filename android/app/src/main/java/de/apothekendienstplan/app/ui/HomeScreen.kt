@@ -60,6 +60,10 @@ class Actions(
     val checkForm: (LocalDate?, LocalDate?, String) -> Unit = { _, _, _ -> },
     val sendForm: (LocalDate, LocalDate, String, String) -> Unit = { _, _, _, _ -> },
     val withdraw: (String) -> Unit = {},
+    val openHours: () -> Unit = {},
+    val closeHours: () -> Unit = {},
+    val sendHours: (LocalDate, Int, String) -> Unit = { _, _, _ -> },
+    val withdrawHours: (String) -> Unit = {},
     val enablePush: () -> Unit = {},
     val disablePush: () -> Unit = {},
     val postponePush: () -> Unit = {},
@@ -79,7 +83,9 @@ fun HomeScreen(state: UiState.SignedIn, actions: Actions, now: LocalDateTime = L
         }
     }
     // Zurueck fuehrt erst aus dem Formular, dann zu den Schichten, dann aus der App.
-    BackHandler(state.form != null || state.tab != Tab.SHIFTS) { if (state.form != null) actions.closeForm() else actions.show(Tab.SHIFTS) }
+    BackHandler(state.form != null || state.hoursForm != null || state.tab != Tab.SHIFTS) {
+        if (state.form != null) actions.closeForm() else if (state.hoursForm != null) actions.closeHours() else actions.show(Tab.SHIFTS)
+    }
     Scaffold(
         topBar = { TopBar(state, actions) },
         bottomBar = { BottomBar(state, now, actions.show) },
@@ -88,7 +94,7 @@ fun HomeScreen(state: UiState.SignedIn, actions: Actions, now: LocalDateTime = L
         PullToRefreshBox(state.loading, actions.refresh, Modifier.fillMaxSize().padding(top = inner.calculateTopPadding())) {
             when (state.tab) {
                 Tab.SHIFTS -> ShiftsTab(state, actions, now, inner)
-                Tab.CLOCK -> ClockTab(state, actions, now.toLocalDate(), wallClock, inner)
+                Tab.CLOCK -> if (state.hoursForm == null) ClockTab(state, actions, now.toLocalDate(), wallClock, inner) else HoursFormTab(state.hoursForm, actions, now.toLocalDate(), inner)
                 Tab.ABSENCES -> if (state.form == null) AbsencesTab(state, actions, now.toLocalDate(), inner) else AbsenceFormTab(state, state.form, actions, inner)
             }
         }
@@ -158,7 +164,7 @@ private fun BottomBar(state: UiState.SignedIn, now: LocalDateTime, show: (Tab) -
         NavigationBarItem(
             state.tab == Tab.CLOCK, { show(Tab.CLOCK) },
             { BadgedBox({ if (state.start?.clock != null) Badge(containerColor = MaterialTheme.colorScheme.tertiary) }) { Icon(painterResource(R.drawable.ic_clock), null) } },
-            label = { Text("Stempeln") },
+            label = { Text(if (state.start?.hours != null) "Stunden" else "Stempeln") },
         )
         NavigationBarItem(state.tab == Tab.ABSENCES, { show(Tab.ABSENCES) }, { Icon(painterResource(R.drawable.ic_vacation), null) }, label = { Text("Urlaub") })
     }

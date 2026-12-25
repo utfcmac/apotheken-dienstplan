@@ -14,6 +14,7 @@ import { permissionTests, type TestContext, type TestPerson } from "./permission
 import { pharmacyTests } from "./pharmacy";
 import { replacementTests, startMailServer, SMTP_PORT } from "./replacement";
 import { appTests, firebaseEnv, startFirebase } from "./app";
+import { hoursTests } from "./hours";
 import { ruleTests } from "./rules";
 
 async function main() {
@@ -226,6 +227,7 @@ try {
   await pharmacyTests(context);
 await replacementTests(context);
 await appTests(context);
+await hoursTests(context);
   console.log("FINAL SUCCESS: " + checks + " assertions / HTTP checks passed.");
   if (process.argv.includes("--serve")) {
     console.log("BROWSER_PREVIEW " + base + " — admin@dienstplan-test.invalid / " + password);

@@ -72,7 +72,7 @@ export type Account = { target: number; balance: number | null; until: string };
 export async function accounts(orgId: string, members: MemberRow[], first: string, last: string): Promise<Map<string, Account>> {
   const ids = members.map((m) => m.userId);
   const yesterday = addDate(berlinDate(), -1), until = last < yesterday ? last : yesterday;
-  const [settings, holidays, absences, records, bookings] = await Promise.all([
+  const [settings, holidays, absences, records, bookings, entries] = await Promise.all([
     db.timeSettings.findUnique({ where: { organizationId: orgId }, select: { balanceSource: true } }),
     holidaySet(orgId),
     absencesOf(orgId, ids),
@@ -81,6 +81,7 @@ export async function accounts(orgId: string, members: MemberRow[], first: strin
       where: { userId: { in: ids }, shift: { deletedAt: null, schedule: { organizationId: orgId, deletedAt: null, isPublic: true, year: { lte: Number(until.slice(0, 4)) + 1 } } } },
       include: { shift: { include: { schedule: { select: { year: true, weekNumber: true } } } } },
     }),
+    db.balanceEntry.findMany({ where: { organizationId: orgId, userId: { in: ids }, status: "APPROVED", date: { lte: new Date(until) } }, select: { userId: true, date: true, minutes: true } }),
   ]);
   const planned = settings?.balanceSource === "PLANNED";
   const result = new Map<string, Account>();
@@ -99,6 +100,8 @@ export async function accounts(orgId: string, members: MemberRow[], first: strin
           const d = weekDate(b.shift.schedule.year, b.shift.schedule.weekNumber, b.shift.dayOfWeek);
           if (counts(d) && !away.some((x) => x.approved && x.from <= d && x.to >= d)) balance += creditedMinutes(b.shift);
         }
+        // Ohne Zeiterfassung kommen Abweichungen vom Plan nur ueber genehmigte Buchungen.
+        for (const e of entries) if (e.userId === m.userId && counts(iso(e.date))) balance += e.minutes;
       } else for (const r of records) if (r.userId === m.userId && counts(iso(r.date))) balance += recordMinutes(r);
       balance = Math.round(balance);
     }

@@ -22,6 +22,8 @@ import de.apothekendienstplan.app.data.Absences
 import de.apothekendienstplan.app.data.Branch
 import de.apothekendienstplan.app.data.Category
 import de.apothekendienstplan.app.data.Clock
+import de.apothekendienstplan.app.data.HourEntry
+import de.apothekendienstplan.app.data.Hours
 import de.apothekendienstplan.app.data.Impact
 import de.apothekendienstplan.app.data.Offer
 import de.apothekendienstplan.app.data.Shift
@@ -137,6 +139,41 @@ class ScreenTest {
         assertEquals(listOf(Stamp.PAUSE), sent)
         compose.onAllNodesWithText("Ausstempeln")[1].performClick()
         assertEquals(listOf(Stamp.PAUSE, Stamp.STOP), sent)
+    }
+
+    private val hours = Hours(150, "2027-01-03", listOf(
+        HourEntry("h1", "2027-01-02", 45, "Lieferung kam später", "PENDING"),
+        HourEntry("h2", "2026-12-30", -30, "Früher gegangen", "APPROVED"),
+    ))
+
+    @Test fun hoursAreShownAndWithdrawn() {
+        var withdrawn = ""
+        var opened = 0
+        show(UiState.SignedIn(start.copy(hours = hours), loaded, tab = Tab.CLOCK), actions = Actions(openHours = { opened++ }, withdrawHours = { withdrawn = it }))
+        compose.onNodeWithText("+2:30 Std.").assertIsDisplayed()
+        compose.onNodeWithText("−0:30 Std.").assertIsDisplayed()
+        compose.onNodeWithText("Stunden").assertIsDisplayed()
+        picture("stundenkonto")
+        compose.onNodeWithText("Überstunden melden").performClick()
+        assertEquals(1, opened)
+        compose.onNodeWithText("Zurückziehen").performClick()
+        assertEquals("", withdrawn)
+        compose.onAllNodesWithText("Zurückziehen")[1].performClick()
+        assertEquals("h1", withdrawn)
+    }
+
+    @Test fun hoursForm() {
+        val sent = mutableListOf<List<Any>>()
+        show(UiState.SignedIn(start, loaded, tab = Tab.CLOCK, hoursForm = HoursForm(problem = "Genau das ist schon eingetragen.")), actions = Actions(sendHours = { a, b, c -> sent += listOf(a, b, c) }))
+        compose.onNodeWithText("Meldung senden").performScrollTo().performClick()
+        assertEquals(0, sent.size)
+        compose.onNodeWithText("Kürzer gearbeitet").performScrollTo().performClick()
+        compose.onNodeWithText("Stunden").performTextInput("1")
+        compose.onNodeWithText("Minuten").performTextInput("30")
+        compose.onNodeWithText("Grund").performTextInput("Arzttermin")
+        picture("stunden-melden")
+        compose.onNodeWithText("Meldung senden").performScrollTo().performClick()
+        assertEquals(listOf(listOf<Any>(now.toLocalDate(), -90, "Arzttermin")), sent)
     }
 
     @Test fun forgottenClockIsPointedOut() {

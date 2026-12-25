@@ -35,6 +35,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { summaryCan } from "@/lib/access-shared";
 import { json, useAction } from "@/components/workforce/client";
+import { HourEntries } from "@/components/workforce/hours";
 import { TimeRecordForm } from "./time-record-form";
 import { Stopwatch } from "./stopwatch";
 
@@ -307,6 +308,8 @@ export function TimeList() {
           <Stopwatch />
         </div>
       )}
+
+      {currentMember && <HourEntries memberId={currentMember.id} className="app-panel" />}
 
       {/* Month navigation */}
       <div className="flex items-center justify-between">

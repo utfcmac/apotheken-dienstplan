@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ErrorMessage, json, useAction } from "./client";
+import { HourEntries } from "./hours";
 import { DayPicker, WEEKDAYS } from "./branch-rules";
 
 type Account = {
@@ -50,6 +51,7 @@ export function AccountPanel({ memberId, editable = false }: { memberId: string;
         <Wert label="Resturlaub" value={v ? number(v.remaining) + " Tage" : "–"} hint={v ? `${number(v.days)} Anspruch${v.carryOver ? ` + ${number(v.carryOver)} Übertrag` : ""} · ${v.taken} genehmigt${v.requested ? ` · ${v.requested} beantragt` : ""}` : "Kein Urlaubsanspruch hinterlegt"} />
         <Wert label="Vertragszeit" value={number(a.contract.hoursPerWeek) + " Std./Woche"} hint={days(a.contract.workDays)} />
       </div>
+      <HourEntries memberId={memberId} className="border-t" />
       {editable && (
         <div className="space-y-4 border-t p-4">
           <div className="flex flex-wrap gap-2">

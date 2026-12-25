@@ -83,6 +83,16 @@ data class Impact(val blocked: List<Blocked> = emptyList(), val vacation: List<C
     @Serializable data class Cost(val year: Int, val days: Int, val after: Double)
 }
 
+/** Gemeldete Ueberstunden (positiv) oder Minusstunden (negativ). */
+@Serializable
+data class HourEntry(val id: String, val date: String, val minutes: Int, val reason: String, val status: String) {
+    val day: LocalDate get() = LocalDate.parse(date)
+}
+
+/** Stundenkonto in Betrieben, bei denen der Dienstplan als geleistet gilt. */
+@Serializable
+data class Hours(val balanceMinutes: Int? = null, val until: String? = null, val entries: List<HourEntry> = emptyList())
+
 @Serializable
 data class Start(
     val firstName: String,
@@ -91,6 +101,8 @@ data class Start(
     val shifts: List<Shift> = emptyList(),
     val offers: List<Offer> = emptyList(),
     val clock: Clock? = null,
+    /** Fehlt, wenn erfasste Zeiten zaehlen oder der Server das noch nicht kennt. */
+    val hours: Hours? = null,
     val push: PushConfig? = null,
     val userId: String = "",
 ) {

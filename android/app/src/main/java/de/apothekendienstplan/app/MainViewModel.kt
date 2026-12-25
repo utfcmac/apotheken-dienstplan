@@ -40,6 +40,9 @@ enum class PushStatus { UNAVAILABLE, OFF, ON, BLOCKED }
 /** Offenes Formular fuer einen Antrag. */
 data class AbsenceForm(val impact: Impact? = null, val sending: Boolean = false, val problem: String? = null)
 
+/** Offenes Formular fuer Ueber- oder Minusstunden. */
+data class HoursForm(val sending: Boolean = false, val problem: String? = null)
+
 sealed interface UiState {
     data object Opening : UiState
 
@@ -57,6 +60,7 @@ sealed interface UiState {
         val absences: Absences? = null,
         val absencesProblem: String? = null,
         val form: AbsenceForm? = null,
+        val hoursForm: HoursForm? = null,
         val push: PushStatus = PushStatus.UNAVAILABLE,
         /** Einmal von selbst nach Benachrichtigungen fragen. */
         val offerPush: Boolean = false,
@@ -145,7 +149,7 @@ class MainViewModel(
 
     fun show(tab: Tab) {
         wanted = tab
-        signedIn { it.copy(tab = tab, form = null) }
+        signedIn { it.copy(tab = tab, form = null, hoursForm = null) }
         if (tab == Tab.ABSENCES) loadAbsences()
     }
 
@@ -286,6 +290,36 @@ class MainViewModel(
         id, "Antrag zurückgezogen", reload = true,
         done = { state -> state.copy(absences = state.absences?.copy(absences = state.absences.absences.filter { it.id != id })) },
     ) { server.withdrawAbsence(it, id) }
+
+    // --- Ueberstunden und Minusstunden
+
+    fun openHours() = signedIn { it.copy(hoursForm = HoursForm()) }
+    fun closeHours() = signedIn { if (it.hoursForm?.sending == true) it else it.copy(hoursForm = null) }
+
+    /** [minutes] ist negativ, wenn kuerzer gearbeitet wurde. */
+    fun sendHours(day: LocalDate, minutes: Int, reason: String) {
+        val active = session ?: return
+        val form = (mutable.value as? UiState.SignedIn)?.hoursForm ?: return
+        if (form.sending) return
+        signedIn { it.copy(hoursForm = HoursForm(sending = true)) }
+        viewModelScope.launch {
+            try {
+                server.reportHours(active, day, minutes, reason)
+                if (session !== active) return@launch
+                signedIn { it.copy(hoursForm = null, notice = "Meldung gesendet") }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (session !== active || expired(error)) return@launch
+                signedIn { it.copy(hoursForm = it.hoursForm?.copy(sending = false, problem = explain(error))) }
+            }
+            load(again = true)
+        }
+    }
+
+    fun withdrawHours(id: String) = act(
+        id, "Meldung zurückgezogen", reload = true,
+        done = { state -> state.copy(start = state.start?.copy(hours = state.start.hours?.let { h -> h.copy(entries = h.entries.filter { it.id != id }) })) },
+    ) { server.withdrawHours(it, id) }
 
     // --- Benachrichtigungen
 

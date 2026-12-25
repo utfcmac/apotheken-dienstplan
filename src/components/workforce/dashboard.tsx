@@ -71,7 +71,7 @@ type ManagerData = Base & {
   };
   todayShifts: Shift[];
   // null: fuer diesen Bereich besteht kein Recht - der Zaehler entfaellt.
-  counts: { openSlots: number | null; unconfirmed: number | null; pendingRequests: number | null; pendingAbsences: number | null; pendingCorrections: number | null; openIssues: number | null };
+  counts: { openSlots: number | null; unconfirmed: number | null; pendingRequests: number | null; pendingAbsences: number | null; pendingCorrections: number | null; pendingHours: number | null; openIssues: number | null };
 };
 type EmployeeData = Base & { manager: false; open: Shift[]; plans: { id: string; name: string }[] };
 type Dashboard = ManagerData | EmployeeData;
@@ -145,7 +145,7 @@ function ManagerStart({ data }: { data: ManagerData }) {
   const { overview, counts } = data;
   const cards = overview.branches;
   const leer = !overview.branches.length;
-  const anträge = counts.pendingRequests === null && counts.pendingCorrections === null ? null : (counts.pendingRequests ?? 0) + (counts.pendingCorrections ?? 0);
+  const anträge = [counts.pendingRequests, counts.pendingCorrections, counts.pendingHours].reduce((sum, n) => (n === null ? sum : (sum ?? 0) + n), null);
 
   return (
     <>

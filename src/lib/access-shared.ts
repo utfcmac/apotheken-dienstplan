@@ -28,7 +28,7 @@ export const BRANCH_RIGHTS: { key: BranchRightKey; label: string; hint: string }
 export const STAFF_RIGHTS: { key: StaffRightKey; label: string; hint: string }[] = [
   { key: "ASSIGN_SHIFTS", label: "In Schichten einplanen", hint: "Person steht beim Besetzen zur Auswahl; Verfügbarkeiten sind sichtbar." },
   { key: "VIEW_PROFILE", label: "Personalprofil ansehen", hint: "Kontaktdaten, Tätigkeit und Qualifikationen." },
-  { key: "EDIT_PROFILE", label: "Stammdaten bearbeiten", hint: "Tätigkeit, Beschäftigungsart, Sollstunden, Qualifikationen und Notizen." },
+  { key: "EDIT_PROFILE", label: "Stammdaten bearbeiten", hint: "Tätigkeit, Beschäftigungsart, Sollstunden, Stundenkonto (auch Überstunden genehmigen), Qualifikationen und Notizen." },
   { key: "MANAGE_ABSENCES", label: "Abwesenheiten einsehen und entscheiden", hint: "Anträge sehen, genehmigen und ablehnen." },
   { key: "VIEW_HOURS", label: "Stunden einsehen", hint: "Zeitbuchungen und Monatswerte – nur an Standorten mit „Zeiterfassung einsehen“." },
 ];

@@ -124,6 +124,30 @@ class ModelTest {
         assertTrue(model().await<UiState.SignedIn> { it.problem != null }.start!!.shifts.single().confirmed)
     }
 
+    @Test fun hoursAreReported() = runBlocking {
+        val model = signedIn()
+        repeat(2) { web.takeRequest() }
+        model.show(Tab.CLOCK)
+        model.openHours()
+        answer("""{"error":"Das Stundenkonto beginnt erst am 01.01.2099."}""", 400); answer(plan)
+        model.sendHours(LocalDate.parse("2098-12-31"), -90, " Arzttermin ")
+        assertTrue(model.await<UiState.SignedIn> { it.hoursForm?.problem != null && !it.loading }.hoursForm!!.problem!!.contains("beginnt erst"))
+        val request = web.takeRequest()
+        assertEquals("POST /api/balance-entries", request.method + " " + request.target)
+        assertEquals("""{"date":"2098-12-31","minutes":-90,"reason":"Arzttermin"}""", request.body!!.utf8())
+        web.takeRequest()
+        answer("""{"entry":{}}""")
+        answer(plan.dropLast(1) + ""","hours":{"balanceMinutes":-30,"until":"2099-01-02","entries":[{"id":"h1","date":"2099-01-02","minutes":-90,"reason":"Arzttermin","status":"PENDING"}]}}""")
+        model.sendHours(LocalDate.parse("2099-01-02"), -90, "Arzttermin")
+        val state = model.await<UiState.SignedIn> { it.start?.hours != null && !it.loading }
+        assertNull(state.hoursForm)
+        assertEquals(-90, state.start!!.hours!!.entries.single().minutes)
+        answer("""{"deleted":true}"""); answer(plan)
+        model.withdrawHours("h1")
+        model.await<UiState.SignedIn> { it.start!!.hours == null && it.busy.isEmpty() }
+        Unit
+    }
+
     @Test fun logoutClearsPhoneEvenWithoutNetwork() = runBlocking {
         val model = signedIn()
         web.close()
