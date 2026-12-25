@@ -24,6 +24,9 @@ import { ComposeMessage } from "./compose-message";
 /** Das Kästchen bleibt klein, reagiert aber auch auf Finger daneben. */
 const TIPPFLAECHE = "relative after:absolute after:-inset-3";
 
+const endgueltig = (anzahl: number) =>
+  anzahl === 1 ? "Die Nachricht lässt sich danach nicht wiederherstellen." : `${anzahl} Nachrichten lassen sich danach nicht wiederherstellen.`;
+
 interface Recipient {
   userId: string;
   isRead: boolean;
@@ -93,17 +96,16 @@ export function MessageList({ folder }: Props) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map((id) =>
-          json(`/api/messages/${id}`, { method: "DELETE" })
-        )
-      );
-    },
-    onSuccess: () => {
+    mutationFn: ({ ids }: { ids: string[]; all: boolean }) =>
+      json("/api/messages", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      }),
+    onSuccess: (_result, { all }) => {
       refreshMessageCounts(queryClient);
       setSelected(new Set());
-      toast.success("Endgültig gelöscht");
+      toast.success(all ? "Papierkorb geleert" : "Endgültig gelöscht");
     },
     onError: fehlgeschlagen,
   });
@@ -191,11 +193,11 @@ export function MessageList({ folder }: Props) {
               </Button>
               <ConfirmDialog
                 title="Endgültig löschen?"
-                description={selected.size === 1 ? "Die Nachricht lässt sich danach nicht wiederherstellen." : `${selected.size} Nachrichten lassen sich danach nicht wiederherstellen.`}
+                description={endgueltig(selected.size)}
                 confirmLabel="Endgültig löschen"
-                onConfirm={() => deleteMutation.mutate(Array.from(selected))}
+                onConfirm={() => deleteMutation.mutate({ ids: Array.from(selected), all: false })}
               >
-                <Button variant="ghost" size="sm" className="text-destructive">
+                <Button variant="ghost" size="sm" className="text-destructive" disabled={deleteMutation.isPending}>
                   <Trash2 className="mr-1 size-4" />
                   Endgültig löschen
                 </Button>
@@ -239,6 +241,22 @@ export function MessageList({ folder }: Props) {
             >
               Alle auswählen
             </button>
+            {folder === "trash" && (
+              <div className="ml-auto">
+                <ConfirmDialog
+                  title="Papierkorb leeren?"
+                  description={endgueltig(messages.length)}
+                  confirmLabel="Papierkorb leeren"
+                  disabled={deleteMutation.isPending}
+                  onConfirm={() => deleteMutation.mutate({ ids: messages.map((m) => m.id), all: true })}
+                >
+                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={deleteMutation.isPending}>
+                    <Trash2 className="mr-1 size-4" />
+                    Papierkorb leeren
+                  </Button>
+                </ConfirmDialog>
+              </div>
+            )}
           </div>}
 
           {messages.map((msg) => {

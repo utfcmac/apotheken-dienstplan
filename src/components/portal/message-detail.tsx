@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Separator } from "@/components/ui/separator";
 import { json } from "@/components/workforce/client";
 import { toast } from "sonner";
@@ -104,6 +105,21 @@ export function MessageDetail({ folder = "inbox" }: { folder?: "inbox" | "sent" 
     onSuccess: () => {
       refreshMessageCounts(queryClient);
       toast.success(folder === "trash" ? "Wiederhergestellt" : "In den Papierkorb verschoben");
+      router.push(zurueck);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () =>
+      json("/api/messages", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [messageId] }),
+      }),
+    onError: (error: Error) => toast.error(error.message),
+    onSuccess: () => {
+      refreshMessageCounts(queryClient);
+      toast.success("Endgültig gelöscht");
       router.push(zurueck);
     },
   });
@@ -212,7 +228,7 @@ export function MessageDetail({ folder = "inbox" }: { folder?: "inbox" | "sent" 
 
         {/* Actions */}
         <Separator className="my-6" />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setReplyOpen(!replyOpen)} className="gap-2">
             <Reply className="size-4" />
             Antworten
@@ -227,6 +243,20 @@ export function MessageDetail({ folder = "inbox" }: { folder?: "inbox" | "sent" 
               {folder === "trash" ? <RotateCcw className="size-4" /> : <Trash2 className="size-4" />}
               {folder === "trash" ? "Wiederherstellen" : "Löschen"}
             </Button>
+          )}
+          {folder === "trash" && (
+            <ConfirmDialog
+              title="Endgültig löschen?"
+              description="Die Nachricht lässt sich danach nicht wiederherstellen."
+              confirmLabel="Endgültig löschen"
+              disabled={deleteMutation.isPending}
+              onConfirm={() => deleteMutation.mutate()}
+            >
+              <Button variant="outline" className="gap-2 text-destructive hover:text-destructive" disabled={deleteMutation.isPending}>
+                <Trash2 className="size-4" />
+                Endgültig löschen
+              </Button>
+            </ConfirmDialog>
           )}
         </div>
 
