@@ -333,10 +333,12 @@ export function AbsenceSettings({
                   className="size-4 rounded-full shrink-0"
                   style={{ backgroundColor: cat.color }}
                 />
-                <span className="flex-1 text-sm font-medium">{cat.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {[cat.isVacation && "Urlaubskonto", cat.usesBalance && "Stundenkonto", cat.isPaid ? "Bezahlt" : "Unbezahlt"].filter(Boolean).join(" · ")}
-                </span>
+                <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <span className="text-sm font-medium">{cat.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {[cat.isVacation && "Urlaubskonto", cat.usesBalance && "Stundenkonto", cat.isPaid ? "Bezahlt" : "Unbezahlt"].filter(Boolean).join(" · ")}
+                  </span>
+                </div>
                 <div className="flex items-center gap-1 ">
                   <Button
                     size="icon-xs"
