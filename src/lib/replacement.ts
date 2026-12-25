@@ -7,7 +7,7 @@ import { branchIds, canStaff, type Access } from "./access";
 import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
 import { personIssues } from "./checks";
 import { shiftsAround, toCheckShift, weekDays } from "./plan-checks";
-import { assign, assignableUserIds, assignmentObstacles, checkAssignment, ineffectiveBookings, loadAssignmentData, notify, publicUser, shiftInclude, shiftText, type Obstacle, type ShiftWithRelations } from "./planning";
+import { assign, assignableUserIds, assignmentObstacles, checkAssignment, ineffectiveBookings, loadAssignmentData, notify, publicUser, shiftInclude, shiftText, withoutHours, type Obstacle, type ShiftWithRelations } from "./planning";
 
 type Tx = Prisma.TransactionClient;
 
@@ -52,7 +52,7 @@ async function planShift(tx: Tx, a: Access, id: string) {
 }
 
 /** Hinfaellige Buchungen, die ein Ersatz abloest; null, wenn kein Platz frei ist. */
-function placeIn(shift: ShiftWithRelations, gone: Set<string>): { replace: string | null } | null {
+function placeIn(shift: ShiftWithRelations, gone: Pick<ReadonlySet<string>, "has">): { replace: string | null } | null {
   if (shift.bookings.length < shift.maxEmployees) return { replace: null };
   const booking = shift.bookings.find((b) => gone.has(b.id));
   return booking ? { replace: booking.id } : null;
@@ -86,7 +86,7 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
     accounts(a.orgId, mayHours, today.slice(0, 8) + "01", today),
     db.shiftOffer.findMany({ where: { shiftId: { in: shifts.map((s) => s.id) } }, select: { shiftId: true, userId: true, state: true } }),
     ...[...weeks].map(async ([key, plan]) => {
-      const rows = people.length ? await shiftsAround(db, plan, people.map((m) => m.userId)) : [], gone = await ineffectiveBookings(db, a.orgId, rows);
+      const rows = people.length ? await shiftsAround(db, plan, people.map((m) => m.userId)) : [], gone = withoutHours(await ineffectiveBookings(db, a.orgId, rows));
       return { key, shifts: rows.map((s) => toCheckShift(s)), effective: rows.map((s) => toCheckShift(s, gone)) };
     }),
   ]);

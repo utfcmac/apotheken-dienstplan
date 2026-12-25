@@ -166,25 +166,43 @@ export async function assign(tx: Tx, a: Access, shiftId: string, userId: string,
   return { booking, shift };
 }
 
-/** Buchungen, bei denen sich eine genehmigte Abwesenheit mit dem Schichttag ueberschneidet. */
-export async function absentBookings(tx: Tx, orgId: string, bookings: { id: string; userId: string; shift: Parameters<typeof lastShiftDate>[0] }[]): Promise<Set<string>> {
-  if (!bookings.length) return new Set();
+/**
+ * Hinfaellige Buchungen. hours sagt, ob die Stunden trotzdem zaehlen: Dafuer
+ * gilt wie im Stundenkonto (balance.ts) der Tag, an dem der Dienst beginnt.
+ * Ein Nachtdienst vor dem ersten Abwesenheitstag braucht also Ersatz, bleibt
+ * der Person aber gutgeschrieben, solange ihn niemand uebernimmt.
+ */
+export type Ineffective = Map<string, { hours: boolean }>;
+
+/** Nur die Buchungen, deren Stunden nicht zaehlen. */
+export const withoutHours = (ineffective: Ineffective) => new Set([...ineffective].filter(([, x]) => !x.hours).map(([id]) => id));
+
+/** Buchungen, bei denen sich eine genehmigte Abwesenheit mit einem Tag der Schicht ueberschneidet. */
+export async function absentBookings(tx: Tx, orgId: string, bookings: { id: string; userId: string; shift: Parameters<typeof lastShiftDate>[0] }[]): Promise<Ineffective> {
+  const result: Ineffective = new Map();
+  if (!bookings.length) return result;
   const spans = bookings.map(b => ({ id: b.id, userId: b.userId, first: shiftRange(b.shift).date, last: lastShiftDate(b.shift) }));
   const dates = spans.flatMap(s => [s.first, s.last]).sort();
-  const absences = await tx.absence.findMany({ where: { userId: { in: [...new Set(spans.map(s => s.userId))] }, status: "APPROVED", category: { organizationId: orgId }, dateFrom: { lte: new Date(dates[dates.length - 1]) }, dateTo: { gte: new Date(dates[0]) } }, select: { userId: true, dateFrom: true, dateTo: true } });
-  return new Set(spans.filter(s => absences.some(x => x.userId === s.userId && x.dateFrom.toISOString().slice(0, 10) <= s.last && x.dateTo.toISOString().slice(0, 10) >= s.first)).map(s => s.id));
+  const absences = (await tx.absence.findMany({ where: { userId: { in: [...new Set(spans.map(s => s.userId))] }, status: "APPROVED", category: { organizationId: orgId }, dateFrom: { lte: new Date(dates[dates.length - 1]) }, dateTo: { gte: new Date(dates[0]) } }, select: { userId: true, dateFrom: true, dateTo: true } }))
+    .map(x => ({ userId: x.userId, from: x.dateFrom.toISOString().slice(0, 10), to: x.dateTo.toISOString().slice(0, 10) }));
+  for (const s of spans) {
+    const hit = absences.filter(x => x.userId === s.userId && x.from <= s.last && x.to >= s.first);
+    if (hit.length) result.set(s.id, { hours: hit.every(x => x.from > s.first) });
+  }
+  return result;
 }
 
 /** Buchungen, die nicht wirksam sind: Konto nicht mehr aktiv oder Abwesenheit. */
-export async function ineffectiveBookings(tx: Tx, orgId: string, shifts: ShiftWithRelations[]): Promise<Set<string>> {
+export async function ineffectiveBookings(tx: Tx, orgId: string, shifts: ShiftWithRelations[]): Promise<Ineffective> {
   const bookings = shifts.flatMap(shift => shift.bookings.map(b => ({ id: b.id, userId: b.userId, shift })));
-  if (!bookings.length) return new Set();
-  const [inactive, absent] = await Promise.all([
+  if (!bookings.length) return new Map();
+  const [inactive, result] = await Promise.all([
     tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: [...new Set(bookings.map(b => b.userId))] }, isActive: false }, select: { userId: true } }),
     absentBookings(tx, orgId, bookings),
   ]);
   const gone = new Set(inactive.map(m => m.userId));
-  return new Set(bookings.filter(b => gone.has(b.userId) || absent.has(b.id)).map(b => b.id));
+  for (const b of bookings) if (gone.has(b.userId)) result.set(b.id, { hours: false });
+  return result;
 }
 
 /** Plant an diesem Standort und sieht deshalb auch Ausfaelle anderer. */
@@ -197,7 +215,7 @@ export function planner(a: Access, branchId: string | null) {
  * sehen darf. Namen anderer Eingeteilter nur mit "Dienstplan ansehen";
  * Bestaetigungs- und Verfuegbarkeitsstatus nur fuer die Planung und die eigene Person.
  */
-export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set<string> = new Set()) {
+export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Ineffective = new Map()) {
   const branchId = shift.schedule.branchId;
   const fullPlan = can(a, "VIEW_SCHEDULE", branchId);
   const plans = planner(a, branchId);
@@ -217,7 +235,7 @@ export function shiftView(shift: ShiftWithRelations, a: Access, ineffective: Set
     bookings: shift.bookings.filter(b => fullPlan || b.userId === a.userId).map(b => ({
       id: b.id, shiftId: b.shiftId, userId: b.userId, bookedAt: b.bookedAt, user: b.user,
       confirmedAt: plans || b.userId === a.userId ? b.confirmedAt : null,
-      ...(plans || b.userId === a.userId ? { unavailable: ineffective.has(b.id), stepsIn: b.stepsIn } : {}),
+      ...(plans || b.userId === a.userId ? { unavailable: ineffective.has(b.id), hoursCount: ineffective.get(b.id)?.hours ?? true, stepsIn: b.stepsIn } : {}),
     })),
     occupiedCount: shift.bookings.length,
     missing: Math.max(0, shift.maxEmployees - (plans ? effective : shift.bookings.length)),

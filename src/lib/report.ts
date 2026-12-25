@@ -4,7 +4,7 @@ import { ApiError } from "./errors";
 import { berlinDate, creditedMinutes, recordMinutes, weekDate, isoWeek, addDate } from "./berlin";
 import { accounts, contractInclude, type Account } from "./balance";
 import { branchIds, can, staffIds, type Access } from "./access";
-import { absentBookings, planner } from "./planning";
+import { absentBookings, planner, withoutHours } from "./planning";
 
 /**
  * Monatsauswertung. Eigene Werte sieht jede Person; fremde Werte nur, wer
@@ -46,7 +46,7 @@ export async function monthlyReport(a: Access, month: number, year: number, opti
     }),
   ]);
   const inMonth = booked.filter((b) => { const d = weekDate(b.shift.schedule.year, b.shift.schedule.weekNumber, b.shift.dayOfWeek); return d >= first && d <= last; });
-  const absent = await absentBookings(db, a.orgId, inMonth), seen = (b: (typeof inMonth)[number]) => b.userId === a.userId || planner(a, b.shift.schedule.branchId);
+  const absent = withoutHours(await absentBookings(db, a.orgId, inMonth)), seen = (b: (typeof inMonth)[number]) => b.userId === a.userId || planner(a, b.shift.schedule.branchId);
   const bookings = inMonth.filter((b) => !absent.has(b.id) || !seen(b));
   const weeks = new Map<number, { weekNumber: number; label: string }>();
   for (let d = first; d <= last; d = addDate(d, 1)) {

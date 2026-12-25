@@ -185,6 +185,7 @@ export function EmployeeGrid({ weekNumber, year, weekDates, standort }: Employee
                             >
                               <span className={cn(faelltAus && "line-through")}>{shift.shiftFrom}–{shift.shiftTo}</span>{shift.kind === "NIGHT_DUTY" && " Notdienst"}
                               {faelltAus && <span className="block font-medium text-destructive">fällt aus</span>}
+                              {faelltAus && buchung?.hoursCount && <span className="block text-muted-foreground">Stunden zählen</span>}
                               {buchung?.stepsIn && !faelltAus && <span className="block text-muted-foreground">springt ein</span>}
                               {/* In der zusammengefuehrten Sicht steht der Standort dabei. */}
                               {!standort && shift.branch && (

@@ -5,7 +5,7 @@ import { addDate, isoWeek, shiftRange } from "@/lib/berlin";
 import { assertCan, requireAccess } from "@/lib/access";
 import { absencesOf, contractAt, contractInclude, contractsOf, dailyTarget, holidaySet } from "@/lib/balance";
 import { solvePlan } from "@/lib/auto-plan";
-import { assignableUserIds, assignmentProblems, ineffectiveBookings, loadAssignmentData, shiftInclude } from "@/lib/planning";
+import { assignableUserIds, assignmentProblems, ineffectiveBookings, loadAssignmentData, shiftInclude, withoutHours } from "@/lib/planning";
 import { branchNeeds, shiftsAround, toCheckShift, weekDays } from "@/lib/plan-checks";
 import { closeIfFull, fillPlace, nowMinutes } from "@/lib/replacement";
 import { emitToBranch } from "@/lib/emit";
@@ -45,7 +45,7 @@ export async function POST(request: Request, context: Context) {
       absencesOf(a.orgId, ids),
       db.booking.findMany({ where: { userId: { in: ids }, shift: { deletedAt: null, dayOfWeek: 6, schedule: { organizationId: a.orgId, deletedAt: null, OR: saturdays.map((w) => ({ year: w.year, weekNumber: w.weekNumber })) } } }, select: { userId: true } }),
     ]);
-    const byId = new Map(shifts.map((s) => [s.id, s])), goneAround = await ineffectiveBookings(db, a.orgId, around);
+    const byId = new Map(shifts.map((s) => [s.id, s])), goneAround = withoutHours(await ineffectiveBookings(db, a.orgId, around));
     const proposals = await solvePlan({
       open: shifts.map((s) => ({ ...toCheckShift(s, gone), free: free(s) })),
       existing: around.map((s) => toCheckShift(s, goneAround)),
