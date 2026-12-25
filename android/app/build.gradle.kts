@@ -68,6 +68,10 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.installations)
+    constraints {
+        // Firebase bringt sonst eine alte Fassung mit, mit der Berechtigungsabfragen nicht zuverlaessig antworten (lintDebug).
+        implementation(libs.fragment)
+    }
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)

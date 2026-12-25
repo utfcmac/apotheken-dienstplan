@@ -27,11 +27,11 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --continue testDebugUnitTest assembleDebug 2>&1 | tee bau.log
+          ./gradlew --no-daemon --continue testDebugUnitTest lintDebug assembleDebug 2>&1 | tee bau.log
       - name: Fehler am Lauf anzeigen
         if: failure()
         run: |
-          { grep -E '^e: |FAILED|error:|What went wrong|> Could not|AssertionError|ComparisonFailure|Exception' -A3 bau.log || tail -60 bau.log; } | head -150 | cut -c1-400 > kurz.log
+          { grep -E '^e: |: Error: |FAILED|error:|What went wrong|> Could not|AssertionError|ComparisonFailure|Exception' -A3 bau.log || tail -60 bau.log; } | head -150 | cut -c1-400 > kurz.log
           echo "::error::$(sed 's/%/%25/g' kurz.log | awk '{printf "%s%%0A", $0}')"
       - uses: actions/upload-artifact@v7
         if: always()
@@ -42,3 +42,4 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/bilder/
             android/app/build/reports/tests/
+            android/app/build/reports/lint-results-debug.*
