@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { branchHolders, branchIds, can, requireAccess, type Access } from "@/lib/access";
 import { checkAssignment, notify, shiftInclude, shiftView, type ShiftWithRelations } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
+import { shiftRange } from "@/lib/berlin";
+import { nowMinutes } from "@/lib/replacement";
 
 type RequestRow = Prisma.ModRequestGetPayload<{ include: { user: { select: { id: true; firstName: true; lastName: true } }; shift: { include: typeof shiftInclude } } }>;
 
@@ -69,6 +71,7 @@ export async function POST(request: Request) {
       const branchId = shift.schedule.branchId;
       const ownBooking = shift.bookings.some(b => b.userId === a.userId);
       if (data.kind === "SWAP" && !ownBooking) throw new ApiError("Nur eigene Schichten können zum Tausch angeboten werden.", 403);
+      if (data.kind === "SWAP" && shiftRange(shift).start <= nowMinutes()) throw new ApiError("Diese Schicht hat bereits begonnen.", 409);
       if (data.kind === "TAKEOVER") {
         // Offene Schichten anfragen setzt eine Freigabe fuer den Standort voraus.
         if (!can(a, "REQUEST_SHIFTS", branchId)) throw new ApiError("Veröffentlichte Schicht nicht gefunden.", 404);

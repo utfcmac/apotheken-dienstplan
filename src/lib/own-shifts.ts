@@ -3,7 +3,7 @@ import { addDate, berlinTime, minuteOfDay, shiftRange } from "./berlin";
 import type { Access } from "./access";
 import { shiftInclude, shiftView } from "./planning";
 
-/** Eigene, veroeffentlichte Schichten ab jetzt (60 Tage). */
+/** Eigene, veroeffentlichte Schichten ab jetzt (60 Tage), mit offenem Tauschangebot. */
 export async function ownShifts(a: Access, today: string) {
   const year = Number(today.slice(0, 4));
   const shifts = await db.shift.findMany({
@@ -11,5 +11,10 @@ export async function ownShifts(a: Access, today: string) {
     include: shiftInclude,
   });
   const now = Date.parse(today) / 60000 + minuteOfDay(berlinTime());
-  return shifts.map((s) => ({ s, r: shiftRange(s) })).filter(({ r }) => r.end > now && r.date <= addDate(today, 60)).sort((x, y) => x.r.start - y.r.start).map(({ s }) => shiftView(s, a));
+  const upcoming = shifts.map((s) => ({ s, r: shiftRange(s) })).filter(({ r }) => r.end > now && r.date <= addDate(today, 60)).sort((x, y) => x.r.start - y.r.start);
+  const swaps = await db.modRequest.findMany({ where: { userId: a.userId, kind: "SWAP", state: "OPEN", shiftId: { in: upcoming.map(({ s }) => s.id) } }, select: { id: true, shiftId: true, targetUserId: true } });
+  return upcoming.map(({ s, r }) => {
+    const swap = swaps.find((x) => x.shiftId === s.id);
+    return { ...shiftView(s, a), /** Eigenes Angebot; taken: jemand moechte uebernehmen, die Planung entscheidet noch. */ swap: swap ? { id: swap.id, taken: !!swap.targetUserId } : null, canSwap: !swap && r.start > now };
+  });
 }

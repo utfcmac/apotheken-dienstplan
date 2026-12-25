@@ -1,6 +1,7 @@
 import { api, serial, ApiError } from "@/lib/api";
 import { assertCan, requireAccess } from "@/lib/access";
 import { emitToBranch } from "@/lib/emit";
+import { closeIfFull } from "@/lib/replacement";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -17,9 +18,11 @@ async function change(context: Context, delta: 1 | -1) {
     if (maxEmployees > 100) throw new ApiError("Höchstens 100 Plätze.");
     if (shift._count.bookings > maxEmployees) throw new ApiError("Platz kann nicht entfernt werden – zu viele Zuweisungen.", 409);
     const updated = await tx.shift.update({ where: { id }, data: { maxEmployees }, select: { id: true, maxEmployees: true } });
-    return { shift: updated, branchId: shift.schedule.branchId };
+    // Faellt der letzte freie Platz weg, sind offene Anfragen dazu erledigt.
+    const affected = delta < 0 ? await closeIfFull(tx, a, id) : [];
+    return { shift: updated, branchId: shift.schedule.branchId, affected };
   });
-  emitToBranch(a.orgId, result.branchId, "schedule:updated");
+  emitToBranch(a.orgId, result.branchId, "schedule:updated", result.affected);
   return { shift: result.shift };
 }
 
