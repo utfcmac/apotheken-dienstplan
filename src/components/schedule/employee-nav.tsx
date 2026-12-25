@@ -12,7 +12,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn, stundenText } from "@/lib/utils";
-import { creditedMinutes } from "@/lib/berlin";
+import { planStunden } from "@/lib/plan-stunden";
 import type { ShiftData } from "@/types/schedule";
 
 type OrgEmployee = {
@@ -57,16 +57,9 @@ export function EmployeeNav({
     return [...byUser.values()];
   }, [shifts]);
 
-  // Calculate hours per employee from shifts data
-  const employeeHours = useMemo(() => {
-    const hours: Record<string, number> = {};
-    for (const shift of shifts) {
-      const shiftDuration = creditedMinutes(shift) / 60;
-      for (const booking of shift.bookings) {
-        hours[booking.userId] = (hours[booking.userId] ?? 0) + shiftDuration;
-      }
-    }
-    return hours;
+  // Ohne Schichten, in denen die Person ausfaellt
+  const employeeHours: Record<string, number> = useMemo(() => {
+    return Object.fromEntries([...planStunden(shifts)].map(([userId, summe]) => [userId, summe.stunden]));
   }, [shifts]);
 
   // Total hours across all employees
