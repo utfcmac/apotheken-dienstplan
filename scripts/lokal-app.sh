@@ -1,6 +1,7 @@
 #!/bin/bash
 # Startet den Android-Emulator, baut die Testversion der App aus dem aktuellen Code,
 # installiert sie dort und oeffnet sie. Eine vorhandene Anmeldung bleibt erhalten.
+# Mit --push laeuft ein zweiter Emulator mit Google-Diensten, nur dort kommen Push-Nachrichten an.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -9,6 +10,11 @@ AVD="Dienstplan"
 SERIAL="emulator-5580"
 APP="de.apothekendienstplan.app.test"
 IMAGE="system-images;android-37.2;default;arm64-v8a"
+if [ "${1:-}" = "--push" ]; then
+    AVD="DienstplanPush"
+    SERIAL="emulator-5582"
+    IMAGE="system-images;android-37.2;google_apis;arm64-v8a"
+fi
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${APP_JAVA_HOME:-$(/usr/libexec/java_home -v 21+)}"
 ADB="$ANDROID_HOME/platform-tools/adb"
@@ -31,7 +37,7 @@ fi
 if ! "$ADB" -s "$SERIAL" get-state >/dev/null 2>&1; then
     echo "Emulator startet ..."
     mkdir -p android/build
-    nohup "$EMULATOR" -avd "$AVD" -port "${SERIAL#emulator-}" -no-boot-anim -timezone Europe/Berlin >android/build/emulator.log 2>&1 &
+    nohup "$EMULATOR" -avd "$AVD" -port "${SERIAL#emulator-}" -no-boot-anim -timezone Europe/Berlin >"android/build/$AVD.log" 2>&1 &
 fi
 
 # Bauen, waehrend der Emulator hochfaehrt
@@ -42,7 +48,7 @@ wait_for_boot() {
         [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return
         sleep 1
     done
-    echo "Der Emulator ist nicht hochgefahren, Protokoll: android/build/emulator.log" >&2
+    echo "Der Emulator ist nicht hochgefahren, Protokoll: android/build/$AVD.log" >&2
     exit 1
 }
 wait_for_boot

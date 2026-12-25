@@ -24,6 +24,7 @@ scripts/lokal-app.sh
 - Startet den Emulator, baut die App aus dem aktuellen Code, installiert und öffnet sie. Nach jeder Änderung einfach erneut ausführen, die Anmeldung bleibt erhalten.
 - Adresse in der App: `http://10.0.2.2:17114` – so heißt der eigene Rechner im Emulator. Fragt Android nach Geräten in der Nähe, „Erlauben“ wählen: Gemeint ist der Zugriff auf das eigene Netz.
 - Einmalig nötig: Java ab Version 21 und die Android-Werkzeuge in `~/Library/Android/sdk` (`cmdline-tools`, `platform-tools`, `emulator`, `platforms;android-37.2`, `build-tools;37.0.0`, `system-images;android-37.2;default;arm64-v8a`).
+- **Benachrichtigungen testen:** `scripts/lokal-app.sh --push` startet einen zweiten Emulator mit Google-Diensten (zusätzlich nötig: `system-images;android-37.2;google_apis;arm64-v8a`). In der `.env` müssen dafür die drei Firebase-Werte stehen. Nach dem Anmelden in der App „Einschalten“ wählen, dann kommt eine Probenachricht.
 
 ## Ersteinrichtung
 1. Unter **/register** Betrieb und Administratorkonto anlegen. Danach ist die Registrierung automatisch gesperrt.
