@@ -68,6 +68,8 @@ interface AbsenceFormProps {
   onOpenChange: (open: boolean) => void;
   absence?: AbsenceData | null;
   employees?: EmployeeOption[];
+  /** Vorausgewaehlte Person bei neuen Eintraegen */
+  defaultUserId?: string;
   defaultDateFrom?: string;
   defaultDateTo?: string;
   title?: string;
@@ -132,6 +134,7 @@ function AbsenceEditor({
   onOpenChange,
   absence,
   employees = [],
+  defaultUserId,
   defaultDateFrom,
   defaultDateTo,
   title,
@@ -141,7 +144,7 @@ function AbsenceEditor({
   const { data: currentMember } = useCurrentMember();
 
   // Form state
-  const [userId, setUserId] = useState(absence?.userId || currentMember?.user.id || "");
+  const [userId, setUserId] = useState(absence?.userId || defaultUserId || currentMember?.user.id || "");
   const forOther = userId !== currentMember?.user.id;
   const [categoryId, setCategoryId] = useState(absence?.categoryId || "");
   const [dateFrom, setDateFrom] = useState(
