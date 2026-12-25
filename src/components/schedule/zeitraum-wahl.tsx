@@ -5,8 +5,9 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ersterMonat, titelVon, type Stufe } from "@/lib/abwesenheit-zeitraum";
 import { addDate, weekDate } from "@/lib/berlin";
-import { gleicheWoche, gleicherMonat, monatText, monatVersetzt, wocheText, wochenImMonat, type Monat, type Woche } from "@/lib/plan-zeitraum";
+import { gleicheWoche, gleicherMonat, monatVersetzt, wocheText, wochenImMonat, type Monat, type Woche } from "@/lib/plan-zeitraum";
 import { cn } from "@/lib/utils";
 import { dayNames, monthNames, monthNamesLong } from "@/lib/utils/calendar";
 
@@ -14,20 +15,31 @@ interface ZeitraumWahlProps {
   /** Gewaehlte Woche; null in der Monatsansicht. */
   woche: Woche | null;
   monat: Monat;
+  /** Ohne Woche: was gewaehlt wird. */
+  stufe?: Stufe;
   /** Heutiger Tag, "2026-12-25" */
   heute: string;
-  zuWoche: (woche: Woche) => string;
+  zuWoche?: (woche: Woche) => string;
   zuMonat: (monat: Monat) => string;
 }
 
 const tagMonat = (datum: string) => datum.slice(8) + "." + datum.slice(5, 7) + ".";
 
+/** Auswahl ohne Wochen: die Monate oder Quartale eines Jahres oder neun Jahre. */
+function eintraege(stufe: Stufe, blatt: Monat): { m: Monat; kurz: string }[] {
+  if (stufe === "jahr") return Array.from({ length: 9 }, (_, i) => ({ m: { month: blatt.month, year: blatt.year - 4 + i }, kurz: String(blatt.year - 4 + i) }));
+  if (stufe === "quartal") return [1, 4, 7, 10].map((month) => ({ m: { month, year: blatt.year }, kurz: `${monthNames[month - 1]} – ${monthNames[month + 1]}` }));
+  return monthNames.map((kurz, i) => ({ m: { month: i + 1, year: blatt.year }, kurz }));
+}
+const BLAETTERN: Record<Stufe, { um: number; text: string }> = { monat: { um: 12, text: "Ein Jahr" }, quartal: { um: 12, text: "Ein Jahr" }, jahr: { um: 108, text: "Neun Jahre" } };
+
 /** Zeitraum als Ueberschrift; ein Klick oeffnet die Auswahl. Markiert ist darin immer genau ein Eintrag. */
-export function ZeitraumWahl({ woche, monat, heute, zuWoche, zuMonat }: ZeitraumWahlProps) {
+export function ZeitraumWahl({ woche, monat, stufe = "monat", heute, zuWoche, zuMonat }: ZeitraumWahlProps) {
   const [offen, setOffen] = useState(false);
   // Monat (Wochenansichten) oder Jahr (Monatsansicht), in dem gerade geblaettert wird.
   const [blatt, setBlatt] = useState(monat);
   const montag = woche && weekDate(woche.year, woche.weekNumber, 1);
+  const blaettern = woche ? { um: 1, text: "Einen Monat" } : BLAETTERN[stufe];
   const schliessen = () => setOffen(false);
 
   return (
@@ -49,22 +61,22 @@ export function ZeitraumWahl({ woche, monat, heute, zuWoche, zuMonat }: Zeitraum
               </span>
             </>
           ) : (
-            <span className="truncate">{monthNamesLong[monat.month - 1]} {monat.year}</span>
+            <span className="-mb-1 truncate pb-1">{titelVon(stufe, monat)}</span>
           )}
           <ChevronDown className="size-3.5 shrink-0 self-center text-muted-foreground" />
         </PopoverTrigger>
       </h1>
       <PopoverContent align="start" sideOffset={10} className="w-[19rem] p-3">
         <div className="mb-2 flex items-center justify-between">
-          <Button variant="ghost" size="icon-sm" aria-label={woche ? "Einen Monat zurück" : "Ein Jahr zurück"} onClick={() => setBlatt(monatVersetzt(blatt, woche ? -1 : -12))}>
+          <Button variant="ghost" size="icon-sm" aria-label={blaettern.text + " zurück"} onClick={() => setBlatt(monatVersetzt(blatt, -blaettern.um))}>
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="tabular text-[14px] font-semibold" aria-live="polite">{woche ? monthNamesLong[blatt.month - 1] + " " : ""}{blatt.year}</span>
-          <Button variant="ghost" size="icon-sm" aria-label={woche ? "Einen Monat weiter" : "Ein Jahr weiter"} onClick={() => setBlatt(monatVersetzt(blatt, woche ? 1 : 12))}>
+          <span className="tabular text-[14px] font-semibold" aria-live="polite">{woche ? monthNamesLong[blatt.month - 1] + " " : ""}{!woche && stufe === "jahr" ? `${blatt.year - 4} – ${blatt.year + 4}` : blatt.year}</span>
+          <Button variant="ghost" size="icon-sm" aria-label={blaettern.text + " weiter"} onClick={() => setBlatt(monatVersetzt(blatt, blaettern.um))}>
             <ChevronRight className="size-4" />
           </Button>
         </div>
-        {woche ? (
+        {woche && zuWoche ? (
           <>
             <div aria-hidden="true" className="grid grid-cols-8 pb-1 text-center text-[11px] font-semibold text-muted-foreground">
               <span>KW</span>
@@ -94,20 +106,19 @@ export function ZeitraumWahl({ woche, monat, heute, zuWoche, zuMonat }: Zeitraum
             </div>
           </>
         ) : (
-          <div className="grid grid-cols-3 gap-1">
-            {monthNames.map((name, i) => {
-              const m = { month: i + 1, year: blatt.year };
-              const gewaehlt = gleicherMonat(m, monat);
+          <div className={cn("grid gap-1", stufe === "quartal" ? "grid-cols-2" : "grid-cols-3")}>
+            {eintraege(stufe, blatt).map(({ m, kurz }) => {
+              const gewaehlt = gleicherMonat(ersterMonat(stufe, m), ersterMonat(stufe, monat));
               return (
                 <Link
-                  key={name}
+                  key={kurz}
                   href={zuMonat(m)}
                   onClick={schliessen}
                   aria-current={gewaehlt ? "date" : undefined}
-                  aria-label={monthNamesLong[i] + " " + monatText(m).slice(3)}
+                  aria-label={titelVon(stufe, m)}
                   className={cn("flex h-10 items-center justify-center rounded-[var(--radius)] text-[13px] font-medium", gewaehlt ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
                 >
-                  {name}
+                  {kurz}
                 </Link>
               );
             })}

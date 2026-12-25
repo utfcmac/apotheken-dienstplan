@@ -156,7 +156,7 @@
   /* Hoehe der Kopfschiene (56px Zeile und Linie).
      Klebende Unterkoepfe setzen darauf auf. */
   --kopf-hoehe: 57px;
-  /* Hoehe des Dienstplan-Kopfs (plan-kopf.tsx): zwei Zeilen, ab 1024px eine. */
+  /* Hoehe des Kopfs von Dienstplan und Abwesenheiten (zeitraum-kopf.tsx): zwei Zeilen, ab 1024px eine. */
   --plan-kopf-hoehe: 101px;
 
   /* Heutiger Tag im Plan - eine Spur dunkler, kein Farbkasten. */

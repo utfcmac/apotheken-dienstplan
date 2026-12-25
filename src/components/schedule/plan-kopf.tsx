@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, LayoutGrid, User } from "lucide-react";
 import { json } from "@/components/workforce/client";
 import { isPlanner } from "@/components/layout/nav-config";
+import { AnsichtSchalter, ZeitraumKopf } from "@/components/layout/zeitraum-kopf";
 import { berlinDate } from "@/lib/berlin";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import {
@@ -25,7 +25,6 @@ import {
   type Ansicht,
 } from "@/lib/plan-zeitraum";
 import { zeigeTag } from "./plan-rahmen";
-import { ViewSwitcher } from "./view-switcher";
 import { ZeitraumWahl } from "./zeitraum-wahl";
 
 /** Name ueber dem Zeitraum: Standort oder die zusammengefuehrte Sicht. */
@@ -45,14 +44,13 @@ function useStandortName(standort: string | null, ansicht: Ansicht): string {
   return isPlanner(me.role) ? "Alle Standorte" : "Mein Dienstplan";
 }
 
-const PFEIL = "flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+const ANSICHTEN = [
+  { key: "flexible", label: "Planung", icon: LayoutGrid },
+  { key: "employee", label: "Mitarbeiter", icon: User },
+  { key: "month", label: "Monat", icon: CalendarDays },
+] as const;
 
-/**
- * Kopf aller Dienstplan-Ansichten. Pfeile, "Heute", Zeitraum und Umschalter
- * stehen immer an derselben Stelle; die Reihenfolge ist so gewaehlt, dass
- * wechselnde Textlaengen keinen Knopf verschieben. Die Hoehe steht als
- * --plan-kopf-hoehe in globals.css.
- */
+/** Kopf aller Dienstplan-Ansichten. */
 export function PlanKopf() {
   const router = useRouter();
   const [, , ansichtText, zeitraumText] = usePathname().split("/");
@@ -77,37 +75,23 @@ export function PlanKopf() {
   const heutePfad = planPfad(ansicht, imMonat ? monatText(monatAm(heute)) : wocheText(wocheAm(heute)), { standort, tag });
 
   return (
-    <header data-plan-kopf className="sticky top-[var(--kopf-hoehe)] z-20 -mx-4 -mt-5 h-[var(--plan-kopf-hoehe)] border-b bg-background px-4 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 lg:flex-nowrap">
-        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 sm:gap-3">
-          <div className="flex h-9 shrink-0 items-center overflow-hidden rounded-[var(--radius)] border bg-card">
-            <Link href={versetzt(-1)} aria-label={imMonat ? "Vorheriger Monat" : "Vorherige Woche"} className={PFEIL}>
-              <ChevronLeft className="size-4" />
-            </Link>
-            <span className="h-full w-px bg-border" aria-hidden="true" />
-            <Link href={versetzt(1)} aria-label={imMonat ? "Nächster Monat" : "Nächste Woche"} className={PFEIL}>
-              <ChevronRight className="size-4" />
-            </Link>
-          </div>
-          <Link
-            href={heutePfad}
-            className="flex h-9 shrink-0 items-center rounded-[var(--radius)] border bg-card px-3 text-[13px] font-medium transition-colors hover:bg-muted"
-            onClick={(e) => {
-              if (!istHeute || e.metaKey || e.ctrlKey || e.shiftKey) return;
-              // Der Zeitraum stimmt schon: nur den heutigen Tag ins Bild holen.
-              e.preventDefault();
-              if (gemerkt) router.replace(planPfad(ansicht, monatText(monat), { standort }), { scroll: false });
-              if (!zeigeTag(heute)) window.scrollTo({ top: 0 });
-            }}
-          >
-            Heute
-          </Link>
-          <div className="min-w-0">
-            <p className="app-label truncate">{name || "\u00a0"}</p>
-            <ZeitraumWahl woche={imMonat ? null : woche} monat={monat} heute={heute} zuWoche={zuWoche} zuMonat={zuMonat} />
-          </div>
-        </div>
-        <ViewSwitcher
+    <ZeitraumKopf
+      zurueck={{ href: versetzt(-1), label: imMonat ? "Vorheriger Monat" : "Vorherige Woche" }}
+      weiter={{ href: versetzt(1), label: imMonat ? "Nächster Monat" : "Nächste Woche" }}
+      heute={{
+        href: heutePfad,
+        onClick: (e) => {
+          if (!istHeute || e.metaKey || e.ctrlKey || e.shiftKey) return;
+          // Der Zeitraum stimmt schon: nur den heutigen Tag ins Bild holen.
+          e.preventDefault();
+          if (gemerkt) router.replace(planPfad(ansicht, monatText(monat), { standort }), { scroll: false });
+          if (!zeigeTag(heute)) window.scrollTo({ top: 0 });
+        },
+      }}
+      name={name}
+      umschalter={
+        <AnsichtSchalter
+          ansichten={ANSICHTEN}
           aktiv={ansicht === "classic" ? "flexible" : ansicht}
           pfade={{
             flexible: planPfad("flexible", wocheText(woche), { standort }),
@@ -115,7 +99,9 @@ export function PlanKopf() {
             month: planPfad("month", monatText(monat), { standort, woche: imMonat ? gemerkt : woche }),
           }}
         />
-      </div>
-    </header>
+      }
+    >
+      <ZeitraumWahl woche={imMonat ? null : woche} monat={monat} heute={heute} zuWoche={zuWoche} zuMonat={zuMonat} />
+    </ZeitraumKopf>
   );
 }
