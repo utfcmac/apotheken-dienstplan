@@ -72,7 +72,7 @@ Mitarbeitende können in der App:
 - ein- und ausstempeln, mit Pausen. Das braucht Internet, es zählt die Uhrzeit des Servers. Vergessene Stempel korrigiert man im Browser.
 
 Planen, Genehmigen und Auswerten geht nur im Browser.
- Angemeldet wird sich mit der Adresse des Dienstplans und denselben Zugangsdaten wie im Browser.
+Angemeldet wird sich mit der Adresse des Dienstplans und denselben Zugangsdaten wie im Browser.
 
 - Der Server muss vom Handy aus über **https** mit einem gültigen Zertifikat erreichbar sein. Mit `DOMAIN="localhost"` geht das nicht.
 - Die Testversion („Dienstplan Test“) erlaubt zusätzlich `http://`-Adressen, nur zum Ausprobieren im eigenen Netz.
