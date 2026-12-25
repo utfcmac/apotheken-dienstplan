@@ -110,7 +110,7 @@ export function ClassicGrid({ weekNumber, year, standort }: ClassicGridProps) {
   return (
     <>
       {leiste}
-      <div className="app-panel overflow-x-auto">
+      <div className="app-panel @container overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
             <tr className="app-panel-kopf">
@@ -123,7 +123,7 @@ export function ClassicGrid({ weekNumber, year, standort }: ClassicGridProps) {
                   <th
                     key={idx}
                     className={cn(
-                      "border-r last:border-r-0 px-3 py-2 text-center text-xs font-semibold min-w-[120px]",
+                      "border-r last:border-r-0 px-3 py-2 text-center text-xs font-semibold min-w-[120px] @min-[660px]:min-w-0",
                       today && "bg-[var(--flaeche-heute)] text-primary"
                     )}
                   >
@@ -176,7 +176,7 @@ export function ClassicGrid({ weekNumber, year, standort }: ClassicGridProps) {
                     <td
                       key={day}
                       className={cn(
-                        "border-r last:border-r-0 px-2 py-1.5 align-top min-w-[120px]",
+                        "border-r last:border-r-0 px-2 py-1.5 align-top min-w-[120px] @min-[660px]:min-w-0",
                         today && "bg-primary/[0.03]"
                       )}
                     >
