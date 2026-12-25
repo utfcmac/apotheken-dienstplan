@@ -57,7 +57,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  OWNER: "bg-warn/10 text-warn dark:bg-warn/20 dark:text-warn",
+  OWNER: "bg-primary text-primary-foreground",
   ADMIN: "bg-accent text-accent-foreground",
   MANAGER: "bg-accent text-accent-foreground",
   EMPLOYEE: "bg-muted text-muted-foreground",
