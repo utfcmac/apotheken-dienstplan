@@ -183,16 +183,17 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
 
       {/* Planungsflaeche: ein Board, sieben Spalten, Haarlinien dazwischen */}
         <div className="app-panel hidden overflow-hidden md:block">
-          <div className="grid grid-cols-7 divide-x divide-[var(--linie-fein)]">
+          {/* Kopf, Kurve und Schichten liegen in gemeinsamen Zeilen: braucht ein Tag mehr Platz, beginnen trotzdem alle gleich hoch. */}
+          <div className={cn("grid min-h-[19rem] grid-cols-7 divide-x divide-[var(--linie-fein)]", besetzung.anzeige ? "grid-rows-[auto_auto_1fr]" : "grid-rows-[auto_1fr]")}>
             {weekDates.map((date, index) => {
               const dayOfWeek = index + 1; // 1=Mo .. 7=So
               const dayShifts = shiftsByDay[dayOfWeek] ?? [];
               const heute = isToday(date);
               return (
-                <div key={dayOfWeek} className="flex min-h-[19rem] flex-col">
+                <div key={dayOfWeek} className={cn("grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid", besetzung.anzeige ? "row-span-3" : "row-span-2")}>
                   <TagesKopf kuerzel={dayNames[index]} datum={formatDateShort(date)} anzahl={dayShifts.length} offen={offeneMenge(dayShifts)} heute={heute} />
                   <BesetzungsKurve anzeige={besetzung.anzeige} date={weekDate(year, weekNumber, dayOfWeek)} />
-                  <div className={cn("flex-1 space-y-2 p-2", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
+                  <div className={cn("space-y-2 p-2", heute ? "bg-[var(--flaeche-heute)]" : "app-vertieft")}>
                     {dayShifts.length === 0 && <p className="py-6 text-center text-[12px] text-muted-foreground">Keine Schichten</p>}
                     {dayShifts.map((shift) => (
                       <ShiftCard
