@@ -151,8 +151,10 @@ export function assignableUserIds(a: Access): string[] | null {
  * Teilt eine Person ein. agreed nur setzen, wenn sie selbst zugesagt hat - im
  * Dienstplan oder gegenueber der Planung. Traegt jemand anderes die Zusage ein,
  * steht das im Protokoll und in der Nachricht an die Person.
+ * request nur bei einem eigenen Antrag der Person: confirmed erspart ihr die
+ * Bestaetigung, und die Nachricht schickt, wer den Antrag entscheidet.
  */
-export async function assign(tx: Tx, a: Access, shiftId: string, userId: string, agreed = false) {
+export async function assign(tx: Tx, a: Access, shiftId: string, userId: string, agreed = false, request?: { confirmed: boolean }) {
   const shift = await tx.shift.findFirst({ where: { id: shiftId, deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null } }, include: shiftInclude });
   if (!shift) throw new ApiError("Schicht nicht gefunden.", 404);
   if (shift.bookings.some(b => b.userId === userId)) throw new ApiError("Bereits zugewiesen.", 409);
@@ -162,9 +164,10 @@ export async function assign(tx: Tx, a: Access, shiftId: string, userId: string,
   const stepsIn = obstacles.length > 0;
   if (stepsIn) await tx.shiftOffer.updateMany({ where: { shiftId, userId }, data: { state: "ACCEPTED", answeredAt: new Date() } });
   else await tx.shiftOffer.updateMany({ where: { shiftId, userId, state: "OPEN" }, data: { state: "CLOSED" } });
-  const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId, stepsIn }, include: { user: { select: publicUser } } });
+  const booking = await tx.booking.create({ data: { shiftId, userId, bookedBy: a.userId, stepsIn, confirmedAt: request?.confirmed ? new Date() : null }, include: { user: { select: publicUser } } });
   await grantOwnBranch(tx, a.orgId, [userId], shift.schedule.branchId);
   if (stepsIn && userId !== a.userId) await audit(tx, a, "Zusage zum Einspringen eingetragen (" + shiftText(shift) + ")", booking.user);
+  if (request) return { booking, shift };
   if (shift.schedule.isPublic && stepsIn) await notify(tx, a.orgId, a.userId, [userId], "Du springst ein", shiftText(shift) + ". " + fullName(a.member.user) + " hat deine Zusage eingetragen. Bitte bestätigen.", shiftId);
   else if (shift.schedule.isPublic) await notify(tx, a.orgId, a.userId, [userId], "Neue Schicht", shiftText(shift) + ". Bitte bestätigen.", shiftId);
   return { booking, shift };

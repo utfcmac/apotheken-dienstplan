@@ -64,7 +64,7 @@ Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
 ## Schichten anfragen und tauschen
 Offene Schichten lassen sich auf der Startseite und im Wochenplan mit **Übernahme anfragen** anfragen, auf Wunsch mit einer Nachricht an die Leitung. Die Leitung entscheidet auf der Startseite oder direkt in der Schicht; **Nur Anfragen** zeigt im Wochenplan nur diese Schichten.
 
-Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Wer passend qualifiziert und frei ist und die Freigabe „Offene Schichten sehen und anfragen“ für diesen Standort hat, bekommt eine Nachricht ohne Namen und Grund. Kann niemand übernehmen, steht das nach dem Anbieten dabei. Übernommen wird im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt.
+Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Wer passend qualifiziert und frei ist und die Freigabe „Offene Schichten sehen und anfragen“ für diesen Standort hat, bekommt eine Nachricht ohne Namen und Grund. Kann niemand übernehmen, steht das nach dem Anbieten dabei. Übernommen wird im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt. Wer sie selbst angefragt hat, muss sie danach nicht noch einmal bestätigen, außer Zeit oder Ort haben sich seit der Anfrage geändert.
 
 ## Urlaub
 - Beim Eintragen und Genehmigen steht, ob die Mindestbesetzung noch reicht, welche Schichten betroffen sind, wer gleichzeitig fehlt und wie viel Urlaub übrig bleibt. Es wird gewarnt, nicht blockiert.

@@ -96,7 +96,7 @@ export async function POST(request: Request) {
       }
       const old = await tx.modRequest.findUnique({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } } });
       if (old?.state === "OPEN") throw new ApiError("Es besteht bereits ein offener Antrag.", 409);
-      const record = await tx.modRequest.upsert({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } }, create: { ...data, userId: a.userId }, update: { kind: data.kind, note: data.note, state: "OPEN", targetUserId: null, sentAt: new Date() } });
+      const record = await tx.modRequest.upsert({ where: { shiftId_userId: { shiftId: data.shiftId, userId: a.userId } }, create: { ...data, userId: a.userId, agreed: data.kind === "TAKEOVER" }, update: { kind: data.kind, note: data.note, agreed: data.kind === "TAKEOVER", state: "OPEN", targetUserId: null, sentAt: new Date() } });
       const deciders = await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), out = { link: sprungziel.antrag(record.id) };
       await notify(tx, a.orgId, a.userId, deciders, "Neuer Schichtantrag", data.kind === "SWAP" ? "Zum Tausch angeboten: " + shiftText(shift) + "." : "Angefragt wurde die offene Schicht " + shiftText(shift) + ".", shift.id, out);
       if (data.kind !== "SWAP") return { record, branchId };

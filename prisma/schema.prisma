@@ -366,6 +366,8 @@ model ModRequest {
   note         String?
   kind         String       @default("TAKEOVER")
   targetUserId String?
+  /// Wer uebernimmt, hat Zeit und Ort so zugesagt, wie sie jetzt im Plan stehen.
+  agreed       Boolean      @default(false)
   deadline     DateTime?
   sentAt       DateTime     @default(now())
 

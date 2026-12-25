@@ -25,7 +25,7 @@ export async function PATCH(request: Request, context: Context) {
         const warnings = await checkAssignment(tx, r.shift, a.userId);
         if (r.shift.bookings.some(b => b.userId === a.userId)) warnings.push("Bereits zugewiesen.");
         if (warnings.length) throw new ApiError(warnings.join(" "), 409);
-        const updated = await tx.modRequest.update({ where: { id }, data: { targetUserId: a.userId } });
+        const updated = await tx.modRequest.update({ where: { id }, data: { targetUserId: a.userId, agreed: true } });
         await notify(tx, a.orgId, a.userId, await branchHolders(tx, a.orgId, branchId, ["HANDLE_REQUESTS"]), "Schichttausch zur Freigabe", "Jemand möchte die angebotene Schicht übernehmen: " + shiftText(r.shift) + ".", r.shiftId, { link: sprungziel.antrag(id) });
         return { updated, branchId, affected: [a.userId, r.userId] };
       }
@@ -41,11 +41,16 @@ export async function PATCH(request: Request, context: Context) {
           await tx.booking.delete({ where: { id: source.id } });
           userId = r.targetUserId;
         }
-        await assign(tx, a, r.shiftId, userId);
+        await assign(tx, a, r.shiftId, userId, false, { confirmed: r.agreed });
       }
       const updated = await tx.modRequest.update({ where: { id }, data: { state: data.state } });
       const affected = [r.userId, ...(r.targetUserId ? [r.targetUserId] : [])];
-      await notify(tx, a.orgId, a.userId, affected, data.state === "ACCEPTED" ? "Schichtantrag genehmigt" : "Schichtantrag abgelehnt", "Schicht: " + shiftText(r.shift) + ".", r.shiftId);
+      const text = shiftText(r.shift) + ".";
+      if (data.state === "DECLINED") await notify(tx, a.orgId, a.userId, affected, "Schichtantrag abgelehnt", "Schicht: " + text, r.shiftId);
+      else {
+        await notify(tx, a.orgId, a.userId, [userId], r.agreed ? "Schichtantrag genehmigt" : "Schichtantrag genehmigt – bitte bestätigen", "Du übernimmst: " + text + (r.agreed ? "" : " Bitte prüfe Zeit und Ort und bestätige die Schicht."), r.shiftId);
+        if (userId !== r.userId) await notify(tx, a.orgId, a.userId, [r.userId], "Schichtantrag genehmigt", "Deine Schicht übernimmt jemand anderes: " + text, r.shiftId);
+      }
       return { updated, branchId, affected };
     });
     emitToBranch(a.orgId, result.branchId, "booking:changed", result.affected);
