@@ -18,7 +18,7 @@ import { ScheduleToolbar } from "./schedule-toolbar";
 import { ShiftCard } from "./shift-card";
 import { ShiftForm } from "./shift-form";
 import { EmployeeNav } from "./employee-nav";
-import type { WishRequest } from "./wish-plan";
+import { useTakeovers } from "./takeover";
 import type { ScheduleResponse, ShiftData } from "@/types/schedule";
 
 interface ScheduleGridProps {
@@ -55,56 +55,25 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
   const besetzung = useBesetzung({ branchId: branch?.id ?? "", von: weekDate(year, weekNumber), bis: weekDate(year, weekNumber, 7), aktiv: !!access?.planner && !!branch && shifts.length > 0 });
   const canAdd = canEdit && (standort === "ohne" ? false : !!branch?.plannable);
 
-  // Antraege zu diesem Plan (die API liefert nur, was sichtbar ist)
-  const { data: wishData } = useQuery<{ requests: WishRequest[] }>({
-    queryKey: ["mod-requests", scheduleId],
-    queryFn: async () => {
-      const res = await fetch(`/api/mod-requests?scheduleId=${scheduleId}`);
-      if (!res.ok) return { requests: [] };
-      return res.json();
-    },
-    enabled: !!scheduleId,
-  });
-
-  const wishRequests = useMemo(() => wishData?.requests ?? [], [wishData]);
-  const openWishCount = wishRequests.filter((r) => r.state === "OPEN" && r.can?.decide).length;
+  // Anfragen, die die angemeldete Person entscheiden darf
+  const requests = useTakeovers(scheduleId);
+  const openRequests = useMemo(() => (requests ?? []).filter((x) => x.state === "OPEN" && x.can.decide), [requests]);
   // Der Filter gilt auch in anderen Wochen; ohne Anfragen oder ohne Schicht der Person greift er dort nicht.
-  const wishFilterEnabled = filter.nurWuensche && openWishCount > 0;
+  const onlyRequested = filter.nurAnfragen && openRequests.length > 0;
   const selectedEmployeeId = shifts.some((s) => s.bookings.some((b) => b.userId === filter.person)) ? filter.person : null;
 
-  const wishByShift = useMemo(() => {
-    const map = new Map<string, WishRequest[]>();
-    for (const req of wishRequests) {
-      const existing = map.get(req.shiftId) ?? [];
-      existing.push(req);
-      map.set(req.shiftId, existing);
-    }
-    return map;
-  }, [wishRequests]);
-
-  // Eigene Antraege der angemeldeten Person
-  const userWishMap = useMemo(() => {
-    const map = new Map<string, WishRequest>();
-    const userId = member?.user?.id;
-    if (!userId) return map;
-    for (const req of wishRequests) {
-      if (req.userId === userId) map.set(req.shiftId, req);
-    }
-    return map;
-  }, [wishRequests, member?.user?.id]);
-
-  // Group shifts by dayOfWeek, applying division filter and wish filter
+  // Group shifts by dayOfWeek, applying division filter and request filter
   const shiftsByDay = useMemo(() => {
     let filtered = divisionFilter ? shifts.filter((s) => s.divisionId === divisionFilter) : shifts;
-    if (wishFilterEnabled) {
-      filtered = filtered.filter((s) => (wishByShift.get(s.id) ?? []).some((r) => r.state === "OPEN"));
+    if (onlyRequested) {
+      filtered = filtered.filter((s) => openRequests.some((x) => x.shiftId === s.id));
     }
     const grouped: Record<number, ShiftData[]> = {};
     for (let d = 1; d <= 7; d++) grouped[d] = [];
     for (const shift of filtered) grouped[shift.dayOfWeek]?.push(shift);
     for (const day of Object.keys(grouped)) grouped[Number(day)].sort((a, b) => a.shiftFrom.localeCompare(b.shiftFrom));
     return grouped;
-  }, [shifts, divisionFilter, wishFilterEnabled, wishByShift]);
+  }, [shifts, divisionFilter, onlyRequested, openRequests]);
 
   // Neue Schichten landen auf dem heutigen Wochentag, sonst auf Montag.
   const ersterTagDerWoche = useMemo(() => {
@@ -153,9 +122,9 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
         access={access}
         divisionFilter={divisionFilter}
         onDivisionFilterChange={(bereich) => setzeFilter({ bereich })}
-        wishFilterEnabled={wishFilterEnabled}
-        onWishFilterChange={(nurWuensche) => setzeFilter({ nurWuensche })}
-        openWishCount={openWishCount}
+        onlyRequested={onlyRequested}
+        onOnlyRequestedChange={(nurAnfragen) => setzeFilter({ nurAnfragen })}
+        requestCount={openRequests.length}
         onAddShift={canAdd ? () => handleAddShift(ersterTagDerWoche) : undefined}
       />
 
@@ -205,7 +174,6 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
                         layout={layout}
                         showTitle={showTitle}
                         showPauses={showPauses}
-                        userWishRequest={userWishMap.get(shift.id) ?? null}
                       />
                     ))}
                     {canAdd && <SchichtHinzufuegen onClick={() => handleAddShift(dayOfWeek)} label="Schicht" />}
@@ -239,7 +207,6 @@ export function ScheduleGrid({ weekNumber, year, weekDates, standort }: Schedule
                       layout={layout}
                       showTitle={showTitle}
                       showPauses={showPauses}
-                      userWishRequest={userWishMap.get(shift.id) ?? null}
                     />
                   ))}
                   {canAdd && <SchichtHinzufuegen onClick={() => handleAddShift(dayOfWeek)} label="Schicht hinzufügen" />}

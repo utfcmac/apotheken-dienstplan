@@ -37,7 +37,7 @@ Ohne Freigabe sehen Mitarbeitende nur ihre eigenen Schichten, Zeiten und Abwesen
 
 ## Dienstplan erstellen
 1. Eine typische Woche anlegen. Verlangt eine Schicht eine Qualifikation, gilt sie für alle Plätze dieser Schicht.
-2. **Automatisch besetzen** macht einen Vorschlag für offene Plätze; einzelne Zeilen lassen sich abwählen.
+2. **Automatisch besetzen** macht einen Vorschlag für offene Plätze und für Schichten, in denen jemand ausfällt („statt …“); einzelne Zeilen lassen sich abwählen.
 3. Hinweise über dem Plan prüfen: fehlende Mindestbesetzung, Ruhezeit unter 11 Stunden, mehr als 10 Stunden am Tag oder 48 in der Woche, fehlende Pausen, Überschreitung der Vertragszeit. Hinweise blockieren nichts.
    - **Personen vor Ort:** Über den Schichten jedes Tages zeigt eine Kurve, wie viele Leute wann da sind. Rot schraffiert heißt: Mindestbesetzung nicht erreicht, die gestrichelte Linie ist die Mindestzahl aller Personen. Ein Klick öffnet den Tag mit einem Balken je Person und dem Weg zu „Wer kann?“. Im Monatsplan steht dieselbe Kurve als flaches Band. Die Linie braucht unter **Standorte** eine Regel mit leerer Qualifikation, zum Beispiel „mindestens 3“. Pausen haben im Plan keine Uhrzeit und sind nicht abgezogen.
 4. **Woche kopieren** übernimmt die Woche in kommende Wochen, auch im Wechsel. Danach **Veröffentlichen**: Alle Eingeteilten bekommen eine Nachricht.
@@ -57,7 +57,9 @@ Bei mehreren Schichten fragt **Ersatz für alle suchen** in einem Schritt: Jede 
 
 Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
 
-## Schichten tauschen
+## Schichten anfragen und tauschen
+Offene Schichten lassen sich auf der Startseite und im Wochenplan mit **Übernahme anfragen** anfragen, auf Wunsch mit einer Nachricht an die Leitung. Die Leitung entscheidet auf der Startseite oder direkt in der Schicht; **Nur Anfragen** zeigt im Wochenplan nur diese Schichten.
+
 Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-App **zum Tausch anbieten** und das Angebot wieder zurückziehen. Übernehmen können Personen mit passender Qualifikation und der Freigabe für offene Schichten an diesem Standort, im Browser unter **Anträge und Schichttausch**. Die Schicht wechselt erst, wenn die Leitung genehmigt.
 
 ## Urlaub

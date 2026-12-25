@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -80,6 +81,12 @@ function calculateDays(from: string, to: string): number {
   const diffTime = dateTo.getTime() - dateFrom.getTime();
   return Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
 }
+
+/** Rueckfrage vor dem Ablehnen eines Antrags. */
+export const declineText = (user: { firstName: string; lastName: string } | null | undefined) => ({
+  title: "Antrag ablehnen?", confirmLabel: "Ablehnen",
+  description: `${user ? user.firstName + " " + user.lastName : "Die Person"} bekommt eine Nachricht, dass der Antrag abgelehnt wurde.`,
+});
 
 /** Hinweis nach dem Eintragen, wenn dadurch Schichten unbesetzt sind. */
 export function replacementHint(result?: { affectedShifts?: number }) {
@@ -392,17 +399,18 @@ function AbsenceEditor({
                     <Check className="size-4" />
                     Genehmigen
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDecline}
-                    disabled={isPending}
-                    className="text-destructive border-destructive/40 hover:bg-destructive/10 dark:hover:bg-destructive/20"
-                  >
-                    <X className="size-4" />
-                    Ablehnen
-                  </Button>
+                  <ConfirmDialog {...declineText(absence.user)} disabled={isPending} onConfirm={handleDecline}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isPending}
+                      className="text-destructive border-destructive/40 hover:bg-destructive/10 dark:hover:bg-destructive/20"
+                    >
+                      <X className="size-4" />
+                      Ablehnen
+                    </Button>
+                  </ConfirmDialog>
                 </div>
               )}
               <div className="flex items-center gap-2 ml-auto">

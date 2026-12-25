@@ -10,9 +10,8 @@ import { cn } from "@/lib/utils";
 import { json } from "@/components/workforce/client";
 import { ReplacementDialog } from "@/components/workforce/replacement";
 import { EmployeePicker } from "./employee-picker";
-import { WishRequestButton, WishCountBadge } from "./wish-plan";
+import { OwnTakeover, TakeoverBadge, TakeoverDialog, useTakeovers } from "./takeover";
 import type { ShiftData, ScheduleLayout } from "@/types/schedule";
-import type { WishRequest } from "./wish-plan";
 
 interface ShiftCardProps {
   shift: ShiftData;
@@ -29,8 +28,6 @@ interface ShiftCardProps {
   showTitle?: boolean;
   /** Whether to show pause information */
   showPauses?: boolean;
-  /** Wish request for this shift by current user (employee view) */
-  userWishRequest?: WishRequest | null;
 }
 
 function getInitials(firstName: string, lastName: string): string {
@@ -46,10 +43,11 @@ export function ShiftCard({
   layout = "LAYOUT_1",
   showTitle = true,
   showPauses = true,
-  userWishRequest,
 }: ShiftCardProps) {
   const queryClient = useQueryClient();
   const [replacing, setReplacing] = useState(false);
+  const requests = (useTakeovers(shift.scheduleId, !!(shift.can?.handle || shift.can?.request)) ?? []).filter((r) => r.shiftId === shift.id);
+  const ownRequest = requests.find((r) => r.userId === currentUserId && r.kind === "TAKEOVER");
   const bookedCount = shift.occupiedCount ?? shift.bookings.length;
   const isFull = bookedCount >= shift.maxEmployees;
   // Wer ausfällt, steht noch in der Schicht, füllt sie aber nicht.
@@ -80,7 +78,7 @@ export function ShiftCard({
   // Book mutation
   const bookMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const res = await fetch(canEdit ? "/api/bookings" : "/api/mod-requests", {
+      const res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shiftId: shift.id, userId }),
@@ -92,7 +90,7 @@ export function ShiftCard({
       return res.json();
     },
     onSuccess: (result: { warnings?: string[] }) => {
-      toast.success(canEdit ? "Mitarbeiter zugewiesen" : "Übernahme angefragt");
+      toast.success("Mitarbeiter zugewiesen");
       if (result.warnings?.length) toast.warning("Bitte prüfen", { description: result.warnings.join(" · "), duration: 10000 });
       refreshPlans();
     },
@@ -164,13 +162,13 @@ export function ShiftCard({
   const isPending = bookMutation.isPending || unbookMutation.isPending || addPlaceMutation.isPending || removePlaceMutation.isPending;
   const bookedUserIds = shift.bookings.map((b) => b.userId);
 
-  // Can the current user book themselves into an empty slot?
-  const canSelfBook =
+  // Kann die angemeldete Person einen freien Platz anfragen?
+  const canRequest =
     !canEdit &&
     !!shift.can?.request &&
     currentUserId &&
     !bookedUserIds.includes(currentUserId) &&
-    userWishRequest?.state !== "OPEN" &&
+    ownRequest?.state !== "OPEN" &&
     !isFull;
 
   const isLayout1 = layout === "LAYOUT_1";
@@ -279,15 +277,9 @@ export function ShiftCard({
       {/* Anfragen: neben dem Kopf, nicht darin - Schaltflächen in einer Schaltfläche reagieren nicht überall. */}
         <div className="flex items-center gap-1.5 px-2.5 empty:hidden [&:not(:empty)]:pb-1.5">
           {shift.can?.handle && (
-            <WishCountBadge shiftId={shift.id} scheduleId={shift.scheduleId} />
+            <TakeoverBadge requests={requests.filter((r) => r.state === "OPEN" && r.can.decide)} />
           )}
-          {!canEdit && shift.can?.request && currentUserId && !bookedUserIds.includes(currentUserId) && (!isFull || userWishRequest) && (
-            <WishRequestButton
-              shiftId={shift.id}
-              currentUserId={currentUserId}
-              existingRequest={userWishRequest}
-            />
-          )}
+          {!canEdit && ownRequest && currentUserId && !bookedUserIds.includes(currentUserId) && <OwnTakeover request={ownRequest} />}
         </div>
 
       {/* Content - employee slots */}
@@ -363,19 +355,20 @@ export function ShiftCard({
                   </span>
                 </button>
               </EmployeePicker>
-            ) : canSelfBook && i === 0 ? (
-              <button
-                type="button"
-                className="-mx-1 flex w-full cursor-pointer items-center gap-2 rounded-sm px-1 py-0.5 transition-colors hover:bg-muted"
-                onClick={() => currentUserId && handleBook(currentUserId)}
-              >
-                <span className="flex size-6 items-center justify-center rounded-full border border-dashed border-primary/50">
-                  <Plus className="size-3 text-primary" />
-                </span>
-                <span className="text-[12px] font-medium text-primary">
-                  Übernahme anfragen
-                </span>
-              </button>
+            ) : canRequest && i === 0 ? (
+              <TakeoverDialog shiftId={shift.id}>
+                <button
+                  type="button"
+                  className="-mx-1 flex w-full cursor-pointer items-center gap-2 rounded-sm px-1 py-0.5 transition-colors hover:bg-muted"
+                >
+                  <span className="flex size-6 items-center justify-center rounded-full border border-dashed border-primary/50">
+                    <Plus className="size-3 text-primary" />
+                  </span>
+                  <span className="text-[12px] font-medium text-primary">
+                    Übernahme anfragen
+                  </span>
+                </button>
+              </TakeoverDialog>
             ) : (
               <div className="flex items-center gap-2 py-0.5">
                 <span className="flex size-6 items-center justify-center rounded-full border border-dashed border-border">

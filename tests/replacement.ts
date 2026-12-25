@@ -154,12 +154,14 @@ export async function replacementTests(t: TestContext) {
     const create = async (scheduleId: string, dayOfWeek: number, more = {}) => (await admin.request("/api/shifts", "POST", { scheduleId, dayOfWeek, shiftFrom: "08:00", shiftTo: "16:00", maxEmployees: 1, pauseValue: 30, requiredQualifications: ["Apotheker"], ...more })).shifts[0];
     const shifts = [await create(plans[0].id, 2), await create(plans[0].id, 4), await create(plans[1].id, 2), await create(plans[2].id, 2)], ids = shifts.map((s: any) => s.id);
     for (const id of ids) await admin.request("/api/bookings", "POST", { shiftId: id, userId: users.apoA.id });
+    const auto = await create(plans[1].id, 3, { maxEmployees: 2 });
+    await admin.request("/api/bookings", "POST", { shiftId: auto.id, userId: users.apoA.id });
     const busy = await create(plans[0].id, 4);
     await admin.request("/api/bookings", "POST", { shiftId: busy.id, userId: users.apoB.id });
     for (const p of [plans[0], plans[2]]) await admin.request("/api/schedules/" + p.id, "PATCH", { isPublic: true });
     const away = (await admin.request("/api/absences", "POST", { userId: users.apoA.id, categoryId: sick.id, dateFrom: near.monday, dateTo: addDate(late.monday, 4), status: "APPROVED" }, 201)).absence;
     const out = (await admin.request("/api/outages")).outages;
-    check(out.length === 4 && out.every((o: any) => o.absentIds.join() === users.apoA.id) && out[3].shiftId === ids[3], "a long absence lists its later shifts beyond four weeks, too");
+    check(out.length === 5 && out.every((o: any) => o.absentIds.join() === users.apoA.id) && out[4].shiftId === ids[3], "a long absence lists its later shifts beyond four weeks, too");
 
     const path = "/api/replacements?schichten=" + ids.join();
     await a.request(path, "GET", undefined, 404);
@@ -179,6 +181,22 @@ export async function replacementTests(t: TestContext) {
     check(inbox.length === 1 && inbox[0].body.split("Rosen-Apotheke").length === 4, "one message for all shifts");
     await b.request("/api/offers/" + (await offerOf(b))[0].id, "PATCH", { accept: true });
     check((await offerOf(c)).length === 2 && (await admin.request(path)).shifts.filter((s: any) => s.open).length === 3, "a taken shift is no longer open");
+
+    // Automatische Planung: Wer ausfaellt, macht seinen Platz frei - ausser in vergangenen Schichten.
+    const autoPath = "/api/schedules/" + plans[1].id + "/auto-plan";
+    const bookedIn = async (w: ReturnType<typeof weekAt>, id: string) => (await planAt(w)).shifts.find((s: any) => s.id === id).bookings.map((x: any) => x.userId);
+    const proposed = await admin.request(autoPath, "POST", {});
+    const forAuto = proposed.proposals.filter((p: any) => p.shiftId === auto.id);
+    check(proposed.openSlots === 3 && forAuto.length === 2 && forAuto.map((p: any) => p.insteadOf).join() === "," + out[0].absent[0], "automatic plan fills empty places and those of absent people");
+    const refused = await admin.request(autoPath, "PUT", { assignments: [{ shiftId: ids[2], userId: users.pkaD.id }] });
+    check(refused.assigned === 0 && refused.failed.length === 1 && (await bookedIn(draft, ids[2])).join() === users.apoA.id, "a refused assignment keeps the old booking");
+    check((await admin.request(autoPath, "PUT", { assignments: forAuto.map((p: any) => ({ shiftId: p.shiftId, userId: p.userId })) })).assigned === 2 && !(await bookedIn(draft, auto.id)).includes(users.apoA.id), "the absent person is replaced");
+    const past = weekAt(-7), pastPlan = await planAt(past), over = await create(pastPlan.id, 2);
+    await admin.request("/api/bookings", "POST", { shiftId: over.id, userId: users.apoA.id });
+    const pastAway = (await admin.request("/api/absences", "POST", { userId: users.apoA.id, categoryId: sick.id, dateFrom: past.monday, dateTo: addDate(past.monday, 4), status: "APPROVED" }, 201)).absence;
+    check((await admin.request("/api/schedules/" + pastPlan.id + "/auto-plan", "POST", {})).openSlots === 0, "past shifts are not filled again");
+    await admin.request("/api/absences/" + pastAway.id, "DELETE");
+    for (const id of [auto.id, over.id]) await admin.request("/api/shifts/" + id, "DELETE");
 
     // Platz entfernen
     const wide = await create(plans[2].id, 3, { maxEmployees: 2 });

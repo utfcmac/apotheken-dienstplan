@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { TakeoverDialog } from "@/components/schedule/takeover";
 import { monthLinkForOpen } from "@/components/schedule/month-grid";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
 import { OwnAccount } from "./account";
@@ -348,9 +349,9 @@ function MitarbeiterStart({ data, action }: { data: EmployeeData; action: Action
               key={s.id}
               shift={s}
               aktion={
-                <Button size="xs" variant="outline" disabled={action.isPending} onClick={() => action.mutate({ url: "/api/mod-requests", data: { shiftId: s.id }, message: "Übernahme angefragt" })}>
-                  Übernahme anfragen
-                </Button>
+                <TakeoverDialog shiftId={s.id}>
+                  <Button size="xs" variant="outline">Übernahme anfragen</Button>
+                </TakeoverDialog>
               }
             />
           )}
