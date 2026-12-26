@@ -57,7 +57,7 @@ fun LazyListScope.balanceItem(hours: Hours, actions: Actions) {
             Detail("Stundenkonto")
             Text(hours.balanceMinutes?.let(::signedDuration) ?: "–", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             hours.until?.let { Detail("Stand " + LocalDate.parse(it).let { day -> spanLabel(day, day) }) }
-            Button(actions.openHours, Modifier.padding(top = 8.dp).heightIn(min = 52.dp), shape = MaterialTheme.shapes.small) { Text("Überstunden melden") }
+            Button(actions.openHours, Modifier.padding(top = 8.dp).heightIn(min = 52.dp), shape = MaterialTheme.shapes.small) { Text("Stundenabweichung melden") }
         }
     }
 }
@@ -120,7 +120,7 @@ fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: Pad
         Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = inner.calculateBottomPadding())).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Stunden melden", Wide, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text("Stundenabweichung melden", Wide, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         FlowRow(Wide, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(longer, { longer = true }, { Text("Länger gearbeitet") }, enabled = !form.sending)
             FilterChip(!longer, { longer = false }, { Text("Kürzer gearbeitet") }, enabled = !form.sending)

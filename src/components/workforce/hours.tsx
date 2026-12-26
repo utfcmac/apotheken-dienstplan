@@ -44,7 +44,7 @@ export function HourEntries({ memberId, className }: { memberId: string; classNa
     <div className={cn("space-y-3 p-4 text-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h3 className="text-[14px] font-semibold tracking-[-0.02em]">Über- und Minusstunden</h3><p className="text-[12.5px] text-muted-foreground">{data.direct ? "Einträge ändern das Stundenkonto sofort." : "Zählen für das Stundenkonto, sobald sie genehmigt sind."}</p></div>
-        <Button size="sm" variant="outline" onClick={() => setOpen(!open)}>{open ? "Abbrechen" : data.direct ? "Stunden eintragen" : "Überstunden melden"}</Button>
+        <Button size="sm" variant="outline" onClick={() => setOpen(!open)}>{open ? "Abbrechen" : data.direct ? "Stunden eintragen" : "Stundenabweichung melden"}</Button>
       </div>
       {open && (
         <Card className="p-4"><form className="grid gap-4 sm:grid-cols-2" onSubmit={save}>
