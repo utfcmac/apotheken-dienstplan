@@ -23,8 +23,9 @@ npm run db:testdaten                      # zeigt nur, was dazukäme
 npm run db:testdaten -- --einspielen      # spielt es ein
 ```
 - Vorhandene Einträge bleiben, wie sie sind. Ausgefüllt werden nur leere Felder: Handynummer und Beginn des Stundenkontos.
-- Wochen, für die es schon einen Plan gibt, lässt der Befehl aus. Nur in den nächsten zehn Tagen kommen dort bis zu vier Schichten dazu, damit sich die Ersatzsuche mit Anrufen und WhatsApp ausprobieren lässt. Die Rufnummern sind für Film und Fernsehen reserviert und gehören niemandem.
+- Wochen, in denen schon Schichten stehen, lässt der Befehl aus. Leere Wochenpläne füllt er. Nur in den nächsten zehn Tagen kommen dort bis zu vier Schichten dazu, damit sich die Ersatzsuche mit Anrufen und WhatsApp ausprobieren lässt. Die Rufnummern sind für Film und Fernsehen reserviert und gehören niemandem.
 - Er läuft einmal. Ein zweiter Aufruf ändert nichts.
+- Eine frühere Fassung ließ auch leere Wochenpläne aus, dadurch standen Stundenkonten weit im Minus. Wer sie eingespielt hat, startet beide Befehle noch einmal: Leere vergangene Wochen bekommen Schichten und Arbeitszeiten. Fehlen dann noch Stunden, beginnt das Konto später.
 - Es gehen keine E-Mails und keine Benachrichtigungen hinaus.
 - Er läuft nur mit der Beispielapotheke auf diesem Rechner. In jedem anderen Betrieb bricht er ab.
 - Rückgängig machen geht nur mit einer Sicherung, also vorher eine ziehen.
