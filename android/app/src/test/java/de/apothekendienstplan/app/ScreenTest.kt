@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
@@ -231,7 +233,7 @@ class ScreenTest {
     @Test fun hoursBeforeTheAccountStartsAreNotSent() {
         val sent = mutableListOf<Int>()
         show(UiState.SignedIn(start.copy(hours = Hours(start = "2027-01-11")), loaded, tab = Tab.CLOCK, hoursForm = HoursForm()), actions = Actions(sendHours = { _, b, _ -> sent += b }))
-        compose.onNodeWithText("Stunden").performTextInput("25")
+        compose.onNode(hasText("Stunden") and hasSetTextAction()).performTextInput("25")
         compose.onNodeWithText("Grund").performTextInput("Inventur")
         compose.onNodeWithText("Das Stundenkonto beginnt erst am 11.01.2027.").assertExists()
         compose.onNodeWithText("Meldung senden").performScrollTo().performClick()
