@@ -37,6 +37,7 @@ Der **Apotheken-Dienstplan** zeigt auf einen Blick, wer wann arbeitet, wo jemand
 - 🪄 **Automatisch besetzen** – macht einen Vorschlag für offene Plätze, einzelne Zeilen lassen sich abwählen
 - ⚠️ **Hinweise beim Planen** – Mindestbesetzung, Ruhezeiten, Pausen, lange Tage und Vertragszeit
 - 🤝 **Ersatz und Tausch** – passende Personen fragen, die erste Zusage wird eingeteilt; Schichten zum Tausch anbieten
+- 📞 **Anrufen und schreiben** – in der Ersatzsuche direkt anrufen oder WhatsApp und SMS mit fertigem Text öffnen
 - 🏖️ **Abwesenheiten** – Urlaub, Krankheit und Fortbildung in Monat, Quartal und Jahr, mit Resturlaub, Feiertagen, Schulferien und Urlaubssperren
 - ⏱️ **Zeiten und Stundenkonto** – stempeln oder den veröffentlichten Plan zählen lassen, Über- und Minusstunden melden
 - 🔔 **Nachrichten** – im Programm, auf Wunsch auch per Push und E-Mail
@@ -133,7 +134,7 @@ Bei jeder Änderung in `android/` auf `master` wird die App automatisch geprüft
 └────────────────────────────────────────────────────┘
 ```
 
-Externe Dienste sind freiwillig: Push, E-Mail und das Laden der Schulferien von [OpenHolidays](https://www.openholidaysapi.org/).
+Externe Dienste sind freiwillig: Push, E-Mail und das Laden der Schulferien von [OpenHolidays](https://www.openholidaysapi.org/). WhatsApp öffnet sich nur auf Klick.
 
 ### Technik
 
