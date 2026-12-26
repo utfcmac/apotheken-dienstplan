@@ -164,6 +164,7 @@ async function everyday(t: TestContext, call: (path: string, method: string, tok
   check(pending.to === to && pending.status === "PENDING", "request is listed as open");
   await admin.request("/api/absences/" + pending.id, "PATCH", { status: "APPROVED" });
   check(await until(() => pushes(address).some((p) => { const n = open(p.message.data.n, key); return n.title === "Abwesenheitsantrag genehmigt" && n.link === `/employees/absences?ansicht=monat&monat=${from.slice(5, 7)}-${from.slice(0, 4)}#abwesenheit-${pending.id}`; })), "decision reaches the phone");
+  check((await start()).news[0].title === "Abwesenheitsantrag genehmigt", "decision on an absence reaches the open app");
   check((await call("/api/absences/" + pending.id, "DELETE", clara)).status === 400, "approved vacation cannot be withdrawn");
   const again = (await call("/api/absences", "POST", clara, { userId: first.userId, categoryId: own.categories[0].id, dateFrom: addDate(from, 7), dateTo: addDate(from, 7) })).data.absence;
   check((await call("/api/absences/" + again.id, "DELETE", clara)).status === 200, "open request can be withdrawn");

@@ -36,6 +36,7 @@ class MemoryVault : Vault {
 }
 
 class FakeGate(override var permitted: Boolean = true) : PushGate {
+    override var available = true
     var fails = false
     var registrations = 0
     override suspend fun register(config: PushConfig): String { registrations++; if (fails) throw PushException(IllegalStateException()); return "kennung-" + config.projectId }
@@ -188,6 +189,7 @@ class ModelTest {
     private var offers = """[{"id":"o1","date":"2099-01-07","from":"20:00","to":"08:00","endsNextDay":true,"nightDuty":true}]"""
     private var clock = "null"
     private var push = "null"
+    private var news = ""
     private var refuse: Pair<String, Int>? = null
 
     private suspend fun everyday(): MainViewModel {
@@ -199,7 +201,7 @@ class ModelTest {
                 refuse?.let { (where, code) -> if (path.startsWith(where)) return json("""{"error":"Die Schicht ist inzwischen vergeben."}""", code) }
                 return json(when (path) {
                     "/api/app/login" -> """{"token":"geheim"}"""
-                    "/api/app/start" -> """{"userId":"u1","firstName":"Max","organization":"M","shifts":[],"offers":$offers,"clock":$clock,"push":$push}"""
+                    "/api/app/start" -> """{"userId":"u1","firstName":"Max","organization":"M","shifts":[],"offers":$offers,"clock":$clock,"push":$push$news}"""
                     "/api/app/absences" -> """{"categories":[{"id":"k1","name":"Urlaub","vacation":true}],"absences":[{"id":"a1","from":"2099-02-02","to":"2099-02-06","category":"Urlaub","status":"PENDING","note":null}],"vacation":[{"year":2099,"total":30.5,"taken":3,"requested":5,"remaining":27.5}]}"""
                     "/api/absences/impact" -> """{"decides":false,"blocked":[{"name":"Inventur","from":"2099-03-02","to":"2099-03-02"}],"vacation":[{"year":2099,"days":5,"before":27.5,"after":22.5}],"shortages":[]}"""
                     else -> { if (path.startsWith("/api/offers/")) offers = "[]"; if ("START" in sent) clock = """{"date":"2099-01-05","from":"08:01","paused":false,"workedSeconds":3,"breakSeconds":0}"""; "{}" }
@@ -304,6 +306,62 @@ class ModelTest {
         restarted.disablePush()
         restarted.await<UiState.SignedIn> { it.push == PushStatus.OFF && !it.offerPush && it.busy.isEmpty() }
         assertNull(vault.data[Vault.PUSH])
+    }
+
+    @Test fun phoneWithoutGoogleIsNotAskedAboutNotifications() = runBlocking {
+        push = """{"projectId":"p","appId":"1:2:android:3","apiKey":"k","senderId":"2"}"""
+        gate.available = false
+        val model = everyday()
+        // Der zweite Blick beginnt erst, wenn der erste samt Push-Pruefung fertig ist.
+        look(model)
+        val state = model.state.value as UiState.SignedIn
+        assertTrue(!state.offerPush && state.push == PushStatus.UNAVAILABLE)
+    }
+
+    /** Sieht nach Neuem, sobald nichts anderes mehr laedt. */
+    private suspend fun look(model: MainViewModel) = withTimeout(5000) {
+        val before = seen.count { it.startsWith("GET /api/app/start") }
+        while (seen.count { it.startsWith("GET /api/app/start") } == before) { model.lookForNews(); kotlinx.coroutines.delay(20) }
+    }
+
+    private fun item(id: String, minute: Int, title: String) = """{"id":"$id","at":"2099-01-04T07:$minute:00.000Z","title":"$title","text":"+1:15 Std. am 02.01.2099","link":"/time"}"""
+
+    @Test fun decisionsAppearWithoutPush() = runBlocking {
+        news = ""","news":[${item("n1", 10, "Alt")}],"hours":{"entries":[{"id":"h1","date":"2099-01-02","minutes":75,"reason":"Inventur","status":"PENDING"}]}"""
+        val model = everyday()
+        assertNull((model.state.value as UiState.SignedIn).news)
+
+        news = ""","news":[${item("n2", 20, "Überstunden genehmigt")},${item("n1", 10, "Alt")}],"hours":{"entries":[{"id":"h1","date":"2099-01-02","minutes":75,"reason":"Inventur","status":"APPROVED"}]}"""
+        look(model)
+        val state = model.await<UiState.SignedIn> { it.news != null }
+        assertEquals("Überstunden genehmigt\n+1:15 Std. am 02.01.2099", state.news)
+        assertEquals("APPROVED", state.start!!.hours!!.entries.single().status)
+        model.newsShown()
+
+        // Gelesenes faellt weg, Aelteres rueckt nach: beides ist nichts Neues.
+        news = ""","news":[${item("n1", 10, "Alt")},${item("n0", 11, "Nachgerückt")}]"""
+        look(model)
+        model.await<UiState.SignedIn> { it.start!!.news!!.size == 2 && it.start!!.hours == null }
+        assertNull((model.state.value as UiState.SignedIn).news)
+    }
+
+    @Test fun decisionMadeWhileTheAppWasClosed() = runBlocking {
+        news = ""","news":[]"""
+        everyday()
+        withTimeout(5000) { while ("\"news\"" !in vault.data[Vault.PLAN].orEmpty()) kotlinx.coroutines.delay(20) }
+        news = ""","news":[${item("n2", 20, "Abwesenheitsantrag genehmigt")},${item("n1", 10, "Schichtantrag genehmigt")}]"""
+        assertEquals("Abwesenheitsantrag genehmigt\n+1:15 Std. am 02.01.2099\n\nUnd 1 weitere Neuigkeit", model().await<UiState.SignedIn> { it.news != null }.news)
+    }
+
+    @Test fun lookingForNewsIsQuiet() = runBlocking {
+        val model = everyday()
+        model.show(Tab.ABSENCES)
+        model.await<UiState.SignedIn> { it.absences != null }
+        refuse = "/api/app/" to 500
+        look(model)
+        kotlinx.coroutines.delay(300)
+        val state = model.state.value as UiState.SignedIn
+        assertTrue(state.problem == null && state.absencesProblem == null && !state.loading && state.start != null)
     }
 
     /** Gegen einen echten Server, wenn DIENSTPLAN_URL, _EMAIL und _PASSWORD gesetzt sind. */

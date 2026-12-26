@@ -3,7 +3,9 @@ import { requireAccess } from "@/lib/access";
 import { ownHours } from "@/lib/balance-entries";
 import { berlinDate } from "@/lib/berlin";
 import { db } from "@/lib/db";
+import { noticeFor } from "@/lib/delivery";
 import { firebaseClient } from "@/lib/firebase";
+import { ownCopy } from "@/lib/messages";
 import { ownShifts } from "@/lib/own-shifts";
 import { ownOffers } from "@/lib/replacement";
 
@@ -16,6 +18,16 @@ async function clock(organizationId: string, userId: string) {
   return { date: running.date.toISOString().slice(0, 10), from: running.timeFrom, paused: !!running.pauseStartedAt, workedSeconds: Math.max(0, Math.round((now - started) / 1000) - running.breakSeconds - pause), breakSeconds: running.breakSeconds + pause };
 }
 
+/** Ungelesene Nachrichten der letzten Woche, neueste zuerst; mit demselben kurzen Text wie Push und E-Mail. */
+async function news(organizationId: string, userId: string) {
+  const rows = await db.message.findMany({
+    where: { organizationId, createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60_000) }, recipients: { some: { ...ownCopy(userId), isRead: false, isDeleted: false } } },
+    orderBy: { createdAt: "desc" }, take: 20,
+    select: { id: true, subject: true, teaser: true, link: true, createdAt: true },
+  });
+  return rows.map((m) => ({ id: m.id, at: m.createdAt.toISOString(), ...noticeFor(m) }));
+}
+
 /**
  * Startdaten der Handy-App. Die Felder sind ein Vertrag mit bereits
  * installierten Apps: ergaenzen ist erlaubt, entfernen oder umdeuten nicht.
@@ -23,7 +35,7 @@ async function clock(organizationId: string, userId: string) {
 export async function GET() {
   return api(async () => {
     const a = await requireAccess(), today = berlinDate();
-    const [shifts, offers, running, hours] = await Promise.all([ownShifts(a, today), ownOffers(a), clock(a.orgId, a.userId), ownHours(a)]);
+    const [shifts, offers, running, hours, unread] = await Promise.all([ownShifts(a, today), ownOffers(a), clock(a.orgId, a.userId), ownHours(a), news(a.orgId, a.userId)]);
     return {
       userId: a.userId, firstName: a.member.user.firstName, lastName: a.member.user.lastName, organization: a.member.organization.name, today,
       shifts: shifts.map((s) => ({
@@ -40,6 +52,8 @@ export async function GET() {
       clock: running,
       /** Stundenkonto mit Ueber- und Minusstunden; null, wenn erfasste Zeiten zaehlen. */
       hours,
+      /** Damit meldet die App Neues auch ohne Push. */
+      news: unread,
       /** Angaben fuer Firebase; null, wenn der Server keinen Push an die App kann. */
       push: firebaseClient(),
     };

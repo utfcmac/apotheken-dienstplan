@@ -49,6 +49,11 @@ export async function hoursTests(t: TestContext) {
   await own.request(path + "/" + first.id, "DELETE", undefined, 409);
   const inbox = JSON.stringify(await own.request("/api/messages"));
   check(inbox.includes("Überstunden genehmigt"), "person is told about the decision");
+  const told = async () => (await app()).news.filter((n: any) => n.title === "Überstunden genehmigt" && n.text.includes(german) && !("body" in n));
+  const news = await told();
+  check(news.length === 1 && news[0].link === "/time#stunden-" + first.id && !Number.isNaN(Date.parse(news[0].at)), "open app learns about the decision without push");
+  await own.request("/api/messages/" + news[0].id);
+  check(!(await told()).length, "messages read in the browser are not announced again");
   const second = (await report({ minutes: -30, reason: "Früher gegangen" })).entry;
   await admin.request(path + "/" + second.id, "PATCH", { status: "DECLINED" });
   check(await balance() === before + 90, "declined hours do not count");

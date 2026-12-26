@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailabilityLight
 import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -42,6 +44,8 @@ fun openNews(sealed: String, key: String): News? = runCatching {
 
 /** Verbindung zu Firebase; in Tests ersetzt. */
 interface PushGate {
+    /** Ohne Google-Play-Dienste kommt nie eine Nachricht an. */
+    val available: Boolean
     /** Duerfen Benachrichtigungen erscheinen? */
     val permitted: Boolean
     /** Meldet das Handy an und liefert seine Kennung. */
@@ -50,6 +54,9 @@ interface PushGate {
 }
 
 class FirebaseGate(private val context: Context) : PushGate {
+    override val available: Boolean
+        get() = GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+
     override val permitted: Boolean
         get() = (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()

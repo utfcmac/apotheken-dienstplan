@@ -103,6 +103,10 @@ data class HourEntry(val id: String, val date: String, val minutes: Int, val rea
 @Serializable
 data class Hours(val balanceMinutes: Int? = null, val until: String? = null, val entries: List<HourEntry> = emptyList())
 
+/** Ungelesene Nachricht. [at] ist ein Zeitpunkt in UTC, der sich als Text vergleichen laesst. */
+@Serializable
+data class NewsItem(val id: String, val at: String, val title: String, val text: String)
+
 @Serializable
 data class Start(
     val firstName: String,
@@ -115,8 +119,17 @@ data class Start(
     val hours: Hours? = null,
     val push: PushConfig? = null,
     val userId: String = "",
+    /** Neueste zuerst; fehlt bei einem aelteren Server. */
+    val news: List<NewsItem>? = null,
 ) {
     fun openOffers(now: LocalDateTime): List<Offer> = offers.filter { it.start.isAfter(now) }
+
+    /** Was seit dem vorigen Stand dazugekommen ist. Ohne vorigen Stand nichts, sonst kaeme beim ersten Oeffnen alles Alte. */
+    fun newsSince(before: Start?): List<NewsItem> {
+        val known = before?.news ?: return emptyList()
+        val newest = known.maxOfOrNull { it.at }
+        return news.orEmpty().filter { item -> known.none { it.id == item.id } && (newest == null || item.at >= newest) }
+    }
 
     /** Ohne Netz koennen gespeicherte Schichten schon vorbei sein. */
     fun upcoming(now: LocalDateTime): List<Shift> = shifts.filter { it.end.isAfter(now) }

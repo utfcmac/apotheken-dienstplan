@@ -188,6 +188,12 @@ class ScreenTest {
         HourEntry("h2", "2026-12-30", -30, "Früher gegangen", "APPROVED"),
     ))
 
+    @Test fun decisionIsAnnounced() {
+        show(UiState.SignedIn(start.copy(hours = hours), loaded, tab = Tab.CLOCK, news = "Minusstunden genehmigt\n−0:30 Std. am 30.12.2026"))
+        compose.onNodeWithText("Minusstunden genehmigt", substring = true).assertIsDisplayed()
+        picture("entscheidung")
+    }
+
     @Test fun hoursAreShownAndWithdrawn() {
         var withdrawn = ""
         var opened = 0

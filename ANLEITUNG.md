@@ -101,7 +101,7 @@ Angemeldet wird sich mit der Adresse des Dienstplans und denselben Zugangsdaten 
 - Handy verloren? Im Browser auf den eigenen Namen, dann **Handys mit der App**. Ein neues Passwort meldet alle Handys ab, nach 60 Tagen ohne Nutzung endet die Anmeldung von selbst.
 
 ### Benachrichtigungen in der App einrichten (freiwillig)
-Ohne diese Schritte funktioniert die App, meldet sich aber nicht von selbst.
+Ohne diese Schritte funktioniert die App. Solange sie geöffnet ist, holt sie Neues alle 15 Sekunden und zeigt Entscheidungen der Leitung als Hinweis am unteren Rand. Ist sie geschlossen, meldet sie sich erst mit diesen Schritten von selbst.
 1. Unter https://console.firebase.google.com ein Projekt anlegen. Google Analytics wird nicht gebraucht.
 2. Im Projekt eine **Android-App** hinzufügen. Paketname der Testversion: `de.apothekendienstplan.app.test`, der späteren richtigen App: `de.apothekendienstplan.app`. Die angebotene Datei `google-services.json` herunterladen; sie kommt nicht in die App.
 3. In den Projekteinstellungen unter **Dienstkonten** einen neuen privaten Schlüssel erzeugen. **Diese Datei ist geheim:** nicht verschicken, nicht hochladen.
