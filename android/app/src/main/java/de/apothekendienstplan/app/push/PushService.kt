@@ -28,7 +28,7 @@ class PushService : FirebaseMessagingService() {
         // Ohne passenden Schluessel (z. B. nach dem Abmelden) erscheint nichts.
         val setup = app.vault.load<PushSetup>(Vault.PUSH) ?: return
         val news = message.data["n"]?.let { openNews(it, setup.key) } ?: return
-        showNews(this, news)
+        if (belongsInBar(news.link, app.announces)) showNews(this, news)
         app.news.tryEmit(Unit)
     }
 
@@ -56,6 +56,9 @@ private val SCREENS = listOf("/dashboard", "/schedule/employee", "/employees/abs
 
 /** Diese Ziele zeigt die App selbst, alles andere oeffnet der Browser. */
 fun opensInApp(link: String) = !link.startsWith("/") || (SCREENS.any(link::startsWith) && BROWSER_ONLY.none(link::startsWith))
+
+/** Zeigt die offene App das Neue schon selbst, waere die Benachrichtigung doppelt. Was in den Browser fuehrt, bleibt zum Antippen. */
+fun belongsInBar(link: String, appAnnounces: Boolean) = !(appAnnounces && opensInApp(link))
 
 /** Wer die App oeffnet, sieht diese Neuigkeiten dort. Sonst bliebe die Zahl am App-Symbol stehen. Nachrichten fuer den Browser bleiben. */
 fun clearSeenNews(context: Context) {

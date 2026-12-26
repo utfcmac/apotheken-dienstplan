@@ -16,6 +16,8 @@ class DienstplanApp : Application() {
     val push by lazy { FirebaseGate(this) }
     /** Meldet der offenen App, dass es etwas Neues gibt. */
     val news = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Die App ist zu sehen und zeigt Neues selbst als Hinweis am unteren Rand. */
+    @Volatile var announces = false
 
     override fun onCreate() {
         super.onCreate()

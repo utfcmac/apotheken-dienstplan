@@ -76,6 +76,13 @@ class MainActivity : ComponentActivity() {
                     clearSeenNews(this@MainActivity)
                     onStopOrDispose { }
                 }
+                // Ein aelterer Server liefert keine Neuigkeiten, dann bleibt es bei der Benachrichtigung.
+                val announces = (state as? UiState.SignedIn)?.start?.news != null
+                LifecycleStartEffect(announces) {
+                    val app = application as DienstplanApp
+                    app.announces = announces
+                    onStopOrDispose { app.announces = false }
+                }
                 val actions = remember {
                     Actions(
                         refresh = model::refresh, show = model::show, confirm = model::confirm, offerSwap = model::offerSwap, withdrawSwap = model::withdrawSwap, answer = model::answer, stamp = model::stamp,
