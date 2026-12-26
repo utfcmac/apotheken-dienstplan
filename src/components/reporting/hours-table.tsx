@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { ExportModal } from "./export-modal";
 import { json, selectClass } from "@/components/workforce/client";
+import { berlinDate } from "@/lib/berlin";
 
 // ---------- Types ----------
 
@@ -57,6 +58,8 @@ type EmployeeReport = {
 };
 
 type ReportingResponse = {
+  /** Fuer das Stundenkonto gilt der Plan als geleistet; Ist gegen Plan sagt dann nichts. */
+  planCounts: boolean;
   month: number;
   year: number;
   kwHeaders: KWHeader[];
@@ -119,9 +122,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
   const { data, isLoading, error } = useQuery<ReportingResponse>({
     queryKey: ["reporting", month, year, standort],
     queryFn: async () => {
-      const res = await fetch(`/api/reporting?month=${month}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
-      if (!res.ok) throw new Error("Fehler beim Laden der Auswertung");
-      return res.json();
+      return json(`/api/reporting?month=${month}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
     },
   });
 
@@ -238,6 +239,9 @@ export function HoursTable({ month, year }: HoursTableProps) {
             <ChevronRight className="size-4" />
           </Button>
         </div>
+        <Button variant="outline" size="sm" onClick={() => { const [y, m] = berlinDate().split("-").map(Number); router.push(`/reporting/${m}-${y}`); }}>
+          Heute
+        </Button>
       </div>
 
       {/* Summary header */}
@@ -250,7 +254,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                 {stunden(totals.totalMinutes)}
               </span>
               <span className="text-sm text-muted-foreground">
-                ({totals.totalShifts} Schichten)
+                · {totals.totalShifts} {totals.totalShifts === 1 ? "geplante Schicht" : "geplante Schichten"}
               </span>
             </div>
 
@@ -373,7 +377,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                   </TableHead>
                   <TableHead className="text-right">Plan</TableHead>
                   <TableHead className="text-right">Soll</TableHead>
-                  <TableHead className="text-right">Ist − Plan</TableHead>
+                  {!data?.planCounts && <TableHead className="text-right">Ist − Plan</TableHead>}
                   <TableHead className="text-right">Stundenkonto</TableHead>
                 </TableRow>
               </TableHeader>
@@ -407,7 +411,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                     </TableCell>
                     <TableCell className="tabular text-right">{stunden(emp.plannedMinutes)}</TableCell>
                     <TableCell className="tabular text-right">{stunden(emp.targetMinutes)}</TableCell>
-                    <TableCell className="tabular text-right">{stunden(emp.deviationMinutes)}</TableCell>
+                    {!data?.planCounts && <TableCell className="tabular text-right">{stunden(emp.deviationMinutes)}</TableCell>}
                     <TableCell className={cn("tabular text-right font-medium", (emp.balanceMinutes ?? 0) < 0 && "text-destructive")}>{stunden(emp.balanceMinutes)}</TableCell>
                   </TableRow>
                 ))}
@@ -430,7 +434,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                   <TableCell className="text-right tabular text-sm">
                     {stunden(totals.totalMinutes)}
                   </TableCell>
-                  <TableCell colSpan={4} />
+                  <TableCell colSpan={data?.planCounts ? 3 : 4} />
                 </TableRow>
               </TableBody>
             </Table>

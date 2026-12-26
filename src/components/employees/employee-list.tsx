@@ -71,7 +71,7 @@ const tabs: {
   icon: React.ElementType;
 }[] = [
   { key: "all", label: "Alle", icon: Users },
-  { key: "admin", label: "Admins", icon: ShieldCheck },
+  { key: "admin", label: "Administration", icon: ShieldCheck },
   { key: "manager", label: "Manager", icon: UserCog },
   { key: "not_activated", label: "Nicht freigeschaltet", icon: AlertTriangle },
   { key: "inactive", label: "Inaktiv", icon: UserX },
@@ -92,7 +92,7 @@ function getRoleBadge(role: string) {
     case "ADMIN":
       return (
         <Badge className="bg-accent text-accent-foreground">
-          Admin
+          Administration
         </Badge>
       );
     case "MANAGER":
@@ -277,7 +277,7 @@ export function EmployeeList() {
                       {emp.user.email ?? "–"}
                     </TableCell>
                     {!isAdmin && (
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm whitespace-normal text-muted-foreground">
                         {rechte(emp)}
                       </TableCell>
                     )}

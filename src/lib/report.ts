@@ -3,6 +3,7 @@ import { db } from "./db";
 import { ApiError } from "./errors";
 import { berlinDate, creditedMinutes, recordMinutes, weekDate, isoWeek, addDate } from "./berlin";
 import { accounts, contractInclude, type Account } from "./balance";
+import { planCounts } from "./balance-entries";
 import { branchIds, can, staffIds, type Access } from "./access";
 import { absentBookings, planner, withoutHours } from "./planning";
 
@@ -68,7 +69,7 @@ export async function monthlyReport(a: Access, month: number, year: number, opti
     };
   });
   employees.sort((x, y) => x.lastName.localeCompare(y.lastName, "de"));
-  return { month, year, branchId: branch, kwHeaders: [...weeks.values()], employees, totals: { totalMinutes: employees.reduce((s, e) => s + e.totalMinutes, 0), totalShifts: employees.reduce((s, e) => s + e.shiftCount, 0) } };
+  return { month, year, branchId: branch, planCounts: await planCounts(a.orgId), kwHeaders: [...weeks.values()], employees, totals: { totalMinutes: employees.reduce((s, e) => s + e.totalMinutes, 0), totalShifts: employees.reduce((s, e) => s + e.shiftCount, 0) } };
 }
 
 export function reportPeriod(request: Request) {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { recordMinutes, berlinDate, validDate } from "@/lib/berlin";
+import { emitChange } from "@/lib/emit";
 import { branchIds, can, canStaff, requireAccess, staffIds, timeScope } from "@/lib/access";
 import { branchForTime, requireDayLimit, requireFreeTime, requirePast } from "@/lib/time-service";
 
@@ -100,6 +101,7 @@ export async function POST(request: NextRequest) {
         include: { category: { select: { id: true, name: true } }, branch: { select: { id: true, name: true } } },
       });
     });
+    emitChange(a.orgId, [data.userId]);
     return Response.json({ record }, { status: 201 });
   });
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
+import { emitToBranch } from "@/lib/emit";
 import { assertCan, can, requireAccess, type Access } from "@/lib/access";
 
 type Context = { params: Promise<{ id: string }> };
@@ -40,6 +41,7 @@ export async function POST(request: Request, context: Context) {
     const briefing = existing
       ? await db.briefing.update({ where: { id: existing.id }, data: { text } })
       : await db.briefing.create({ data: { scheduleId: schedule.id, text } });
+    emitToBranch(a.orgId, schedule.branchId, "schedule:updated");
     return { briefing };
   });
 }
@@ -50,6 +52,7 @@ export async function DELETE(_request: Request, context: Context) {
     const schedule = await scheduleFor(a, (await context.params).id);
     assertCan(a, "EDIT_SHIFTS", schedule.branchId);
     await db.briefing.deleteMany({ where: { scheduleId: schedule.id } });
+    emitToBranch(a.orgId, schedule.branchId, "schedule:updated");
     return { success: true };
   });
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, body } from "@/lib/api";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { berlinDate, validDate } from "@/lib/berlin";
 import { requireAccess, type Access } from "@/lib/access";
 import { staffMember } from "@/lib/staff";
@@ -61,6 +62,7 @@ export async function PUT(request: Request, context: Context) {
         await tx.vacationYear.upsert({ where: { memberId_year: { memberId: target.id, year } }, create: { memberId: target.id, year, ...values }, update: values });
       }
     });
+    emitChange(a.orgId, [target.userId]);
     return load(a, target.id, year);
   });
 }

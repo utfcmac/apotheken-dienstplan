@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { json } from "@/components/workforce/client";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -75,7 +77,7 @@ interface AbsenceSettingsProps {
   categories: AbsenceCategory[];
   holidayCountry: string;
   holidayState: string;
-  onUpdateSettings: (data: Record<string, unknown>) => void;
+  onUpdateSettings: (data: Record<string, unknown>, onError?: () => void) => void;
   isSaving: boolean;
 }
 
@@ -114,6 +116,8 @@ export function AbsenceSettings({
   const [state, setState] = useState(holidayState || "");
 
   const states = STATES[country] ?? [];
+  // Nicht gespeichert: wieder zeigen, was gilt.
+  const zurueck = () => { setCountry(holidayCountry || "DE"); setState(holidayState || ""); };
 
   // Create category
   const createMutation = useMutation({
@@ -124,20 +128,15 @@ export function AbsenceSettings({
       isVacation: boolean;
       usesBalance: boolean;
     }) => {
-      const res = await fetch("/api/absences/categories", {
+      return json("/api/absences/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Erstellen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Kategorie erstellt");
-      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      queryClient.invalidateQueries();
       setIsCreating(false);
       setNewName("");
       setNewColor("#3b82f6");
@@ -159,20 +158,15 @@ export function AbsenceSettings({
       isVacation: boolean;
       usesBalance: boolean;
     }) => {
-      const res = await fetch("/api/absences/categories", {
+      return json("/api/absences/categories", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Aktualisieren");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Kategorie aktualisiert");
-      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      queryClient.invalidateQueries();
       setEditingId(null);
     },
     onError: (err: Error) => {
@@ -183,18 +177,13 @@ export function AbsenceSettings({
   // Delete category
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/absences/categories?id=${id}`, {
+      return json(`/api/absences/categories?id=${id}`, {
         method: "DELETE",
       });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Löschen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Kategorie gelöscht");
-      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -228,12 +217,6 @@ export function AbsenceSettings({
       isPaid: newIsPaid,
       ...effectFields(newEffect),
     });
-  }
-
-  function handleDelete(id: string) {
-    if (confirm("Kategorie wirklich löschen?")) {
-      deleteMutation.mutate(id);
-    }
   }
 
   return (
@@ -348,15 +331,16 @@ export function AbsenceSettings({
                   >
                     <Pencil className="size-3" />
                   </Button>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    onClick={() => handleDelete(cat.id)}
-                    aria-label={cat.name + " löschen"}
-                    disabled={deleteMutation.isPending}
-                  >
-                    <Trash2 className="size-3 text-destructive" />
-                  </Button>
+                  <ConfirmDialog title="Kategorie löschen?" description={`„${cat.name}“ steht danach beim Eintragen nicht mehr zur Auswahl.`} confirmLabel="Löschen" disabled={deleteMutation.isPending} onConfirm={() => deleteMutation.mutate(cat.id)}>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      aria-label={cat.name + " löschen"}
+                      disabled={deleteMutation.isPending}
+                    >
+                      <Trash2 className="size-3 text-destructive" />
+                    </Button>
+                  </ConfirmDialog>
                 </div>
               </div>
             )
@@ -442,7 +426,7 @@ export function AbsenceSettings({
               onValueChange={(v) => {
                 setCountry(v);
                 setState("");
-                onUpdateSettings({ holidayCountry: v, holidayState: "" });
+                onUpdateSettings({ holidayCountry: v, holidayState: "" }, zurueck);
               }}
               disabled={isSaving}
             >
@@ -463,7 +447,7 @@ export function AbsenceSettings({
               value={state}
               onValueChange={(v) => {
                 setState(v);
-                onUpdateSettings({ holidayState: v });
+                onUpdateSettings({ holidayState: v }, zurueck);
               }}
               disabled={isSaving || states.length === 0}
             >

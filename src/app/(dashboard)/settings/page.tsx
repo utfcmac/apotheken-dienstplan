@@ -5,9 +5,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
+import { json } from "@/components/workforce/client";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import {
   SettingsSidebar,
+  SETTINGS_SECTIONS,
   type SettingsSection,
 } from "@/components/settings/settings-sidebar";
 import { TimeSettings } from "@/components/settings/time-settings";
@@ -60,9 +62,7 @@ export default function SettingsPage() {
   const { data, isLoading, error } = useQuery<SettingsResponse>({
     queryKey: ["settings"],
     queryFn: async () => {
-      const res = await fetch("/api/settings");
-      if (!res.ok) throw new Error("Fehler beim Laden der Einstellungen");
-      return res.json();
+      return json("/api/settings");
     },
     enabled: isAdmin,
   });
@@ -70,28 +70,23 @@ export default function SettingsPage() {
   // Update settings mutation
   const updateMutation = useMutation({
     mutationFn: async (body: Record<string, unknown>) => {
-      const res = await fetch("/api/settings", {
+      return json("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Speichern");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Einstellungen gespeichert");
-      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => {
       toast.error(err.message);
     },
   });
 
-  function handleUpdate(data: Record<string, unknown>) {
-    updateMutation.mutate(data);
+  function handleUpdate(data: Record<string, unknown>, onError?: () => void) {
+    updateMutation.mutate(data, { onError });
   }
 
   // Loading states
@@ -110,7 +105,7 @@ export default function SettingsPage() {
         <ShieldAlert className="size-12 text-muted-foreground/50" />
         <h2 className="text-xl font-semibold">Zugriff verweigert</h2>
         <p className="text-sm text-muted-foreground">
-          Nur Administratoren und Inhaber können die Einstellungen bearbeiten.
+          Nur Administration und Inhaber können die Einstellungen bearbeiten.
         </p>
       </div>
     );
@@ -119,14 +114,8 @@ export default function SettingsPage() {
   // Loading settings
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-        <SettingsSidebar
-          activeSection={activeSection}
-          onSectionChange={setActiveSection}
-        />
-        <div className="flex-1 flex items-center justify-center py-20">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </div>
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -134,17 +123,9 @@ export default function SettingsPage() {
   // Error
   if (error || !data) {
     return (
-      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-        <SettingsSidebar
-          activeSection={activeSection}
-          onSectionChange={setActiveSection}
-        />
-        <div className="flex-1">
-          <Card className="p-6 text-center text-destructive">
-            Fehler beim Laden der Einstellungen. Bitte versuche es erneut.
-          </Card>
-        </div>
-      </div>
+      <Card className="p-6 text-center text-destructive">
+        Fehler beim Laden der Einstellungen. Bitte versuche es erneut.
+      </Card>
     );
   }
 
@@ -182,10 +163,7 @@ export default function SettingsPage() {
             }
             className="w-full rounded-md border bg-background px-3 py-2 text-sm"
           >
-            <option value="time">Stundenkonto</option>
-            <option value="absences">Abwesenheiten</option>
-            <option value="account">Betrieb</option>
-            <option value="audit">Protokoll</option>
+            {SETTINGS_SECTIONS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
         </div>
 

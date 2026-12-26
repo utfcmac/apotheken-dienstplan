@@ -24,6 +24,7 @@ export async function allowedRooms(session: RealtimeSession): Promise<Set<string
     allowed.add(rooms.admins(session.orgId));
     return allowed;
   }
+  if (member.role === "MANAGER") allowed.add(rooms.managers(session.orgId));
   const grants = await db.branchAccess.findMany({ where: { memberId: member.id, organizationId: session.orgId }, select: { branchId: true, rights: true } });
   for (const g of grants) if (normalizeBranchRights(g.rights, member.role).length) allowed.add(rooms.branch(g.branchId));
   return allowed;

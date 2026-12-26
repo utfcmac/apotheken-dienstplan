@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { canStaff, requireAccess, type Access } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
+import { emitChange } from "@/lib/emit";
 import { notify } from "@/lib/planning";
 import { affectedShifts, germanSpan, requireSpan } from "@/lib/absence-impact";
 import { sprungziel } from "@/lib/sprungziele";
@@ -58,9 +59,12 @@ export async function PATCH(request: Request, context: Context) {
         include,
       });
       if (data.status && data.status !== absence.status) await notify(tx, a.orgId, a.userId, [absence.userId], "Abwesenheitsantrag " + (data.status === "APPROVED" ? "genehmigt" : data.status === "DECLINED" ? "abgelehnt" : "zur Prüfung"), germanSpan(result.dateFrom.toISOString(), result.dateTo.toISOString()), undefined, { link: sprungziel.abwesenheit(result) });
+      // Verschiebt die Leitung den Zeitraum, erfaehrt es die Person. An sich selbst schickt notify nichts.
+      else if (+result.dateFrom !== +absence.dateFrom || +result.dateTo !== +absence.dateTo) await notify(tx, a.orgId, a.userId, [absence.userId], "Abwesenheit geändert", "Neuer Zeitraum: " + germanSpan(result.dateFrom.toISOString(), result.dateTo.toISOString()), undefined, { link: sprungziel.abwesenheit(result) });
       return result;
     });
-    return { absence: updated, affectedShifts: data.status === "APPROVED" ? await affectedShifts(a, updated.userId, updated.dateFrom.toISOString().slice(0, 10), updated.dateTo.toISOString().slice(0, 10)) : 0 };
+    emitChange(a.orgId, [updated.userId]);
+    return { absence: updated, affectedShifts: updated.status === "APPROVED" && (data.status || data.dateFrom || data.dateTo) ? await affectedShifts(a, updated.userId, updated.dateFrom.toISOString().slice(0, 10), updated.dateTo.toISOString().slice(0, 10)) : 0 };
   });
 }
 
@@ -68,11 +72,14 @@ export async function DELETE(_request: Request, context: Context) {
   return api(async () => {
     const a = await requireAccess();
     const { id } = await context.params;
-    await serial(async (tx) => {
+    const userId = await serial(async (tx) => {
       const { absence, manages } = await absenceFor(tx, a, id);
       if (!manages && absence.status !== "PENDING") throw new ApiError("Nur offene Anträge lassen sich löschen.");
       await tx.absence.delete({ where: { id: absence.id } });
+      if (absence.status !== "DECLINED") await notify(tx, a.orgId, a.userId, [absence.userId], absence.status === "PENDING" ? "Abwesenheitsantrag gelöscht" : "Abwesenheit gelöscht", germanSpan(absence.dateFrom.toISOString(), absence.dateTo.toISOString()), undefined, { link: "/employees/absences" });
+      return absence.userId;
     });
+    emitChange(a.orgId, [userId]);
     return { success: true };
   });
 }

@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { confirmPassword } from "@/lib/login";
 import { notify } from "@/lib/planning";
 import { staffMember } from "@/lib/staff";
-import { refreshRealtime } from "@/lib/emit";
+import { emitChange, refreshRealtime } from "@/lib/emit";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -117,6 +117,7 @@ export async function PATCH(request: Request, context: Context) {
       });
     });
     if (isActive === false) await refreshRealtime([target.userId]);
+    emitChange(a.orgId, [target.userId]);
     return updated;
   });
 }
@@ -136,6 +137,7 @@ export async function DELETE(_request: Request, context: Context) {
       if (target.isActive) await audit(tx, a, "Konto deaktiviert", target.user);
     });
     await refreshRealtime([target.userId]);
+    emitChange(a.orgId);
     return { success: true };
   });
 }

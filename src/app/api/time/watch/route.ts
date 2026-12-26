@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emitChange } from "@/lib/emit";
 import { api, body, requireMember, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { berlinDate, berlinTime } from "@/lib/berlin";
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
   return api(async () => {
     const m = await requireMember();
     const data = await body(request, z.object({ action: z.enum(["START", "PAUSE", "RESUME", "STOP"]), categoryId: z.string().optional(), comment: z.string().max(1000).optional() }));
-    return serial(async tx => {
+    const result = await serial(async tx => {
       if (data.categoryId && !await tx.timeCategory.findFirst({ where: { id: data.categoryId, organizationId: m.organizationId, enabled: true } })) throw new ApiError("Kategorie nicht gefunden.");
       const where = { organizationId: m.organizationId, userId: m.userId, type: "WATCH" as const, timeTo: null };
       const running = await tx.timeRecord.findFirst({ where });
@@ -30,5 +31,7 @@ export async function POST(request: Request) {
       const branchId = data.action === "STOP" ? await branchForTime(tx, m.organizationId, m.userId, { date: running.date.toISOString().slice(0, 10), timeFrom: running.timeFrom, timeTo: berlinTime(now) }) : undefined;
       return { record: await tx.timeRecord.update({ where: { id: running.id }, data: { breakSeconds, pauseStartedAt: null, ...(data.action === "STOP" ? { endedAt: now, timeTo: berlinTime(now), branchId, categoryId: data.categoryId || running.categoryId, comment: data.comment ?? running.comment } : {}) } }) };
     });
+    emitChange(m.organizationId, [m.userId]);
+    return result;
   });
 }

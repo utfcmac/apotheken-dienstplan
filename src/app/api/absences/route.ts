@@ -4,6 +4,7 @@ import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canStaff, requireAccess, staffHolders, staffIds } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
+import { emitChange } from "@/lib/emit";
 import { notify } from "@/lib/planning";
 import { affectedShifts, germanSpan, requireSpan } from "@/lib/absence-impact";
 import { sprungziel } from "@/lib/sprungziele";
@@ -83,9 +84,10 @@ export async function POST(request: NextRequest) {
     const absence = await db.$transaction(async (tx) => {
       const created = await tx.absence.create({ data: { userId: data.userId, categoryId: data.categoryId, dateFrom: new Date(data.dateFrom), dateTo: new Date(data.dateTo), note: data.note || null, status }, include });
       const recipients = status === "PENDING" ? await staffHolders(tx, a.orgId, data.userId, "MANAGE_ABSENCES") : [data.userId];
-      await notify(tx, a.orgId, a.userId, recipients, status === "PENDING" ? "Neuer Abwesenheitsantrag" : "Abwesenheit genehmigt", germanSpan(data.dateFrom, data.dateTo) + " · " + category.name, undefined, { teaser: germanSpan(data.dateFrom, data.dateTo), link: sprungziel.abwesenheit(created) });
+      await notify(tx, a.orgId, a.userId, recipients, status === "PENDING" ? "Neuer Abwesenheitsantrag" : "Abwesenheit eingetragen", germanSpan(data.dateFrom, data.dateTo) + " · " + category.name, undefined, { teaser: germanSpan(data.dateFrom, data.dateTo), link: sprungziel.abwesenheit(created) });
       return created;
     });
+    emitChange(a.orgId, [data.userId]);
     return Response.json({ absence, affectedShifts: status === "APPROVED" ? await affectedShifts(a, data.userId, data.dateFrom, data.dateTo) : 0 }, { status: 201 });
   });
 }

@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 
@@ -98,9 +99,7 @@ function TimeEditor({
   const { data: categoriesData } = useQuery<{ categories: CategoryData[] }>({
     queryKey: ["time-categories"],
     queryFn: async () => {
-      const res = await fetch("/api/time/categories");
-      if (!res.ok) throw new Error("Kategorien konnten nicht geladen werden.");
-      return res.json();
+      return json("/api/time/categories");
     },
   });
 
@@ -132,20 +131,15 @@ function TimeEditor({
               comment: comment.trim() || undefined,
             };
 
-      const res = await fetch("/api/time", {
+      return json("/api/time", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, breakMinutes }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Erstellen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Zeiterfassung gespeichert");
-      queryClient.invalidateQueries({ queryKey: ["time-records"] });
+      queryClient.invalidateQueries();
       onOpenChange(false);
     },
     onError: (error: Error) => {
@@ -172,20 +166,15 @@ function TimeEditor({
       body.categoryId = categoryId !== "none" ? categoryId : null;
       body.comment = comment.trim() || null;
 
-      const res = await fetch(`/api/time/${record.id}`, {
+      return json(`/api/time/${record.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Speichern");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Korrektur zur Freigabe eingereicht");
-      queryClient.invalidateQueries({ queryKey: ["time-records"] });
+      queryClient.invalidateQueries();
       onOpenChange(false);
     },
     onError: (error: Error) => {
@@ -380,7 +369,7 @@ function TimeEditor({
 
             {/* Comment */}
             <label className="block text-sm">Pause in Minuten<Input type="number" min={0} max={1440} value={breakMinutes} onChange={e => setBreakMinutes(Number(e.target.value))} required /></label>
-            {isEdit && <><label className="block text-sm">Begründung der Korrektur<Textarea value={reason} onChange={e => setReason(e.target.value)} minLength={5} maxLength={1000} required /></label><p className="text-xs text-muted-foreground">Die Änderung wird erst nach Bestätigung durch die Administration wirksam.</p></>}
+            {isEdit && <><label className="block text-sm">Begründung der Korrektur<Textarea value={reason} onChange={e => setReason(e.target.value)} minLength={5} maxLength={1000} required /></label><p className="text-xs text-muted-foreground">Die Änderung wird erst nach Bestätigung durch die Leitung wirksam.</p></>}
             <div className="space-y-1.5">
               <Label htmlFor="record-comment">Kommentar (optional)</Label>
               <Textarea

@@ -16,6 +16,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TAG_ABSTAND } from "@/components/schedule/plan-rahmen";
 import { berlinDate } from "@/lib/berlin";
+import { json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,22 +94,17 @@ export function AbsenceList() {
   const showError = (err: Error) => {
     toast.error(err.message);
     setApproving(null);
-    queryClient.invalidateQueries({ queryKey: ["absences"] });
+    queryClient.invalidateQueries();
   };
 
   // Approve mutation
   const approveMutation = useMutation({
     mutationFn: async (absence: AbsenceData) => {
-      const res = await fetch(`/api/absences/${absence.id}`, {
+      return json<{ affectedShifts?: number }>(`/api/absences/${absence.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "APPROVED", updatedAt: absence.updatedAt }),
       });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Genehmigen");
-      }
-      return res.json();
     },
     onSuccess: (result) => {
       toast.success("Abwesenheit genehmigt", replacementHint(result));
@@ -121,16 +117,11 @@ export function AbsenceList() {
   // Decline mutation
   const declineMutation = useMutation({
     mutationFn: async (absence: AbsenceData) => {
-      const res = await fetch(`/api/absences/${absence.id}`, {
+      return json(`/api/absences/${absence.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "DECLINED", updatedAt: absence.updatedAt }),
       });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Ablehnen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Abwesenheit abgelehnt");
@@ -142,12 +133,7 @@ export function AbsenceList() {
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/absences/${id}`, { method: "DELETE" });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Löschen");
-      }
-      return res.json();
+      return json(`/api/absences/${id}`, { method: "DELETE" });
     },
     onSuccess: () => {
       toast.success("Abwesenheit gelöscht");
@@ -282,6 +268,7 @@ export function AbsenceList() {
                           />
                           <span>{absence.category.name}</span>
                         </div>
+                        {absence.note && <p className="mt-0.5 max-w-72 truncate text-xs text-muted-foreground" title={absence.note}>{absence.note}</p>}
                       </TableCell>
                       <TableCell className="tabular-nums">
                         {formatDateRange(absence.dateFrom, absence.dateTo)}

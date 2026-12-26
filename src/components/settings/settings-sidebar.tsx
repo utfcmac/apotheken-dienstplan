@@ -3,14 +3,14 @@
 import { Building2, Clock, ScrollText, Umbrella } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const sections = [
+export const SETTINGS_SECTIONS = [
   { key: "account", label: "Betrieb", icon: Building2 },
   { key: "time", label: "Stundenkonto", icon: Clock },
   { key: "absences", label: "Abwesenheiten", icon: Umbrella },
   { key: "audit", label: "Protokoll", icon: ScrollText },
 ] as const;
 
-export type SettingsSection = (typeof sections)[number]["key"];
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["key"];
 
 interface SettingsSidebarProps {
   activeSection: SettingsSection;
@@ -28,7 +28,7 @@ export function SettingsSidebar({
           Einstellungen
         </h3>
         <ul className="space-y-0.5">
-          {sections.map((section) => {
+          {SETTINGS_SECTIONS.map((section) => {
             const Icon = section.icon;
             const active = activeSection === section.key;
             return (

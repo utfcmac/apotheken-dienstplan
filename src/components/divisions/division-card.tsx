@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DivisionEditButton } from "./division-form";
+import { json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 
 type Division = {
@@ -59,9 +60,7 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
   } = useQuery<{ members: DivisionMember[] }>({
     queryKey: ["division-members", division.id],
     queryFn: async () => {
-      const res = await fetch(`/api/divisions/${division.id}/members`);
-      if (!res.ok) throw new Error("Fehler beim Laden");
-      return res.json();
+      return json(`/api/divisions/${division.id}/members`);
     },
     enabled: expanded,
   });
@@ -69,18 +68,13 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
   // Delete division mutation
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/divisions/${division.id}`, {
+      return json(`/api/divisions/${division.id}`, {
         method: "DELETE",
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Löschen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Arbeitsbereich wurde gelöscht");
-      queryClient.invalidateQueries({ queryKey: ["divisions"] });
+      queryClient.invalidateQueries();
     },
     onError: (error: Error) => {
       toast.error(error.message);
@@ -90,23 +84,15 @@ export function DivisionCard({ division, isAdmin }: DivisionCardProps) {
   // Unassign member mutation
   const unassignMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const res = await fetch(`/api/divisions/${division.id}/members`, {
+      return json(`/api/divisions/${division.id}/members`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Entfernen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Mitarbeiter wurde entfernt");
-      queryClient.invalidateQueries({
-        queryKey: ["division-members", division.id],
-      });
-      queryClient.invalidateQueries({ queryKey: ["divisions"] });
+      queryClient.invalidateQueries();
     },
     onError: (error: Error) => {
       toast.error(error.message);

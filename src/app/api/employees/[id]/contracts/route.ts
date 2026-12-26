@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { api, body, serial } from "@/lib/api";
+import { emitChange } from "@/lib/emit";
 import { berlinDate, validDate } from "@/lib/berlin";
 import { requireAccess } from "@/lib/access";
 import { staffMember } from "@/lib/staff";
@@ -25,6 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const now = contractAt(contractsOf(m), berlinDate());
       await tx.organizationMember.update({ where: { id: target.id }, data: { targetHoursPerWeek: now.hoursPerWeek, workDays: now.workDays } });
     });
+    emitChange(a.orgId, [target.userId]);
     return { success: true };
   });
 }

@@ -1,5 +1,6 @@
 import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { assertCan, requireAccess, type Access } from "@/lib/access";
 import { issueAssignees } from "@/lib/overview";
 import { issueInput, issueSelect } from "@/lib/issues";
@@ -46,6 +47,7 @@ export async function POST(request: Request, context: Context) {
       }
       return created;
     });
+    emitChange(a.orgId);
     return Response.json({ issue }, { status: 201 });
   });
 }

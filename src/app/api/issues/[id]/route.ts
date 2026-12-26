@@ -1,5 +1,6 @@
 import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { can, requireAccess } from "@/lib/access";
 import { issueAssignees } from "@/lib/overview";
 import { issuePatch, issueSelect } from "@/lib/issues";
@@ -33,6 +34,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (assigneeUserId) await notify(tx, a.orgId, a.userId, [assigneeUserId], "Standortmeldung zugewiesen", existing.branch.name + ": " + updated.title, undefined, { teaser: existing.branch.name, link: sprungziel.meldung(existing.branchId, id, berlinDate()) });
       return updated;
     });
+    emitChange(a.orgId);
     return { issue };
   });
 }

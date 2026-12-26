@@ -11,6 +11,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { activeSince } from "./app-session";
 import { db } from "./db";
+import { emitToUsers } from "./emit";
 import { sendToPhone, type PhoneTarget } from "./firebase";
 import { sprungziel } from "./sprungziele";
 
@@ -111,6 +112,8 @@ export async function deliverPending(): Promise<number> {
     if (!rows.length) return 0;
     // Erst abhaken, dann senden: lieber einmal zu wenig als doppelt.
     await db.messageRecipient.updateMany({ where: { deliveredAt: null, OR: rows.map((r) => ({ messageId: r.messageId, userId: r.userId })) }, data: { deliveredAt: new Date() } });
+    // Offene Seiten: Zaehler, Posteingang und das, worum es in der Nachricht geht.
+    emitToUsers([...new Set(rows.map((r) => r.userId))], "message:new");
     const jobs = rows.flatMap((r) => {
       const active = r.user.memberships.some((m) => m.organizationId === r.message.organizationId);
       if (!active || r.isRead || r.removedAt || Date.now() - r.message.createdAt.getTime() > MAX_AGE_MS) return [];

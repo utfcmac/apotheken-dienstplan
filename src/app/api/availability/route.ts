@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, body, ApiError, timeSchema } from "@/lib/api";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { requireAccess, staffIds } from "@/lib/access";
 import { validDate, berlinDate, addDate } from "@/lib/berlin";
 
@@ -30,7 +31,9 @@ export async function POST(request: Request) {
     const a = await requireAccess();
     const data = await body(request, z.object({ date: z.string().refine(validDate, "Ungültiges Datum."), timeFrom: timeSchema, timeTo: timeSchema, available: z.boolean(), note: z.string().max(500).optional() }));
     if (data.timeFrom === data.timeTo) throw new ApiError("Beginn und Ende müssen unterschiedlich sein.");
-    return { availability: await db.availability.create({ data: { ...data, date: new Date(data.date), organizationId: a.orgId, userId: a.userId } }) };
+    const availability = await db.availability.create({ data: { ...data, date: new Date(data.date), organizationId: a.orgId, userId: a.userId } });
+    emitChange(a.orgId, [a.userId]);
+    return { availability };
   });
 }
 
@@ -40,6 +43,7 @@ export async function DELETE(request: Request) {
     const { id } = await body(request, z.object({ id: z.string() }));
     const result = await db.availability.deleteMany({ where: { id, organizationId: a.orgId, userId: a.userId } });
     if (!result.count) throw new ApiError("Eintrag nicht gefunden.", 404);
+    emitChange(a.orgId, [a.userId]);
     return { success: true };
   });
 }

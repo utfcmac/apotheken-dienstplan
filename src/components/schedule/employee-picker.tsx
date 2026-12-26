@@ -19,6 +19,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 
 type OrgEmployee = {
@@ -51,7 +52,7 @@ function getInitials(firstName: string, lastName: string): string {
 
 const ROLE_LABELS: Record<string, string> = {
   OWNER: "Inhaber",
-  ADMIN: "Admin",
+  ADMIN: "Administration",
   MANAGER: "Manager",
   EMPLOYEE: "MA",
 };
@@ -76,9 +77,7 @@ export function EmployeePicker({
   const { data } = useQuery<{ members: OrgEmployee[] }>({
     queryKey: ["employees", "active", shiftId],
     queryFn: async () => {
-      const res = await fetch(shiftId ? "/api/shifts/" + shiftId + "/candidates" : "/api/employees?status=active");
-      if (!res.ok) throw new Error("Fehler beim Laden der Mitarbeiter");
-      return res.json();
+      return json(shiftId ? "/api/shifts/" + shiftId + "/candidates" : "/api/employees?status=active");
     },
     enabled: open,
   });

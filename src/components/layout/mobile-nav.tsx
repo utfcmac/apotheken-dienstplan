@@ -37,6 +37,8 @@ export function MobileNav() {
   const footer = navFooterItems(me);
   const hauptZiele = new Set(items.map((item) => item.href));
 
+  const aktivUnterMehr = !items.some((item) => isNavActive(item, pathname, standort)) && [...groups.flatMap((g) => g.items), ...footer].some((item) => isNavActive(item, pathname, standort));
+
   const eintragKlasse = (active: boolean) =>
     cn(
       "relative flex h-full flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
@@ -72,11 +74,12 @@ export function MobileNav() {
       })}
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger className={cn(eintragKlasse(false), "relative")}>
+        <SheetTrigger className={eintragKlasse(aktivUnterMehr)}>
+          {aktivUnterMehr && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-[2px] rounded-full bg-[var(--brand)]" />}
           <MoreHorizontal className="size-5" />
           Mehr
           {unread > 0 && (
-            <span className="absolute top-2 right-1/4 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+            <span className="absolute top-1.5 left-1/2 ml-2.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
               {unread > 9 ? "9+" : unread}
               <span className="sr-only"> ungelesene Nachrichten</span>
             </span>
@@ -137,7 +140,8 @@ export function MobileNav() {
                   key={item.key}
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="flex items-center gap-3 border-t px-3 py-3 text-[14px] font-medium"
+                  aria-current={isNavActive(item, pathname, standort) ? "page" : undefined}
+                  className={cn("flex items-center gap-3 border-t px-3 py-3 text-[14px] font-medium", isNavActive(item, pathname, standort) && "bg-accent text-accent-foreground")}
                 >
                   <Icon className="size-5 text-muted-foreground" />
                   {item.label}

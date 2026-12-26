@@ -330,14 +330,14 @@ function MitarbeiterStart({ data, action }: { data: EmployeeData; action: Action
             )}
             {eigeneBuchung?.unavailable && <p className="text-[14px] font-medium text-warn">An diesem Tag bist du abwesend gemeldet. Die Leitung sucht Ersatz.</p>}
             <div className="flex flex-wrap gap-2">
-              <Button
+              {!eigeneBuchung?.unavailable && <Button
                 size="sm"
                 variant={eigeneBuchung?.confirmedAt ? "outline" : "default"}
                 disabled={!!eigeneBuchung?.confirmedAt || action.isPending}
                 onClick={() => action.mutate({ url: "/api/bookings", method: "PATCH", data: { shiftId: nächste.id }, message: "Schicht bestätigt" })}
               >
                 {eigeneBuchung?.confirmedAt ? "Bestätigt" : "Schicht bestätigen"}
-              </Button>
+              </Button>}
               <Button size="sm" variant="outline" asChild>
                 <Link href="/time"><Clock className="size-3.5" />Zeiterfassung</Link>
               </Button>

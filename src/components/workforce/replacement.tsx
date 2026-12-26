@@ -51,7 +51,7 @@ export function Outages() {
       ) : <p className="text-[13px] text-muted-foreground">In den nächsten vier Wochen fällt niemand aus, der eingeteilt ist.</p>}
       {many && <ReplacementForAll shiftIds={many.map((o) => o.shiftId)} name={many[0].absent.join(", ")} onClose={() => setMany(null)} />}
       {shiftId && <ReplacementDialog shiftId={shiftId} onClose={() => setShiftId("")} />}
-      <AbsenceForm open={form} onOpenChange={setForm} employees={people.data?.people} title="Ausfall eintragen" />
+      <AbsenceForm open={form} onOpenChange={setForm} employees={people.data?.people} title="Ausfall eintragen" defaultUserId="" />
     </section>
   );
 }

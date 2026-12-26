@@ -7,7 +7,9 @@ import { berlinDate, weekDays } from "@/lib/berlin";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn, stundenText } from "@/lib/utils";
 import { Kennwert, PlanLaden, PlanLeiste } from "./plan-leiste";
-import { ErrorMessage } from "@/components/workforce/client";
+import { json, ErrorMessage } from "@/components/workforce/client";
+import { isPlanner } from "@/components/layout/nav-config";
+import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { PrintButton } from "./print-button";
 import { plaetzeFehlen, UNBESETZT_RAHMEN, UNBESETZT_TEXT } from "./unbesetzt";
 import { planStunden, type PlanStunden } from "@/lib/plan-stunden";
@@ -40,9 +42,7 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
   const { data, isLoading, error } = useQuery<{ schedule: ScheduleData }>({
     queryKey: ["schedule", weekNumber, year, standort ?? "alle"],
     queryFn: async () => {
-      const res = await fetch(`/api/schedules?kw=${weekNumber}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
-      if (!res.ok) throw new Error("Fehler beim Laden der Schichten");
-      return res.json();
+      return json(`/api/schedules?kw=${weekNumber}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
     },
   });
 
@@ -72,6 +72,8 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
     );
   }, [shifts]);
 
+  const { data: me } = useCurrentMember();
+  const nurEigene = !standort && !!me && !isPlanner(me.role);
   const unbesetzt = shifts.filter((s) => (s.missing ?? 0) > 0);
 
   if (isLoading) {
@@ -83,15 +85,17 @@ export function EmployeeGrid({ weekNumber, year, standort }: EmployeeGridProps) 
   const leiste = (
     <PlanLeiste>
       <div className="flex flex-wrap items-center divide-x divide-border">
-        <Kennwert zahl={employees.length} label="eingeteilt" />
-        <Kennwert zahl={shifts.length} label="Schichten" />
-        <Kennwert zahl={unbesetzt.reduce((summe, s) => summe + (s.missing ?? 0), 0)} label="unbesetzt" warnung />
+        {nurEigene ? <Kennwert zahl={shifts.filter((s) => s.bookings.some((b) => b.userId === me.user.id)).length} label="eigene Schichten" /> : <>
+          <Kennwert zahl={employees.length} label="eingeteilt" />
+          <Kennwert zahl={shifts.length} label="Schichten" />
+        </>}
+        <Kennwert zahl={unbesetzt.reduce((summe, s) => summe + (s.missing ?? 0), 0)} label={nurEigene ? "offene Plätze" : "unbesetzt"} warnung />
       </div>
       <div className="ml-auto"><PrintButton /></div>
     </PlanLeiste>
   );
 
-  if (employees.length === 0) {
+  if (employees.length === 0 && unbesetzt.length === 0) {
     return (
       <>
         {leiste}

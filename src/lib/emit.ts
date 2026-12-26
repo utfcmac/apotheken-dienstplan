@@ -16,6 +16,7 @@ function getIO(): SocketIOServer | null {
 export const rooms = {
   user: (userId: string) => "user:" + userId,
   admins: (orgId: string) => "admins:" + orgId,
+  managers: (orgId: string) => "managers:" + orgId,
   branch: (branchId: string) => "branch:" + branchId,
 };
 
@@ -24,6 +25,13 @@ export function emitToBranch(orgId: string, branchId: string | null, event: stri
   const io = getIO();
   if (!io) return;
   io.to([rooms.admins(orgId), ...(branchId ? [rooms.branch(branchId)] : []), ...affectedUserIds.map(rooms.user)]).emit(event, {});
+}
+
+/** Alles ausserhalb des Plans (Abwesenheiten, Stunden, Zeiten, Einstellungen): Leitung und betroffene Personen laden nach. */
+export function emitChange(orgId: string, affectedUserIds: string[] = []): void {
+  const io = getIO();
+  if (!io) return;
+  io.to([rooms.admins(orgId), rooms.managers(orgId), ...affectedUserIds.map(rooms.user)]).emit("data:changed", {});
 }
 
 export function emitToUsers(userIds: string[], event: string): void {
@@ -40,4 +48,6 @@ export function emitToUsers(userIds: string[], event: string): void {
 export async function refreshRealtime(userIds?: string[]): Promise<void> {
   const refresh = (globalThis as Record<string, unknown>).__refreshRealtime as ((ids?: string[]) => Promise<void>) | undefined;
   if (refresh) await refresh(userIds);
+  // Offene Seiten zeigen danach Menue und Knoepfe nach den neuen Rechten.
+  if (userIds) emitToUsers(userIds, "data:changed");
 }

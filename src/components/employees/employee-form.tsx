@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Trash2, Loader2 } from "lucide-react";
+import { json } from "@/components/workforce/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,16 +46,11 @@ export function EmployeeForm() {
 
   const createMutation = useMutation({
     mutationFn: async (employees: EmployeeRow[]) => {
-      const res = await fetch("/api/employees", {
+      return json<{ members?: unknown[] }>("/api/employees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ employees }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Anlegen");
-      }
-      return res.json();
     },
     onSuccess: (data) => {
       const count = data.members?.length ?? 0;
@@ -63,7 +59,7 @@ export function EmployeeForm() {
           ? "Mitarbeiter wurde angelegt"
           : `${count} Mitarbeiter wurden angelegt`
       );
-      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries();
       setOpen(false);
       setRows([{ ...emptyRow }]);
     },
@@ -172,13 +168,13 @@ export function EmployeeForm() {
                       updateRow(index, "role", v)
                     }
                   >
-                    <SelectTrigger className="w-[130px]" aria-label="Rolle">
+                    <SelectTrigger className="w-[150px]" aria-label="Rolle">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="EMPLOYEE">Mitarbeiter</SelectItem>
                       <SelectItem value="MANAGER">Manager</SelectItem>
-                      <SelectItem value="ADMIN">Admin</SelectItem>
+                      <SelectItem value="ADMIN">Administration</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

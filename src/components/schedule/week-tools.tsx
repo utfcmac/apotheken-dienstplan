@@ -100,7 +100,7 @@ export function AutoPlan({ scheduleId }: { scheduleId: string }) {
           {chosen.length > 0 && (
             <Button disabled={busy} onClick={() => run(async () => {
               const r = await json<{ assigned: number; failed: string[] }>(`/api/schedules/${scheduleId}/auto-plan`, send("PUT", { assignments: chosen.map(({ shiftId, userId }) => ({ shiftId, userId })) }));
-              toast.success(`${r.assigned} Einteilungen übernommen`, { description: r.failed.join(" ") || undefined });
+              toast.success(r.assigned === 1 ? "1 Einteilung übernommen" : `${r.assigned} Einteilungen übernommen`, { description: r.failed.join(" ") || undefined });
               client.invalidateQueries();
               setOpen(false);
             })}>{chosen.length} übernehmen</Button>

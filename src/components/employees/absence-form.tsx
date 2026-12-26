@@ -5,6 +5,7 @@ import { berlinDate } from "@/lib/berlin";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Check, X } from "lucide-react";
+import { json } from "@/components/workforce/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +69,7 @@ interface AbsenceFormProps {
   onOpenChange: (open: boolean) => void;
   absence?: AbsenceData | null;
   employees?: EmployeeOption[];
-  /** Vorausgewaehlte Person bei neuen Eintraegen */
+  /** Vorausgewaehlte Person bei neuen Eintraegen; ohne Angabe die eigene, leer: erst waehlen. */
   defaultUserId?: string;
   defaultDateFrom?: string;
   defaultDateTo?: string;
@@ -140,11 +141,13 @@ function AbsenceEditor({
   title,
 }: AbsenceFormProps) {
   const isEdit = !!absence;
+  // Entschiedenes aendert nur, wer entscheiden darf.
+  const readOnly = isEdit && absence.status !== "PENDING" && !absence.canDecide;
   const queryClient = useQueryClient();
   const { data: currentMember } = useCurrentMember();
 
   // Form state
-  const [userId, setUserId] = useState(absence?.userId || defaultUserId || currentMember?.user.id || "");
+  const [userId, setUserId] = useState(absence?.userId ?? defaultUserId ?? currentMember?.user.id ?? "");
   const forOther = userId !== currentMember?.user.id;
   const [categoryId, setCategoryId] = useState(absence?.categoryId || "");
   const [dateFrom, setDateFrom] = useState(
@@ -159,9 +162,7 @@ function AbsenceEditor({
   const { data: categoriesData } = useQuery<{ categories: AbsenceCategory[] }>({
     queryKey: ["absence-categories"],
     queryFn: async () => {
-      const res = await fetch("/api/absences/categories");
-      if (!res.ok) throw new Error("Kategorien konnten nicht geladen werden.");
-      return res.json();
+      return json("/api/absences/categories");
     },
   });
 
@@ -170,7 +171,7 @@ function AbsenceEditor({
   // Create mutation
   const createMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/absences", {
+      return json<{ affectedShifts?: number }>("/api/absences", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -183,11 +184,6 @@ function AbsenceEditor({
           ...(forOther ? { status: "APPROVED" } : {}),
         }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Erstellen");
-      }
-      return res.json();
     },
     onSuccess: (result: { affectedShifts?: number }) => {
       toast.success(forOther ? "Abwesenheit eingetragen" : "Antrag gesendet", replacementHint(result));
@@ -203,33 +199,32 @@ function AbsenceEditor({
   const updateMutation = useMutation({
     mutationFn: async (data: Record<string, unknown>) => {
       if (!absence) return;
-      const res = await fetch(`/api/absences/${absence.id}`, {
+      return json<{ affectedShifts?: number }>(`/api/absences/${absence.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...data, updatedAt: absence.updatedAt }),
       });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Fehler beim Speichern");
-      }
-      return res.json();
     },
-    onSuccess: (result?: { affectedShifts?: number }) => {
-      toast.success("Abwesenheit aktualisiert", replacementHint(result));
+    onSuccess: (result: { affectedShifts?: number } | undefined, { status }) => {
+      toast.success(status === "APPROVED" ? "Abwesenheit genehmigt" : status === "DECLINED" ? "Abwesenheit abgelehnt" : "Abwesenheit aktualisiert", replacementHint(result));
       queryClient.invalidateQueries();
       onOpenChange(false);
     },
     onError: (error: Error) => {
       toast.error(error.message);
-      queryClient.invalidateQueries({ queryKey: ["absences"] });
+      queryClient.invalidateQueries();
     },
   });
 
   const isPending = createMutation.isPending || updateMutation.isPending;
   const days = calculateDays(dateFrom, dateTo);
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  /** Gespeichert wird immer, was im Formular steht, auch beim Genehmigen. */
+  function save(status?: "APPROVED") {
+    if (!userId) {
+      toast.error("Bitte eine Person wählen");
+      return;
+    }
     if (!categoryId) {
       toast.error("Bitte eine Kategorie wählen");
       return;
@@ -244,15 +239,16 @@ function AbsenceEditor({
         dateFrom,
         dateTo,
         note: note.trim() || null,
+        ...(status && { status }),
       });
     } else {
       createMutation.mutate();
     }
   }
 
-  function handleApprove() {
-    if (!absence) return;
-    updateMutation.mutate({ status: "APPROVED" });
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    save();
   }
 
   function handleDecline() {
@@ -266,16 +262,18 @@ function AbsenceEditor({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {title ?? (isEdit ? "Abwesenheit bearbeiten" : "Abwesenheit beantragen")}
+              {title ?? (readOnly ? "Abwesenheit" : isEdit ? "Abwesenheit bearbeiten" : "Abwesenheit beantragen")}
             </DialogTitle>
             <DialogDescription>
-              {isEdit
+              {readOnly
+                ? "Darüber ist schon entschieden. Änderungen macht die Leitung."
+                : isEdit
                 ? "Zeitraum, Kategorie oder Notiz ändern."
                 : forOther ? "Gilt sofort, eine Freigabe ist nicht mehr nötig." : "Dein Antrag geht an die Leitung."}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="mt-4 space-y-4">
+          <fieldset disabled={readOnly} className="mt-4 space-y-4">
             {/* Status badge for existing absences */}
             {isEdit && absence && (
               <div className="flex items-center gap-2">
@@ -311,7 +309,7 @@ function AbsenceEditor({
             {/* Category select */}
             <div className="space-y-1.5">
               <Label>Kategorie</Label>
-              <Select value={categoryId} onValueChange={setCategoryId}>
+              <Select value={categoryId} onValueChange={setCategoryId} disabled={readOnly}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Kategorie wählen" />
                 </SelectTrigger>
@@ -372,7 +370,7 @@ function AbsenceEditor({
               </p>
             )}
 
-            {(!isEdit || absence?.status === "PENDING") && <AbsenceImpact userId={userId} from={dateFrom} to={dateTo} categoryId={categoryId} excludeId={absence?.id} />}
+            {userId && (!isEdit || absence?.status === "PENDING") && <AbsenceImpact userId={userId} from={dateFrom} to={dateTo} categoryId={categoryId} excludeId={absence?.id} />}
 
             {/* Note */}
             <div className="space-y-1.5">
@@ -381,12 +379,12 @@ function AbsenceEditor({
                 id="absence-note"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Grund der Abwesenheit..."
+                placeholder={readOnly ? "" : "Grund der Abwesenheit..."}
                 rows={2}
                 maxLength={500}
               />
             </div>
-          </div>
+          </fieldset>
 
           <DialogFooter className="mt-6">
             <div className="flex w-full flex-wrap items-center gap-2">
@@ -397,7 +395,7 @@ function AbsenceEditor({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={handleApprove}
+                    onClick={() => save("APPROVED")}
                     disabled={isPending}
                     className="text-ok border-ok/40 hover:bg-ok/10 dark:hover:bg-ok/20"
                   >
@@ -425,12 +423,12 @@ function AbsenceEditor({
                   onClick={() => onOpenChange(false)}
                   disabled={isPending}
                 >
-                  Abbrechen
+                  {readOnly ? "Schließen" : "Abbrechen"}
                 </Button>
-                <Button type="submit" disabled={isPending}>
+                {!readOnly && <Button type="submit" disabled={isPending}>
                   {isPending && <Loader2 className="size-4 animate-spin" />}
                   {isEdit ? "Speichern" : forOther ? "Eintragen" : "Beantragen"}
-                </Button>
+                </Button>}
               </div>
             </div>
           </DialogFooter>

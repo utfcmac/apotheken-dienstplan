@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 
 const PRESET_COLORS = [
@@ -70,7 +71,7 @@ export function DivisionForm({ division, trigger }: DivisionFormProps) {
         : "/api/divisions";
       const method = isEdit ? "PATCH" : "POST";
 
-      const res = await fetch(url, {
+      return json(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -79,12 +80,6 @@ export function DivisionForm({ division, trigger }: DivisionFormProps) {
           color,
         }),
       });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Speichern");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success(
@@ -92,7 +87,7 @@ export function DivisionForm({ division, trigger }: DivisionFormProps) {
           ? "Arbeitsbereich wurde aktualisiert"
           : "Arbeitsbereich wurde erstellt"
       );
-      queryClient.invalidateQueries({ queryKey: ["divisions"] });
+      queryClient.invalidateQueries();
       setOpen(false);
     },
     onError: (error: Error) => {

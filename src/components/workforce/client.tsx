@@ -1,10 +1,14 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+/** Anfrage an die API. Jeder Fehlschlag kommt als deutscher Satz an, auch ohne Netz oder nach dem Abmelden. */
 export async function json<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Die Anfrage ist fehlgeschlagen.");
+  let res: Response;
+  try { res = await fetch(url, init); } catch { throw new Error("Keine Verbindung zum Server. Bitte prüfe das Netz und versuche es erneut."); }
+  // Ohne gültige Anmeldung leitet der Server auf die Anmeldeseite um.
+  if (res.redirected && new URL(res.url).pathname === "/login") throw new Error("Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.");
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data === null) throw new Error(data?.error || "Der Server antwortet gerade nicht richtig. Bitte versuche es gleich noch einmal.");
   return data;
 }
 export function useAction() {

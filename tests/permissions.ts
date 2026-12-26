@@ -173,6 +173,29 @@ export async function permissionTests(t: TestContext) {
   const bInbox = await mB.request("/api/messages");
   check(aInbox.messages.some((m: any) => m.subject === "Neuer Abwesenheitsantrag") && !bInbox.messages.some((m: any) => m.subject === "Neuer Abwesenheitsantrag"), "absence requests notify only responsible managers");
 
+  // --- Offene Seiten erfahren von Entscheidungen --------------------------
+  const [leadSocket, staffSocket, otherSocket] = [await connect(mA), await connect(sA), await connect(sB)];
+  const heard = { lead: [] as string[], staff: [] as string[], other: [] as string[] };
+  for (const [name, s] of [["lead", leadSocket], ["staff", staffSocket], ["other", otherSocket]] as const) s.onAny((event, payload) => heard[name].push(event + JSON.stringify(payload)));
+  const inbox = async () => (await sA.request("/api/messages")).messages.map((m: any) => m.subject);
+  const move = (await sA.request("/api/absences", "POST", { userId: users.staffA.id, categoryId: t.categoryId, dateFrom: addDate(day, 30), dateTo: addDate(day, 31) }, 201)).absence;
+  await waitFor(() => heard.lead.includes("data:changed{}"), "a new absence request refreshes the open pages of the management");
+  heard.staff.length = 0;
+  await admin.request("/api/absences/" + move.id, "PATCH", { status: "APPROVED" });
+  await waitFor(() => heard.staff.includes("data:changed{}"), "the decision refreshes the open page of the person at once");
+  await waitFor(() => heard.staff.includes("message:new{}"), "notifications refresh inbox and counter of open pages");
+  check(heard.other.every((e) => e !== "data:changed{}"), "colleagues get no signal about an absence");
+  await admin.request("/api/absences/" + move.id, "PATCH", { note: "Nur eine Notiz" });
+  check(!(await inbox()).includes("Abwesenheit geändert"), "an edited note alone notifies nobody");
+  await admin.request("/api/absences/" + move.id, "PATCH", { dateTo: addDate(day, 32) });
+  check((await inbox()).includes("Abwesenheit geändert"), "moving an approved absence notifies the person");
+  await admin.request("/api/absences/" + move.id, "DELETE");
+  check((await inbox()).includes("Abwesenheit gelöscht"), "deleting an approved absence notifies the person");
+  const own = (await sA.request("/api/absences", "POST", { userId: users.staffA.id, categoryId: t.categoryId, dateFrom: addDate(day, 30), dateTo: addDate(day, 30) }, 201)).absence;
+  await sA.request("/api/absences/" + own.id, "DELETE");
+  check(!(await inbox()).includes("Abwesenheitsantrag gelöscht"), "withdrawing the own request sends no message to oneself");
+  for (const s of [leadSocket, staffSocket, otherSocket]) s.disconnect();
+
   // --- Stunden: Standortrecht UND Personalrecht ---------------------------
   // Geleistete Zeit liegt nie in der Zukunft, deshalb hier Schichten von gestern.
   const worked = addDate(berlinDate(), -1), workedWeek = isoWeek(worked), workedDow = ((new Date(worked).getUTCDay() + 6) % 7) + 1;

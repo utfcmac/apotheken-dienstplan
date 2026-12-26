@@ -168,6 +168,9 @@
     --plan-kopf-hoehe: 57px;
   }
 }
+:root:has([data-plan-kopf][data-einzeilig]) {
+  --plan-kopf-hoehe: 57px;
+}
 
 /* Dunkelmodus */
 .dark {

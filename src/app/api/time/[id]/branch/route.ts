@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { requireAccess, requireAdmin } from "@/lib/access";
 
 /**
@@ -17,6 +18,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (branchId && !await db.branch.findFirst({ where: { id: branchId, organizationId: a.orgId } })) throw new ApiError("Standort nicht gefunden.", 404);
     const result = await db.timeRecord.updateMany({ where: { id, organizationId: a.orgId }, data: { branchId } });
     if (!result.count) throw new ApiError("Zeitbuchung nicht gefunden.", 404);
+    emitChange(a.orgId);
     return { success: true };
   });
 }

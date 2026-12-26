@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Layers, Loader2, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { json } from "@/components/workforce/client";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -64,9 +65,7 @@ export function DivisionList() {
   } = useQuery<{ divisions: Division[] }>({
     queryKey: ["divisions"],
     queryFn: async () => {
-      const res = await fetch("/api/divisions");
-      if (!res.ok) throw new Error("Fehler beim Laden der Arbeitsbereiche");
-      return res.json();
+      return json("/api/divisions");
     },
   });
 
@@ -74,9 +73,7 @@ export function DivisionList() {
   const { data: employeesData } = useQuery<{ members: Employee[] }>({
     queryKey: ["employees", "all"],
     queryFn: async () => {
-      const res = await fetch("/api/employees?status=all");
-      if (!res.ok) throw new Error("Fehler beim Laden");
-      return res.json();
+      return json("/api/employees?status=all");
     },
     enabled: assignDialogOpen,
   });
@@ -90,23 +87,15 @@ export function DivisionList() {
       divisionId: string;
       userId: string;
     }) => {
-      const res = await fetch(`/api/divisions/${divisionId}/members`, {
+      return json(`/api/divisions/${divisionId}/members`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Zuweisen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Mitarbeiter wurde zugewiesen");
-      queryClient.invalidateQueries({ queryKey: ["divisions"] });
-      queryClient.invalidateQueries({
-        queryKey: ["division-members", assignDivisionId],
-      });
+      queryClient.invalidateQueries();
       setAssignDialogOpen(false);
       setSelectedUserId("");
       setAssignDivisionId(null);

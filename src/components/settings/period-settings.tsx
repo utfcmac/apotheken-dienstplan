@@ -31,7 +31,7 @@ export function PeriodSettings() {
       }}>
         <label>Art<select value={kind} onChange={(e) => setKind(e.target.value as Period["kind"])} className={selectClass}><option value="BLOCKED">Urlaubssperre</option><option value="SCHOOL_HOLIDAY">Schulferien</option></select></label>
         {kind === "SCHOOL_HOLIDAY" && <LandWahl />}
-        <label className="min-w-40 flex-1">Bezeichnung<Input name="name" maxLength={100} placeholder="z. B. Inventur" required /></label>
+        <label className="min-w-40 flex-1">Bezeichnung<Input name="name" maxLength={100} placeholder={kind === "BLOCKED" ? "z. B. Inventur" : "z. B. Osterferien"} required /></label>
         <label>Von<Input name="from" type="date" className="block" required /></label>
         <label>Bis<Input name="to" type="date" className="block" required /></label>
         <Button disabled={action.isPending}>Hinzufügen</Button>

@@ -37,7 +37,7 @@ import { summaryCan } from "@/lib/access-shared";
 import { json, useAction } from "@/components/workforce/client";
 import { HourEntries } from "@/components/workforce/hours";
 import { TimeRecordForm } from "./time-record-form";
-import { Stopwatch } from "./stopwatch";
+import { Stopwatch, useRunning } from "./stopwatch";
 
 // ---------- Types ----------
 
@@ -165,7 +165,10 @@ export function TimeList() {
   const [expandedUsers, setExpandedUsers] = useState<Set<string>>(new Set());
   const [showRecordForm, setShowRecordForm] = useState(false);
   const [editingRecord, setEditingRecord] = useState<TimeRecord | null>(null);
-  const [showStopwatch, setShowStopwatch] = useState(false);
+  // Laeuft die Zeit schon, steht die Stoppuhr ohne Knopfdruck da.
+  const running = !!useRunning().data?.running;
+  const [stopwatchOpen, setStopwatchOpen] = useState<boolean | null>(null);
+  const showStopwatch = stopwatchOpen ?? running;
 
   const monthKey = format(currentMonth, "yyyy-MM");
 
@@ -173,9 +176,7 @@ export function TimeList() {
   const { data, isLoading, error } = useQuery<TimeResponse>({
     queryKey: ["time-records", monthKey],
     queryFn: async () => {
-      const res = await fetch(`/api/time?month=${monthKey}`);
-      if (!res.ok) throw new Error("Fehler beim Laden der Zeiterfassung");
-      return res.json();
+      return json(`/api/time?month=${monthKey}`);
     },
   });
 
@@ -261,6 +262,13 @@ export function TimeList() {
     setShowRecordForm(true);
   }
 
+  /** Laufende Buchungen korrigiert man erst nach dem Beenden, fremde nur mit dem Recht am Standort. */
+  function canCorrect(record: TimeRecord) {
+    if (record.type === "WATCH" && !record.timeTo) return false;
+    if (isAdmin || record.userId === currentMember?.user.id) return true;
+    return !!record.branchId && summaryCan(currentMember?.access, "EDIT_TIME", record.branchId);
+  }
+
   // Get records for a specific user and date
   function getRecordsForDate(records: TimeRecord[], day: Date): TimeRecord[] {
     const dateStr = format(day, "yyyy-MM-dd");
@@ -268,8 +276,6 @@ export function TimeList() {
   }
 
   const monthLabel = format(currentMonth, "MMMM yyyy", { locale: de });
-  const isCurrentMonth =
-    format(currentMonth, "yyyy-MM") === format(new Date(), "yyyy-MM");
 
   return (
     <div className="space-y-4">
@@ -285,8 +291,8 @@ export function TimeList() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setShowStopwatch(!showStopwatch)}
-            aria-label="Stoppuhr anzeigen"
+            onClick={() => setStopwatchOpen(!showStopwatch)}
+            aria-expanded={showStopwatch}
           >
             <Timer className="size-4" />
             Stoppuhr
@@ -326,11 +332,9 @@ export function TimeList() {
             <ChevronRight className="size-4" />
           </Button>
         </div>
-        {!isCurrentMonth && (
-          <Button variant="ghost" size="sm" onClick={navigateToday}>
-            Heute
-          </Button>
-        )}
+        <Button variant="outline" size="sm" onClick={navigateToday}>
+          Heute
+        </Button>
       </div>
 
       {isAdmin && ohneStandort > 0 && (
@@ -502,7 +506,7 @@ export function TimeList() {
                                           </span>
                                         )}
                                         <div className="ml-auto flex items-center gap-1">
-                                          <Button
+                                          {canCorrect(record) && <Button
                                             variant="ghost"
                                             size="icon-xs"
                                             aria-label="Zeitkorrektur beantragen"
@@ -512,7 +516,7 @@ export function TimeList() {
                                             }}
                                           >
                                             <Pencil className="size-3" />
-                                          </Button>
+                                          </Button>}
                                         </div>
                                       </div>
                                     ))}
@@ -580,14 +584,14 @@ export function TimeList() {
                                   <StandortAngabe record={record} admin={isAdmin} branches={branches} pending={assign.isPending} onAssign={assignBranch} />
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
-                                  <Button
+                                  {canCorrect(record) && <Button
                                     variant="ghost"
                                     size="icon-xs"
                                     onClick={() => handleEdit(record)}
                                     aria-label="Zeitkorrektur beantragen"
                                   >
                                     <Pencil className="size-3" />
-                                  </Button>
+                                  </Button>}
                                 </div>
                               </div>
                             ))}

@@ -27,6 +27,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -59,9 +60,7 @@ export function ComposeMessage({ open, onOpenChange, defaultRecipientIds, defaul
   const { data: recipientData } = useQuery<{ recipients: Recipient[] }>({
     queryKey: ["message-recipients"],
     queryFn: async () => {
-      const res = await fetch("/api/messages/recipients");
-      if (!res.ok) throw new Error("Empfänger konnten nicht geladen werden.");
-      return res.json();
+      return json("/api/messages/recipients");
     },
     enabled: open,
   });
@@ -70,16 +69,14 @@ export function ComposeMessage({ open, onOpenChange, defaultRecipientIds, defaul
 
   const sendMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/messages", {
+      return json("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subject, body, recipientIds, shiftId }),
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Fehler beim Senden");
-      return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messages"] });
+      queryClient.invalidateQueries();
       toast.success("Nachricht gesendet");
       resetForm();
       onOpenChange(false);

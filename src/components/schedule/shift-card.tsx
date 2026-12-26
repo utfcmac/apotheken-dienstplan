@@ -69,26 +69,19 @@ export function ShiftCard({
       ? `${shift.pauseValue} Min/Std`
       : `${shift.pauseValue} Min/Schicht`;
 
-  // Die Karte steht im Wochenplan und im Fenster des Monatsplans.
+  // Eine Aenderung wirkt auch auf Startseite, Ausfaelle und Stunden.
   function refreshPlans() {
-    queryClient.invalidateQueries({ queryKey: ["mod-requests"] });
-    queryClient.invalidateQueries({ queryKey: ["schedule"] });
-    queryClient.invalidateQueries({ queryKey: ["branch-month"] });
+    queryClient.invalidateQueries();
   }
 
   // Book mutation
   const bookMutation = useMutation({
     mutationFn: async ({ userId, agreed }: { userId: string; agreed: boolean }) => {
-      const res = await fetch("/api/bookings", {
+      return json<{ warnings?: string[] }>("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shiftId: shift.id, userId, agreed }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Buchen");
-      }
-      return res.json();
     },
     onSuccess: (result: { warnings?: string[] }, { agreed }) => {
       toast.success(agreed ? "Eingeteilt, springt ein" : "Mitarbeiter zugewiesen");
@@ -103,16 +96,11 @@ export function ShiftCard({
   // Unbook mutation
   const unbookMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const res = await fetch("/api/bookings", {
+      return json("/api/bookings", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shiftId: shift.id, userId }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Abbuchen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Mitarbeiter abgebucht");
@@ -126,14 +114,9 @@ export function ShiftCard({
   // Add place mutation
   const addPlaceMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/shifts/${shift.id}/places`, {
+      return json(`/api/shifts/${shift.id}/places`, {
         method: "POST",
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Hinzufügen");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Platz hinzugefügt");

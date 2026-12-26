@@ -6,12 +6,14 @@ export function PlanLeiste({ className, children }: { className?: string; childr
   return <div className={cn("flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-3 print:hidden", className)}>{children}</div>;
 }
 
+const EINZAHL: Record<string, string> = { Schichten: "Schicht", "eigene Schichten": "eigene Schicht", "offene Plätze": "offener Platz" };
+
 /** Eine Zahl mit Beschriftung. Farbe steht nie allein - jede Angabe traegt ihre Beschriftung. */
 export function Kennwert({ zahl, label, warnung }: { zahl: number; label: string; warnung?: boolean }) {
   return (
     <span className="flex items-baseline gap-1.5 px-3 first:pl-0">
       <span className={cn("app-kennzahl text-[15px]", warnung && zahl > 0 ? "text-destructive" : "text-foreground")}>{zahl}</span>
-      <span className="text-[12.5px] text-muted-foreground">{label}</span>
+      <span className="text-[12.5px] text-muted-foreground">{(zahl === 1 && EINZAHL[label]) || label}</span>
     </span>
   );
 }

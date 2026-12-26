@@ -2,6 +2,7 @@ import { validationText } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { getCurrentMember, isAdminOrAbove } from "@/lib/auth-helpers";
 import { SUPPORTED_COUNTRIES } from "@/lib/holidays";
 import { regenerateHolidays } from "@/lib/holiday-calendar";
@@ -144,5 +145,6 @@ export async function PATCH(request: NextRequest) {
     await loadSchoolHolidays(member.organizationId).catch((error) => console.error("Schulferien konnten nicht geladen werden", error));
   }
 
+  emitChange(member.organizationId);
   return NextResponse.json({ success: true });
 }

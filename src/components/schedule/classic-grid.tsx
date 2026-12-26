@@ -8,7 +8,7 @@ import { berlinDate, weekDays } from "@/lib/berlin";
 import { dayNames, formatDateShort } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils";
 import { planPfad, wocheText } from "@/lib/plan-zeitraum";
-import { ErrorMessage } from "@/components/workforce/client";
+import { json, ErrorMessage } from "@/components/workforce/client";
 import { PlanLaden, PlanLeiste } from "./plan-leiste";
 import { plaetzeFehlen, UNBESETZT_TEXT } from "./unbesetzt";
 import type { ScheduleData, ShiftData } from "@/types/schedule";
@@ -30,9 +30,7 @@ export function ClassicGrid({ weekNumber, year, standort }: ClassicGridProps) {
   const { data, isLoading, error } = useQuery<{ schedule: ScheduleData }>({
     queryKey: ["schedule", weekNumber, year, standort ?? "alle"],
     queryFn: async () => {
-      const res = await fetch(`/api/schedules?kw=${weekNumber}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
-      if (!res.ok) throw new Error("Fehler beim Laden der Schichten");
-      return res.json();
+      return json(`/api/schedules?kw=${weekNumber}&year=${year}${standort ? "&standort=" + encodeURIComponent(standort) : ""}`);
     },
   });
 

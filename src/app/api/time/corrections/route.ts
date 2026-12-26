@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emitChange } from "@/lib/emit";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSeeTime, requireAccess, timeScope } from "@/lib/access";
@@ -34,7 +35,7 @@ export async function PATCH(request: Request) {
   return api(async () => {
     const a = await requireAccess();
     const { id, status } = await body(request, z.object({ id: z.string(), status: z.enum(["APPROVED", "DECLINED"]) }));
-    return serial(async tx => {
+    const result = await serial(async tx => {
       const c = await tx.timeCorrection.findFirst({ where: { id, organizationId: a.orgId }, include: { record: true } });
       const own = c && (c.requesterId === a.userId || c.record.userId === a.userId);
       if (!c || (!own && !canSeeTime(a, c.record, "edit"))) throw new ApiError("Korrektur nicht gefunden.", 404);
@@ -51,7 +52,9 @@ export async function PATCH(request: Request) {
       }
       const correction = await tx.timeCorrection.update({ where: { id }, data: { status, reviewedBy: a.userId, reviewedAt: new Date() } });
       await notify(tx, a.orgId, a.userId, [c.record.userId], status === "APPROVED" ? "Zeitkorrektur genehmigt" : "Zeitkorrektur abgelehnt", c.reason, undefined, { teaser: correctionTeaser(c.record.date), link: sprungziel.korrektur(id) });
-      return { correction };
+      return { correction, userIds: [c.record.userId, c.requesterId] };
     });
+    emitChange(a.orgId, result.userIds);
+    return { correction: result.correction };
   });
 }

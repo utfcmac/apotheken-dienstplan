@@ -104,7 +104,7 @@ export function Locations() {
                 {admin && <Button size="sm" variant="outline" onClick={() => bearbeiten(b)}>Bearbeiten</Button>}
               </div>
               <p className="tabular text-sm">{WEEKDAYS.map((name, i) => { const spans = b.openingHours[String(i + 1)]; return spans?.length ? <span key={name} className="mr-3 inline-block">{name} {spans.map((s) => s.join("–")).join(", ")}</span> : null; })}</p>
-              {b.staffingRules.length > 0 && <p className="text-sm text-muted-foreground">Mindestens {b.staffingRules.map((r) => `${r.minCount} ${r.qualification ?? "Personen"}`).join(", ")}</p>}
+              {b.staffingRules.length > 0 && <p className="text-sm text-muted-foreground">Mindestens {b.staffingRules.map((r) => `${r.minCount} ${r.qualification ?? (r.minCount === 1 ? "Person" : "Personen")}`).join(", ")}</p>}
               {b.address && <p>{b.address}</p>}
               {b.meetingPoint && <p className="text-sm">Treffpunkt: {b.meetingPoint}</p>}
               {b.positions.length > 0 && <p className="text-sm text-muted-foreground">{b.positions.join(", ")}</p>}

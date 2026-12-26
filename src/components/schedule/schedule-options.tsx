@@ -16,6 +16,7 @@ import {
   Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Popover,
@@ -40,6 +41,7 @@ import {
   SheetDescription,
   SheetFooter,
 } from "@/components/ui/sheet";
+import { json } from "@/components/workforce/client";
 import { cn } from "@/lib/utils";
 import { usePlanIssues } from "./plan-checks";
 import type { ScheduleLayout, BriefingData, DivisionOption } from "@/types/schedule";
@@ -54,29 +56,30 @@ export function VisibilityToggle({
   isPublic: boolean;
 }) {
   const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
   const luecken = usePlanIssues(scheduleId, !isPublic).data?.issues.filter((i) => i.level === "error").length ?? 0;
 
   const mutation = useMutation({
     mutationFn: async (newValue: boolean) => {
-      const res = await fetch(`/api/schedules/${scheduleId}`, {
+      return json(`/api/schedules/${scheduleId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isPublic: newValue }),
       });
-      if (!res.ok) throw new Error("Fehler beim Aktualisieren");
-      return res.json();
     },
     onSuccess: (_result, published) => {
       toast.success(published ? "Plan veröffentlicht" : "Plan ist wieder ein Entwurf");
-      queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      // Bliebe das Fenster offen, stuende an derselben Stelle der umgekehrte Knopf.
+      setOpen(false);
+      queryClient.invalidateQueries();
     },
-    onError: () => {
-      toast.error("Fehler beim Ändern der Sichtbarkeit");
+    onError: (error: Error) => {
+      toast.error(error.message);
     },
   });
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
           {isPublic ? (
@@ -130,9 +133,7 @@ export function DivisionFilter({
   const { data } = useQuery<{ divisions: DivisionOption[] }>({
     queryKey: ["divisions"],
     queryFn: async () => {
-      const res = await fetch("/api/divisions");
-      if (!res.ok) throw new Error("Fehler beim Laden der Bereiche");
-      return res.json();
+      return json("/api/divisions");
     },
   });
 
@@ -206,19 +207,17 @@ export function OptionsMenu({
 
   const mutation = useMutation({
     mutationFn: async (data: Record<string, unknown>) => {
-      const res = await fetch(`/api/schedules/${scheduleId}`, {
+      return json(`/api/schedules/${scheduleId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Fehler beim Aktualisieren");
-      return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      queryClient.invalidateQueries();
     },
-    onError: () => {
-      toast.error("Fehler beim Speichern");
+    onError: (error: Error) => {
+      toast.error(error.message);
     },
   });
 
@@ -242,7 +241,7 @@ export function OptionsMenu({
           }
         >
           <Layout className="size-3.5" />
-          Layout 1 (Schatten)
+          Schlichte Karten
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={settingsLayout === "LAYOUT_2"}
@@ -251,7 +250,7 @@ export function OptionsMenu({
           }
         >
           <Layout className="size-3.5" />
-          Layout 2 (Farbrand)
+          Karten mit Farbrand
         </DropdownMenuCheckboxItem>
 
         <DropdownMenuSeparator />
@@ -302,9 +301,7 @@ export function BriefingButton({
   const { data, isLoading } = useQuery<{ briefing: BriefingData | null }>({
     queryKey: ["briefing", scheduleId],
     queryFn: async () => {
-      const res = await fetch(`/api/schedules/${scheduleId}/briefing`);
-      if (!res.ok) throw new Error("Fehler beim Laden");
-      return res.json();
+      return json(`/api/schedules/${scheduleId}/briefing`);
     },
     enabled: !!scheduleId,
   });
@@ -336,20 +333,15 @@ export function BriefingButton({
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/schedules/${scheduleId}/briefing`, {
+      return json(`/api/schedules/${scheduleId}/briefing`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Fehler beim Speichern");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Briefing gespeichert");
-      queryClient.invalidateQueries({ queryKey: ["briefing", scheduleId] });
+      queryClient.invalidateQueries();
       setInitialText(text);
     },
     onError: (error: Error) => {
@@ -360,20 +352,18 @@ export function BriefingButton({
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/schedules/${scheduleId}/briefing`, {
+      return json(`/api/schedules/${scheduleId}/briefing`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Fehler beim Löschen");
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Briefing gelöscht");
-      queryClient.invalidateQueries({ queryKey: ["briefing", scheduleId] });
+      queryClient.invalidateQueries();
       setText("");
       setInitialText("");
     },
-    onError: () => {
-      toast.error("Fehler beim Löschen des Briefings");
+    onError: (error: Error) => {
+      toast.error(error.message);
     },
   });
 
@@ -432,24 +422,21 @@ export function BriefingButton({
         {isManager && (
           <SheetFooter className="flex-row gap-2">
             {hasBriefing && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  if (confirm("Briefing wirklich löschen?")) {
-                    deleteMutation.mutate();
-                  }
-                }}
-                disabled={isPending}
-                className="text-destructive hover:text-destructive"
-              >
-                {deleteMutation.isPending ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="size-3.5" />
-                )}
-                Löschen
-              </Button>
+              <ConfirmDialog title="Briefing löschen?" description="Der Text verschwindet für alle, die diese Woche sehen." confirmLabel="Löschen" disabled={isPending} onConfirm={() => deleteMutation.mutate()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  className="text-destructive hover:text-destructive"
+                >
+                  {deleteMutation.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="size-3.5" />
+                  )}
+                  Löschen
+                </Button>
+              </ConfirmDialog>
             )}
             <Button
               size="sm"

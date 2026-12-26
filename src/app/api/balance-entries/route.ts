@@ -5,6 +5,7 @@ import { balanceStartOf } from "@/lib/balance";
 import { entryView, planCounts, requirePlanCounts, signedDuration } from "@/lib/balance-entries";
 import { berlinDate, validDate } from "@/lib/berlin";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { notify } from "@/lib/planning";
 import { staffMember } from "@/lib/staff";
 import { sprungziel } from "@/lib/sprungziele";
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
       else await notify(tx, a.orgId, a.userId, await staffHolders(tx, a.orgId, target.userId, "EDIT_PROFILE"), data.minutes > 0 ? "Überstunden zur Freigabe" : "Minusstunden zur Freigabe", `${what}: ${data.reason}`, undefined, { teaser: what, link: sprungziel.stundenFreigabe(created.id) });
       return created;
     });
+    emitChange(a.orgId, [target.userId]);
     return { entry: entryView(entry) };
   });
 }

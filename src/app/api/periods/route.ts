@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
+import { emitChange } from "@/lib/emit";
 import { requireAccess, requireAdmin } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
 import { parsePeriods } from "@/lib/ics";
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     const rows = (await db.calendarPeriod.findMany({ where: { organizationId: a.orgId } })).map((p) => ({ ...p, dateFrom: p.dateFrom.toISOString().slice(0, 10), dateTo: p.dateTo.toISOString().slice(0, 10) }));
     const fresh = wanted.filter((p) => !rows.some((r) => r.kind === p.kind && r.region === p.region && r.dateFrom === p.dateFrom && (r.name === p.name || (p.kind === "SCHOOL_HOLIDAY" && r.dateTo === p.dateTo))));
     await db.calendarPeriod.createMany({ data: fresh.map((p) => ({ organizationId: a.orgId, kind: p.kind, region: p.region, name: p.name, dateFrom: new Date(p.dateFrom), dateTo: new Date(p.dateTo) })) });
+    emitChange(a.orgId);
     return { created: fresh.length };
   });
 }
@@ -46,6 +48,7 @@ export async function DELETE(request: Request) {
     const { ids } = await body(request, z.union([z.object({ id: z.string() }).transform((d) => ({ ids: [d.id] })), z.object({ ids: z.array(z.string()).min(1).max(500) })]));
     const { count } = await db.calendarPeriod.deleteMany({ where: { id: { in: ids }, organizationId: a.orgId, automatic: false } });
     if (!count) throw new ApiError("Nicht gefunden.", 404);
+    emitChange(a.orgId);
     return { deleted: count };
   });
 }

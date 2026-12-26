@@ -16,6 +16,7 @@ import {
   StickyNote,
   Send,
 } from "lucide-react";
+import { json } from "@/components/workforce/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -97,7 +98,7 @@ function getRoleLabel(role: string) {
     case "OWNER":
       return "Inhaber";
     case "ADMIN":
-      return "Admin";
+      return "Administration";
     case "MANAGER":
       return "Manager";
     default:
@@ -219,9 +220,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   } = useQuery<EmployeeDetail>({
     queryKey: ["employee", memberId],
     queryFn: async () => {
-      const res = await fetch(`/api/employees/${memberId}`);
-      if (!res.ok) throw new Error("Mitarbeiter nicht gefunden");
-      return res.json();
+      return json(`/api/employees/${memberId}`);
     },
   });
 
@@ -239,16 +238,11 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   // Update employee mutation
   const updateMutation = useMutation({
     mutationFn: async (data: Record<string, string | boolean>) => {
-      const res = await fetch(`/api/employees/${memberId}`, {
+      return json(`/api/employees/${memberId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Fehler beim Speichern");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Gespeichert");
@@ -262,16 +256,11 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   // Change role mutation
   const roleMutation = useMutation({
     mutationFn: async (role: string) => {
-      const res = await fetch(`/api/employees/${memberId}/role`, {
+      return json(`/api/employees/${memberId}/role`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role }),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Fehler beim Ändern der Rolle");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Rolle geändert");
@@ -285,18 +274,13 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/employees/${memberId}`, {
+      return json(`/api/employees/${memberId}`, {
         method: "DELETE",
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Fehler beim Deaktivieren");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Mitarbeiter deaktiviert");
-      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries();
       router.push("/employees");
     },
     onError: (err: Error) => {
@@ -307,23 +291,16 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   // Create note mutation
   const noteMutation = useMutation({
     mutationFn: async (text: string) => {
-      const res = await fetch(`/api/employees/${memberId}/notes`, {
+      return json(`/api/employees/${memberId}/notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Fehler beim Speichern der Notiz");
-      }
-      return res.json();
     },
     onSuccess: () => {
       toast.success("Notiz gespeichert");
       setNoteText("");
-      queryClient.invalidateQueries({
-        queryKey: ["employee-notes", memberId],
-      });
+      queryClient.invalidateQueries();
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -523,7 +500,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ADMIN">Admin</SelectItem>
+                    <SelectItem value="ADMIN">Administration</SelectItem>
                     <SelectItem value="MANAGER">Manager</SelectItem>
                     <SelectItem value="EMPLOYEE">Mitarbeiter</SelectItem>
                   </SelectContent>
@@ -670,7 +647,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
             <DialogTitle>Mitarbeiter deaktivieren?</DialogTitle>
             <DialogDescription>
               {employee.user.firstName} {employee.user.lastName} wird
-              deaktiviert und hat keinen Zugriff mehr auf die Organisation. Diese
+              deaktiviert und kann sich nicht mehr anmelden. Diese
               Aktion kann rückgängig gemacht werden.
             </DialogDescription>
           </DialogHeader>

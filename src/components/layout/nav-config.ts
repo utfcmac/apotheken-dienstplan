@@ -84,7 +84,7 @@ export function navGroups(me?: CurrentMember): NavGroup[] {
       {
         title: "Meine Anliegen",
         items: [
-          { key: "requests", href: "/employees/absences", label: "Anträge", icon: CalendarCheck },
+          { key: "requests", href: "/employees/absences", label: "Abwesenheiten", icon: CalendarCheck },
           { key: "portal", href: "/portal/inbox", label: "Nachrichten", icon: MessageSquare, badge: "unread" },
         ],
       },
@@ -138,7 +138,7 @@ export function mobileNavItems(me?: CurrentMember): NavItem[] {
       icon: CalendarDays,
     },
     { key: "time", href: "/time", label: "Zeit", icon: Clock },
-    { key: "requests", href: "/employees/absences", label: "Anträge", icon: CalendarCheck },
+    { key: "requests", href: "/employees/absences", label: "Abwesenheit", icon: CalendarCheck },
   ];
 }
 

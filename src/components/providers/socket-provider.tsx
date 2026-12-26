@@ -1,86 +1,48 @@
 "use client";
 
 /**
- * SocketProvider initializes the WebSocket connection and sets up
- * automatic React Query cache invalidation for real-time events.
+ * Haelt offene Seiten aktuell. Der Server meldet nur "hier hat sich etwas
+ * geaendert"; daraufhin laedt nach, was gerade zu sehen ist. Einzelne Daten je
+ * Ereignis auszuwaehlen hat sich nicht bewaehrt: Eine Entscheidung aendert
+ * Plan, Startseite, Zaehler und Konten zugleich.
  *
- * When connected, server-emitted events invalidate the relevant query keys
- * so the UI updates without manual refetching.
- *
- * When disconnected, React Query's refetchInterval kicks in as a fallback.
+ * Ohne Verbindung wird alle 15 Sekunden nachgefragt.
  */
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSocket, useSocketStatus } from "@/lib/socket";
 
+const EREIGNISSE = ["schedule:updated", "booking:changed", "message:new", "data:changed"];
+/** Mehrere Meldungen kurz hintereinander loesen nur ein Nachladen aus. */
+const SAMMELN_MS = 200;
+
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { subscribe } = useSocket();
-  const status = useSocketStatus();
+  const verbunden = useSocketStatus() === "connected";
   const queryClient = useQueryClient();
+  const schonVerbunden = useRef(false);
 
-  // Invalidate relevant queries when server pushes events
   useEffect(() => {
-    const unsubs: (() => void)[] = [];
-
-    unsubs.push(
-      subscribe("schedule:updated", () => {
-        queryClient.invalidateQueries({ queryKey: ["schedule"] });
-        queryClient.invalidateQueries({ queryKey: ["shifts"] });
-        queryClient.invalidateQueries({ queryKey: ["branch-month"] });
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      })
-    );
-
-    unsubs.push(
-      subscribe("booking:changed", () => {
-        queryClient.invalidateQueries({ queryKey: ["schedule"] });
-        queryClient.invalidateQueries({ queryKey: ["shifts"] });
-        queryClient.invalidateQueries({ queryKey: ["bookings"] });
-        queryClient.invalidateQueries({ queryKey: ["branch-month"] });
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-        queryClient.invalidateQueries({ queryKey: ["requests"] });
-        queryClient.invalidateQueries({ queryKey: ["mod-requests"] });
-      })
-    );
-
-    unsubs.push(
-      subscribe("message:new", () => {
-        queryClient.invalidateQueries({ queryKey: ["messages"] });
-      })
-    );
-
-    unsubs.push(
-      subscribe("time:watch", () => {
-        queryClient.invalidateQueries({ queryKey: ["time-records"] });
-        queryClient.invalidateQueries({ queryKey: ["time-watch"] });
-      })
-    );
-
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const nachladen = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void queryClient.invalidateQueries(), SAMMELN_MS);
+    };
+    const ende = EREIGNISSE.map((ereignis) => subscribe(ereignis, nachladen));
     return () => {
-      unsubs.forEach((fn) => fn());
+      clearTimeout(timer);
+      ende.forEach((abmelden) => abmelden());
     };
   }, [subscribe, queryClient]);
 
-  // Polling fallback: when disconnected, set a global refetchInterval
-  // on the query client defaults so all queries poll periodically.
   useEffect(() => {
-    if (status !== "connected") {
-      queryClient.setDefaultOptions({
-        queries: {
-          retry: 1,
-          refetchInterval: 15000, // 15s polling fallback
-        },
-      });
-    } else {
-      queryClient.setDefaultOptions({
-        queries: {
-          retry: 1,
-          refetchInterval: false, // disable polling when socket is active
-        },
-      });
-    }
-  }, [status, queryClient]);
+    const { queries } = queryClient.getDefaultOptions();
+    queryClient.setDefaultOptions({ queries: { ...queries, refetchInterval: verbunden ? false : 15_000 } });
+    // Was waehrend einer Unterbrechung geschah, hat niemand gemeldet.
+    if (verbunden && schonVerbunden.current) void queryClient.invalidateQueries();
+    schonVerbunden.current ||= verbunden;
+  }, [verbunden, queryClient]);
 
   return <>{children}</>;
 }

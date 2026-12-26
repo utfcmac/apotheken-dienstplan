@@ -7,6 +7,7 @@ import { json } from "@/components/workforce/client";
 import { isPlanner } from "@/components/layout/nav-config";
 import { AnsichtSchalter, ZeitraumKopf } from "@/components/layout/zeitraum-kopf";
 import { berlinDate } from "@/lib/berlin";
+import { summaryCan } from "@/lib/access-shared";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import {
   gleicheWoche,
@@ -37,7 +38,8 @@ function useStandortName(standort: string | null, ansicht: Ansicht): string {
   if (standort === "ohne") return "Altbestand";
   if (standort) {
     const branch = data?.branches.find((b) => b.id === standort);
-    return branch ? branch.name + (branch.isActive ? "" : " (inaktiv)") : "";
+    if (branch) return branch.name + (branch.isActive ? "" : " (inaktiv)");
+    return data && me && !isPlanner(me.role) ? "Mein Dienstplan" : "";
   }
   if (ansicht === "flexible" || ansicht === "month") return "Standort wählen";
   if (!me) return "";
@@ -58,6 +60,7 @@ export function PlanKopf() {
   const standort = suche.get("standort");
   const ansicht = (ansichtText || "flexible") as Ansicht;
   const name = useStandortName(standort, ansicht);
+  const { data: me } = useCurrentMember();
 
   const heute = berlinDate();
   const imMonat = ansicht === "month";
@@ -90,7 +93,8 @@ export function PlanKopf() {
       }}
       name={name}
       umschalter={
-        <AnsichtSchalter
+        // Ohne Einsicht in einen Standortplan gibt es nur die eigene Woche.
+        (!me || summaryCan(me.access, "VIEW_SCHEDULE")) && <AnsichtSchalter
           ansichten={ANSICHTEN}
           aktiv={ansicht === "classic" ? "flexible" : ansicht}
           pfade={{
