@@ -15,7 +15,7 @@ export type BranchRightKey =
 export type StaffRightKey = "ASSIGN_SHIFTS" | "VIEW_PROFILE" | "EDIT_PROFILE" | "MANAGE_ABSENCES" | "VIEW_HOURS";
 
 export const BRANCH_RIGHTS: { key: BranchRightKey; label: string; hint: string }[] = [
-  { key: "VIEW_SCHEDULE", label: "Dienstplan ansehen", hint: "Vollständiger Standortplan mit den Namen der Eingeteilten. Manager sehen auch Entwürfe." },
+  { key: "VIEW_SCHEDULE", label: "Dienstplan ansehen", hint: "Vollständiger Standortplan mit den Namen der eingeteilten Mitarbeiter. Manager sehen auch Entwürfe." },
   { key: "EDIT_SHIFTS", label: "Schichten erstellen und bearbeiten", hint: "Schichten anlegen, ändern, kopieren und besetzen." },
   { key: "PUBLISH_SCHEDULE", label: "Dienstplan veröffentlichen", hint: "Wochenpläne freigeben oder zurückziehen." },
   { key: "HANDLE_REQUESTS", label: "Anträge und Schichtübernahmen bearbeiten", hint: "Übernahmen und Tauschanfragen entscheiden." },

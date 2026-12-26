@@ -39,7 +39,7 @@ function geändert(date: string) {
 
 /**
  * Freigaben einer Person: Standorte mit einzelnen Rechten und - bei Managern -
- * zugeordnete Mitarbeitende. Nur für Admins; der Server prueft jede Aenderung
+ * zugeordnete Mitarbeiter. Nur für Admins; der Server prueft jede Aenderung
  * und wendet sie sofort auf Anfragen und Echtzeitverbindungen an.
  */
 export function AccessEditor({ memberId }: { memberId: string }) {
@@ -68,8 +68,8 @@ export function AccessEditor({ memberId }: { memberId: string }) {
         <h2 className="text-[16px] font-semibold tracking-[-0.02em]">Freigaben</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {manager
-            ? "Manager sehen und bearbeiten nur die hier freigegebenen Standorte und Mitarbeitenden – jeweils im Umfang der gewählten Rechte."
-            : "Mitarbeitende können offene Schichten und Tauschangebote an ihrem Standort von Anfang an sehen und anfragen. Das lässt sich hier entziehen, dann sieht die Person nur ihre eigenen Schichten, Zeiten und Abwesenheiten. Weitere Freigaben zeigen auch den Standortplan – ohne Stammdaten, Stunden oder Abwesenheiten anderer."}{" "}
+            ? "Manager sehen und bearbeiten nur die hier freigegebenen Standorte und Mitarbeiter – jeweils im Umfang der gewählten Rechte."
+            : "Mitarbeiter können offene Schichten und Tauschangebote an ihrem Standort von Anfang an sehen und anfragen. Das lässt sich hier entziehen, dann sieht die Person nur ihre eigenen Schichten, Zeiten und Abwesenheiten. Weitere Freigaben zeigen auch den Standortplan – ohne Stammdaten, Stunden oder Abwesenheiten anderer."}{" "}
           Änderungen wirken sofort, auch in bereits geöffneten Sitzungen.
         </p>
       </div>
@@ -114,12 +114,12 @@ export function AccessEditor({ memberId }: { memberId: string }) {
 
       {manager && (
         <section className="space-y-1" aria-labelledby="freigaben-personal">
-          <h3 id="freigaben-personal" className="app-label">Zugeordnete Mitarbeitende</h3>
+          <h3 id="freigaben-personal" className="app-label">Zugeordnete Mitarbeiter</h3>
           <p className="pb-1 text-sm text-muted-foreground">
             Profile, Kontaktdaten, Abwesenheiten und Stunden sieht ein Manager nur bei zugeordneten Personen und nur mit dem jeweiligen Recht.
             Namen im freigegebenen Standortplan bleiben davon unberührt.
           </p>
-          {!data.staff.length && <p className="py-2 text-sm text-muted-foreground">Noch keine Mitarbeitenden zugeordnet.</p>}
+          {!data.staff.length && <p className="py-2 text-sm text-muted-foreground">Noch keine Mitarbeiter zugeordnet.</p>}
           {data.staff.map((s) => (
             <RechteZeile
               key={s.memberId + ":" + s.rights.join()}
@@ -140,10 +140,10 @@ export function AccessEditor({ memberId }: { memberId: string }) {
           ))}
           {data.candidates.some((c) => !assigned.has(c.memberId)) && (
             <Hinzufuegen
-              label="Mitarbeitende zuordnen"
+              label="Mitarbeiter zuordnen"
               presets={STAFF_PRESETS}
               pending={action.isPending}
-              onAdd={(id, rights) => put({ kind: "staff", memberId: id, rights }, "Mitarbeitende zugeordnet")}
+              onAdd={(id, rights) => put({ kind: "staff", memberId: id, rights }, "Mitarbeiter zugeordnet")}
             >
               {data.candidates.filter((c) => !assigned.has(c.memberId)).map((c) => (
                 <option key={c.memberId} value={c.memberId}>{c.name}{c.role === "MANAGER" ? " (Manager)" : ""}</option>

@@ -122,7 +122,7 @@ try {
   await admin.request("/api/branches", "POST", { name: "" }, 400);
   const branch = (await admin.request("/api/branches", "POST", { name: "Testobjekt Nord", address: "Teststraße 1", meetingPoint: "Pforte", positions: ["Sicherheit"], notes: "Beim Schichtleiter melden." })).branch;
   await foreign.request("/api/branches", "PATCH", { id: branch.id, name: "Fremdzugriff" }, 404);
-  // Am eigenen Standort sehen Mitarbeitende offene Schichten von selbst; Entzogenes bleibt entzogen, auch nach einer Einteilung.
+  // Am eigenen Standort sehen Mitarbeiter offene Schichten von selbst; Entzogenes bleibt entzogen, auch nach einer Einteilung.
   const accessOf = async (memberId: string) => (await admin.request("/api/employees/" + memberId + "/access")).grants;
   for (const person of [users.employee, users.replacement]) {
     const own = await accessOf(person.memberId);
