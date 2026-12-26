@@ -18,6 +18,11 @@ export async function getCurrentMember() {
   });
 }
 
+/** Kennung der Anmeldung dieses Handys; null im Browser. */
+export async function ownPhone(): Promise<string | null> {
+  return (await appUser(bearerToken((await headers()).get("authorization")) ?? ""))?.appSessionId ?? null;
+}
+
 export function isAdminOrAbove(role: string) {
   return role === "OWNER" || role === "ADMIN";
 }

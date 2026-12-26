@@ -78,10 +78,12 @@ type Phone = { id: string; pushToken: string | null; pushKey: string | null; ses
 const reachable = (phones: Phone[], sessionVersion: number): PhoneTarget[] =>
   phones.flatMap((p) => (p.pushToken && p.pushKey && p.sessionVersion === sessionVersion && p.lastUsedAt >= activeSince() ? [{ id: p.id, pushToken: p.pushToken, pushKey: p.pushKey }] : []));
 
-/** Testnachricht an die eigenen Geraete; liefert die Zahl der erreichten. */
-export async function pushTo(userId: string, notice: Notice): Promise<number> {
+/** Testnachricht an die eigenen Geraete; liefert die Zahl der erreichten und die Kennungen der Handys darunter. */
+export async function pushTo(userId: string, notice: Notice): Promise<{ reached: number; phones: string[] }> {
   const { sessionVersion, pushDevices, appSessions } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { sessionVersion: true, pushDevices: true, appSessions: phoneSelect } });
-  return (await Promise.all([...pushDevices.map((d) => push(d, notice)), ...reachable(appSessions, sessionVersion).map((p) => sendToPhone(p, notice))])).filter(Boolean).length;
+  const phones: string[] = [];
+  const sent = await Promise.all([...pushDevices.map((d) => push(d, notice)), ...reachable(appSessions, sessionVersion).map(async (p) => { const ok = await sendToPhone(p, notice); if (ok) phones.push(p.id); return ok; })]);
+  return { reached: sent.filter(Boolean).length, phones };
 }
 
 async function sendMail(to: { email: string; firstName: string }, notice: Notice) {

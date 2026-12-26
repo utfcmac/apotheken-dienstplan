@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import { requireAccess } from "@/lib/access";
+import { ownPhone } from "@/lib/auth-helpers";
 import { ownHours } from "@/lib/balance-entries";
 import { berlinDate } from "@/lib/berlin";
 import { db } from "@/lib/db";
@@ -34,8 +35,8 @@ async function news(organizationId: string, userId: string) {
  */
 export async function GET() {
   return api(async () => {
-    const a = await requireAccess(), today = berlinDate();
-    const [shifts, offers, running, hours, unread] = await Promise.all([ownShifts(a, today), ownOffers(a), clock(a.orgId, a.userId), ownHours(a), news(a.orgId, a.userId)]);
+    const a = await requireAccess(), today = berlinDate(), phoneId = await ownPhone();
+    const [shifts, offers, running, hours, unread, phone] = await Promise.all([ownShifts(a, today), ownOffers(a), clock(a.orgId, a.userId), ownHours(a), news(a.orgId, a.userId), phoneId ? db.appSession.findUnique({ where: { id: phoneId }, select: { pushToken: true } }) : null]);
     return {
       userId: a.userId, firstName: a.member.user.firstName, lastName: a.member.user.lastName, organization: a.member.organization.name, today,
       shifts: shifts.map((s) => ({
@@ -56,6 +57,8 @@ export async function GET() {
       news: unread,
       /** Angaben fuer Firebase; null, wenn der Server keinen Push an die App kann. */
       push: firebaseClient(),
+      /** Kennt der Server eine Adresse dieses Handys? Sonst meldet sich die App neu an. */
+      pushReady: !!phone?.pushToken,
     };
   });
 }

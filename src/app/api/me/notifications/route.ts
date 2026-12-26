@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { api, body, requireMember, ApiError } from "@/lib/api";
+import { ownPhone } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { isPushEndpoint, mailEnabled, pushTo, vapidKeys } from "@/lib/delivery";
 
@@ -33,7 +34,11 @@ export async function POST(request: Request) {
       z.object({ test: z.literal(true) }),
       z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: key, auth: key }), label: z.string().max(100).default("") }),
     ]));
-    if ("test" in data) return { reached: await pushTo(user.id, { title: "Es klappt", text: "Benachrichtigungen vom Dienstplan kommen auf diesem Gerät an.", link: PROBE }) };
+    if ("test" in data) {
+      const own = await ownPhone(), { reached, phones } = await pushTo(user.id, { title: "Es klappt", text: "Benachrichtigungen vom Dienstplan kommen auf diesem Gerät an.", link: PROBE });
+      // Die App will wissen, ob gerade ihr Handy dabei war, nicht irgendein Geraet der Person.
+      return { reached, ...(own ? { thisPhone: phones.includes(own) } : {}) };
+    }
     if (!isPushEndpoint(data.endpoint)) throw new ApiError("Dieser Browser wird für Benachrichtigungen nicht unterstützt.");
     const values = { userId: user.id, p256dh: data.keys.p256dh, auth: data.keys.auth, label: data.label };
     // Meldet sich auf demselben Geraet jemand anderes an, wechselt es die Person.

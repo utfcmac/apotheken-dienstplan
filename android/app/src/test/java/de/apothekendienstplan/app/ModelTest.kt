@@ -52,7 +52,7 @@ class ModelTest {
     private val gate = FakeGate()
     private val plan = """{"firstName":"Max","organization":"Muster-Apotheke","shifts":[{"id":"s1","date":"2099-01-05","from":"08:00","to":"16:00","confirmed":false}]}"""
     private fun answer(body: String, code: Int = 200) = web.enqueue(MockResponse.Builder().code(code).setHeader("Content-Type", "application/json").body(body).build())
-    private fun model() = MainViewModel(Server(), vault, gate, allowHttp = true)
+    private fun model() = MainViewModel(Server(), vault, gate, allowHttp = true, probeWait = 10)
 
     @Before fun open() { Dispatchers.setMain(Dispatchers.Unconfined); web.start() }
     @After fun close() { web.close(); Dispatchers.resetMain() }
@@ -189,6 +189,9 @@ class ModelTest {
     private var offers = """[{"id":"o1","date":"2099-01-07","from":"20:00","to":"08:00","endsNextDay":true,"nightDuty":true}]"""
     private var clock = "null"
     private var push = "null"
+    private var pushReady = ""
+    /** So viele Probenachrichten nimmt Google noch nicht an. */
+    private var lostProbes = 0
     private var news = ""
     private var refuse: Pair<String, Int>? = null
 
@@ -201,7 +204,8 @@ class ModelTest {
                 refuse?.let { (where, code) -> if (path.startsWith(where)) return json("""{"error":"Die Schicht ist inzwischen vergeben."}""", code) }
                 return json(when (path) {
                     "/api/app/login" -> """{"token":"geheim"}"""
-                    "/api/app/start" -> """{"userId":"u1","firstName":"Max","organization":"M","shifts":[],"offers":$offers,"clock":$clock,"push":$push$news}"""
+                    "/api/app/start" -> """{"userId":"u1","firstName":"Max","organization":"M","shifts":[],"offers":$offers,"clock":$clock,"push":$push$pushReady$news}"""
+                    "/api/me/notifications" -> if (lostProbes > 0) { lostProbes--; """{"reached":1,"thisPhone":false}""" } else """{"reached":1,"thisPhone":true}"""
                     "/api/app/absences" -> """{"categories":[{"id":"k1","name":"Urlaub","vacation":true}],"absences":[{"id":"a1","from":"2099-02-02","to":"2099-02-06","category":"Urlaub","status":"PENDING","note":null}],"vacation":[{"year":2099,"total":30.5,"taken":3,"requested":5,"remaining":27.5}]}"""
                     "/api/absences/impact" -> """{"decides":false,"blocked":[{"name":"Inventur","from":"2099-03-02","to":"2099-03-02"}],"vacation":[{"year":2099,"days":5,"before":27.5,"after":22.5}],"shortages":[]}"""
                     else -> { if (path.startsWith("/api/offers/")) offers = "[]"; if ("START" in sent) clock = """{"date":"2099-01-05","from":"08:01","paused":false,"workedSeconds":3,"breakSeconds":0}"""; "{}" }
@@ -322,6 +326,27 @@ class ModelTest {
         restarted.disablePush()
         restarted.await<UiState.SignedIn> { it.push == PushStatus.OFF && !it.offerPush && it.busy.isEmpty() }
         assertNull(vault.data[Vault.PUSH])
+    }
+
+    @Test fun phoneUnknownToGoogleTriesAgain() = runBlocking {
+        push = """{"projectId":"p","appId":"1:2:android:3","apiKey":"k","senderId":"2"}"""
+        lostProbes = 1
+        val model = everyday()
+        model.await<UiState.SignedIn> { it.push == PushStatus.OFF && !it.loading }
+        model.enablePush()
+        assertEquals("Eingeschaltet. Eine Probenachricht ist unterwegs.", model.await<UiState.SignedIn> { it.notice != null }.notice)
+        assertEquals(2, seen.count { it.startsWith("PUT /api/app/push") })
+        model.noticeShown()
+
+        lostProbes = 9
+        model.enablePush()
+        assertTrue(model.await<UiState.SignedIn> { it.notice != null }.notice!!.contains("ging nicht durch"))
+        assertEquals(5, seen.count { it.startsWith("PUT /api/app/push") })
+
+        // Der Server hat die Adresse geloescht: Die offene App meldet sich von selbst neu an.
+        pushReady = ""","pushReady":false"""
+        withTimeout(5000) { while (seen.count { it.startsWith("PUT /api/app/push") } < 6) { model.lookForNews(); kotlinx.coroutines.delay(20) } }
+        assertTrue(seen.last { it.startsWith("PUT /api/app/push") }.contains("\"enable\":false"))
     }
 
     @Test fun phoneWithoutGoogleIsNotAskedAboutNotifications() = runBlocking {

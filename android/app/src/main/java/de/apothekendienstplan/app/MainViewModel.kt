@@ -24,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,6 +89,8 @@ class MainViewModel(
     private val allowHttp: Boolean,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Pause vor einer weiteren Probenachricht. */
+    private val probeWait: Long = 4_000,
 ) : ViewModel() {
     private val mutable = MutableStateFlow<UiState>(UiState.Opening)
     val state: StateFlow<UiState> = mutable.asStateFlow()
@@ -415,10 +418,13 @@ class MainViewModel(
             else -> PushStatus.BLOCKED
         }
         signedIn { it.copy(push = status, offerPush = status == PushStatus.OFF && !later) }
-        if (status != PushStatus.ON || pushRenewed || setup == null || start.push == null) return
+        // Kannte Google das Handy einmal nicht, hat der Server die Adresse geloescht. Dann nicht erst beim naechsten Start neu anmelden.
+        if (status != PushStatus.ON || (pushRenewed && start.pushReady != false) || setup == null || start.push == null || switchingPush()) return
         pushRenewed = true
         try {
             val address = push.register(start.push)
+            // Inzwischen aus- oder neu eingeschaltet: Das hat Vorrang.
+            if (switchingPush() || withContext(io) { vault.load<PushSetup>(Vault.PUSH) }?.key != setup.key) return
             server.registerPush(active, address, setup.key, enable = false)
             if (session === active) withContext(io) { vault.write(Vault.PUSH, AppJson.encodeToString(PushSetup(start.push, setup.key, address))) }
         } catch (error: Exception) {
@@ -427,6 +433,8 @@ class MainViewModel(
         }
     }
 
+    private fun switchingPush() = UiState.PUSH in (mutable.value as? UiState.SignedIn)?.busy.orEmpty()
+
     /** Aufrufen, nachdem Android die Erlaubnis erteilt hat. */
     fun enablePush() {
         val config = (mutable.value as? UiState.SignedIn)?.start?.push ?: return
@@ -434,14 +442,25 @@ class MainViewModel(
             signedIn { it.copy(notice = "Benachrichtigungen sind in den Android-Einstellungen für diese App blockiert.") }
             return
         }
-        act(UiState.PUSH, "Eingeschaltet. Eine Probenachricht ist unterwegs.", reload = false, done = { it.copy(push = PushStatus.ON, offerPush = false) }) { active ->
-            val address = push.register(config)
+        var arrived = false
+        act(
+            UiState.PUSH, null, reload = false,
+            done = {
+                it.copy(push = PushStatus.ON, offerPush = false, notice = if (arrived) "Eingeschaltet. Eine Probenachricht ist unterwegs." else "Eingeschaltet, aber die Probenachricht ging nicht durch. Kommt auch später nichts an, schalte die Benachrichtigungen aus und wieder ein.")
+            },
+        ) { active ->
             val key = Base64.getEncoder().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
-            server.registerPush(active, address, key, enable = true)
-            if (session !== active) return@act
-            withContext(io) { vault.write(Vault.PUSH, AppJson.encodeToString(PushSetup(config, key, address))) }
-            pushRenewed = true
-            server.testPush(active)
+            for (attempt in 1..PROBES) {
+                val address = push.register(config)
+                server.registerPush(active, address, key, enable = true)
+                if (session !== active) return@act
+                withContext(io) { vault.write(Vault.PUSH, AppJson.encodeToString(PushSetup(config, key, address))) }
+                pushRenewed = true
+                arrived = server.testPush(active)
+                if (arrived) break
+                // Ein gerade erst angemeldetes Handy kennt Google manchmal noch nicht.
+                if (attempt < PROBES) delay(probeWait)
+            }
         }
     }
 
@@ -486,6 +505,8 @@ class MainViewModel(
         mutable.value = UiState.SignedOut(address, message = "Deine Anmeldung ist nicht mehr gültig. Bitte melde dich neu an.")
         return true
     }
+
+    private companion object { const val PROBES = 3 }
 
     private fun stopLoading() { loading?.cancel(); loadingAbsences?.cancel(); checking?.cancel() }
     private fun form(change: (AbsenceForm) -> AbsenceForm) = signedIn { it.copy(form = it.form?.let(change)) }

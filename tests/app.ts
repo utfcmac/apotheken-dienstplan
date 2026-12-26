@@ -123,7 +123,12 @@ async function everyday(t: TestContext, call: (path: string, method: string, tok
   check((await browser.request("/api/me/notifications")).push === false, "a renewed address does not switch notifications on");
   check((await call("/api/app/push", "PUT", clara, { token: address, key, enable: true })).status === 200 && (await browser.request("/api/me/notifications")).push === true, "notifications can be switched on in the app");
   check(!JSON.stringify([await browser.request("/api/me/phones"), await browser.request("/api/me/notifications")]).includes(key), "push keys are never shown again");
-  check((await call("/api/me/notifications", "POST", clara, { test: true })).data.reached === 1 && pushes(address).some((p) => open(p.message.data.n, key).title === "Es klappt" && open(p.message.data.n, key).link === "/dashboard?probe=1"), "test message reaches the phone");
+  const probe = (await call("/api/me/notifications", "POST", clara, { test: true })).data;
+  check(probe.reached === 1 && probe.thisPhone && (await start()).pushReady && !first.pushReady && pushes(address).some((p) => open(p.message.data.n, key).title === "Es klappt" && open(p.message.data.n, key).link === "/dashboard?probe=1"), "test message reaches the phone");
+  await call("/api/app/push", "PUT", second, { token: "entfernte-app-9876543210", key });
+  const lost = (await call("/api/me/notifications", "POST", second, { test: true })).data;
+  check(lost.reached === 1 && lost.thisPhone === false && !(await call("/api/app/start", "GET", second)).data.pushReady && (await start()).pushReady, "a phone learns that Google does not know it, even if another device was reached");
+  check((await browser.request("/api/me/notifications", "POST", { test: true })).thisPhone === undefined, "browsers get no answer about a phone");
 
   // Einspringen
   const week = isoWeek(addDate(berlinDate(), 21)), monday = weekDate(week.year, week.weekNumber);

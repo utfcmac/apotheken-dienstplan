@@ -62,6 +62,7 @@ private fun isLocalAddress(address: InetAddress): Boolean {
 @Serializable private data class HoursRequest(val date: String, val minutes: Int, val reason: String)
 @Serializable private data class PushRequest(val token: String, val key: String, val enable: Boolean)
 @Serializable private data class TestRequest(val test: Boolean)
+@Serializable private data class TestResponse(val thisPhone: Boolean = true)
 @Serializable private data class ErrorResponse(val error: String? = null)
 
 class Server(
@@ -130,9 +131,9 @@ class Server(
         call(session.server, "/api/app/push", "DELETE", session.token)
     }
 
-    suspend fun testPush(session: Session) {
-        call(session.server, "/api/me/notifications", "POST", session.token, AppJson.encodeToString(TestRequest(true)))
-    }
+    /** Hat Google die Probe fuer dieses Handy angenommen? Ein aelterer Server sagt es nicht. */
+    suspend fun testPush(session: Session): Boolean =
+        AppJson.decodeFromString<TestResponse>(call(session.server, "/api/me/notifications", "POST", session.token, AppJson.encodeToString(TestRequest(true)))).thisPhone
 
     suspend fun logout(session: Session) {
         call(session.server, "/api/app/session", "DELETE", session.token)

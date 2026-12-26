@@ -1,16 +1,15 @@
-import { headers } from "next/headers";
 import { z } from "zod";
 import { api, ApiError, body, requireMember } from "@/lib/api";
-import { appUser, bearerToken } from "@/lib/app-session";
+import { ownPhone } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { firebaseClient } from "@/lib/firebase";
 
 /** Nur fuer die App: Benachrichtigungen gehoeren zur Anmeldung genau dieses Handys. */
 async function phone() {
   const { user } = await requireMember();
-  const session = await appUser(bearerToken((await headers()).get("authorization")) ?? "");
-  if (!session) throw new ApiError("Das geht nur in der App.", 403);
-  return { id: session.appSessionId, user };
+  const id = await ownPhone();
+  if (!id) throw new ApiError("Das geht nur in der App.", 403);
+  return { id, user };
 }
 
 const registration = z.object({

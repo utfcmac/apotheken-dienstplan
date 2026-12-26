@@ -122,6 +122,8 @@ data class Start(
     /** Fehlt, wenn erfasste Zeiten zaehlen oder der Server das noch nicht kennt. */
     val hours: Hours? = null,
     val push: PushConfig? = null,
+    /** Kennt der Server eine Adresse dieses Handys? Fehlt bei einem aelteren Server. */
+    val pushReady: Boolean? = null,
     val userId: String = "",
     /** Neueste zuerst; fehlt bei einem aelteren Server. */
     val news: List<NewsItem>? = null,

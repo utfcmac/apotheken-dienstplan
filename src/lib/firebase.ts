@@ -73,9 +73,11 @@ export async function sendToPhone(phone: PhoneTarget, notice: { title: string; t
     }
     if (res.status === 401) access = null;
     const code = ((await res.json().catch(() => null)) as { error?: { details?: { errorCode?: string }[] } } | null)?.error?.details?.find((d) => d.errorCode)?.errorCode;
-    // App entfernt oder Adresse aus einem anderen Firebase-Projekt: vergessen, die App meldet sich beim naechsten Oeffnen neu.
-    if (code === "UNREGISTERED" || code === "SENDER_ID_MISMATCH") await forget(phone);
-    else console.error("Push an die App nicht zugestellt", res.status, code ?? "");
+    // App entfernt oder Adresse aus einem anderen Firebase-Projekt: vergessen. Eine App, die es noch gibt, merkt das am fehlenden pushReady und meldet sich neu an.
+    if (code === "UNREGISTERED" || code === "SENDER_ID_MISMATCH") {
+      console.log("Google kennt ein Handy nicht mehr, seine Adresse ist gelöscht:", code);
+      await forget(phone);
+    } else console.error("Push an die App nicht zugestellt", res.status, code ?? "");
   } catch (error) { console.error("Push an die App nicht zugestellt", (error as Error).message); }
   return false;
 }
