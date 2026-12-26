@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { api } from "@/lib/api";
+import { api, yearSchema } from "@/lib/api";
 import { db } from "@/lib/db";
 import { requireAccess, staffIds } from "@/lib/access";
 import { berlinDate } from "@/lib/berlin";
@@ -11,7 +10,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 export async function GET(request: Request) {
   return api(async () => {
     const a = await requireAccess();
-    const year = z.coerce.number().int().min(2000).max(2100).parse(new URL(request.url).searchParams.get("year") ?? berlinDate().slice(0, 4));
+    const year = yearSchema.parse(new URL(request.url).searchParams.get("year") ?? berlinDate().slice(0, 4));
     const first = new Date(year + "-01-01"), last = new Date(year + "-12-31"), within = { dateFrom: { lte: last }, dateTo: { gte: first } };
     const managed = staffIds(a, "MANAGE_ABSENCES");
     const members = await db.organizationMember.findMany({ where: { organizationId: a.orgId, isActive: true, ...(managed ? { userId: { in: [a.userId, ...managed] } } : {}) }, include: { ...contractInclude, vacationYears: { where: { year } }, user: { select: { firstName: true, lastName: true } } }, orderBy: [{ user: { lastName: "asc" } }, { user: { firstName: "asc" } }] });

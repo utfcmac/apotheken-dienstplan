@@ -8,6 +8,7 @@ import { CLIENT_ADDRESS, clientAddress } from "./src/lib/client-address";
 import { deliverPending } from "./src/lib/delivery";
 import { extendHolidays } from "./src/lib/holiday-calendar";
 import { refreshSchoolHolidays } from "./src/lib/schulferien-laden";
+import { isOwnOrigin } from "./src/lib/origin";
 import { isLoginValid } from "./src/lib/access-end";
 import { allowedRooms, type RealtimeSession } from "./src/lib/realtime";
 import { announceSetupCode, configProblem } from "./src/lib/setup";
@@ -121,6 +122,9 @@ app.prepare().then(async () => {
     // Browser und App nennen die Laenge immer; ohne sie liesse sich die Grenze umgehen.
     if (req.headers["transfer-encoding"]) return refuse(411);
     if (Number(req.headers["content-length"] ?? 0) > MAX_BODY) return refuse(413);
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method!) && !isOwnOrigin(req.headers)) return refuse(403);
+    // Ein Null-Zeichen kann die Datenbank nicht speichern, auch nicht als Suchwert.
+    if (/%00/.test(req.url!)) return refuse(400);
     req.headers[CLIENT_ADDRESS] = clientAddress(req.socket.remoteAddress, req.headers);
     void handle(req, res, parsedUrl);
   });
@@ -129,6 +133,7 @@ app.prepare().then(async () => {
     path: "/api/ws",
     // Gleiche Herkunft wie die App - keine fremden Webseiten.
     cors: { origin: false },
+    allowRequest: (req, done) => done(null, isOwnOrigin(req.headers)),
   });
 
   const sessions = new WeakMap<Socket, SocketSession>();

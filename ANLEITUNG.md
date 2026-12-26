@@ -91,7 +91,7 @@ Mitarbeitende können in der App:
 - auf „Kannst du einspringen?“ antworten; eine Zusage teilt sofort ein,
 - unter **Abwesenheit** Urlaub, Krankheit und anderes melden, offene Einträge zurückziehen und den Resturlaub sehen,
 - Überstunden und Minusstunden melden, wenn der Dienstplan als geleistet gilt (siehe „Über- und Minusstunden ohne Stempeln“),
-- ein- und ausstempeln, mit Pausen. Das braucht Internet, es zählt die Uhrzeit des Servers. Vergessene Stempel korrigiert man im Browser.
+- ein- und ausstempeln, mit Pausen. Das braucht Internet, es zählt die Uhrzeit des Servers. Eine vergessene Stempeluhr zählt höchstens einen Tag und nie über den nächsten Eintrag hinaus; dazu kommt ein Hinweis. Korrigiert wird im Browser.
 
 Planen, Genehmigen und Auswerten geht nur im Browser.
 Angemeldet wird sich mit der Adresse des Dienstplans und denselben Zugangsdaten wie im Browser.
@@ -136,8 +136,10 @@ Ein neues Passwort beendet alle Zugänge der Person: Browser, App, Kalender-Link
 
 ## Sicherheit
 - **Protokoll:** Unter **Einstellungen → Protokoll** steht, wer Konten, Rollen und Rechte geändert hat.
-- **Konten der Administration** ändert, deaktiviert und setzt nur der Inhaber zurück. Die eigene E-Mail-Adresse ändert jede Person nur mit ihrem Passwort.
+- **Konten der Administration** ändert, deaktiviert und setzt nur der Inhaber zurück. Auch den Einladungslink für ein neues Konto der Administration erstellt nur er. Die eigene E-Mail-Adresse ändert jede Person nur mit ihrem Passwort.
 - **Zu viele falsche Passwörter:** Nach fünf Versuchen ist die Anmeldung von diesem Anschluss 15 Minuten gesperrt.
+- **Sehr viele Nachrichten oder Anträge:** Je Person sind höchstens 60 Nachrichten und 60 Anträge oder Meldungen in einer Stunde möglich, denn jede geht auch per E-Mail und Push hinaus.
+- **Eigener Reverse Proxy statt Caddy:** Er muss den Kopf `Host` oder `X-Forwarded-Host` mit der echten Adresse weitergeben, oder `APP_URL` muss stimmen. Sonst lehnt der Server Änderungen als „Ungültige Anfrage“ ab.
 - **Der Server startet nicht** und meldet `AUTH_SECRET`: In der `.env` steht noch der Beispielwert oder ein zu kurzer. Neuen Wert mit `openssl rand -hex 32` erzeugen, eintragen und `docker compose up -d` ausführen. Danach melden sich alle neu an.
 - **Datenbankpasswort ist noch der Beispielwert:** Neues Passwort mit `openssl rand -hex 32` erzeugen und an zwei Stellen setzen, zuerst in der Datenbank, dann als `POSTGRES_PASSWORD` in der `.env`:
   ```

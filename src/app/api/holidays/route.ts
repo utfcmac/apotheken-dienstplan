@@ -1,35 +1,16 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentMember } from "@/lib/auth-helpers";
+import { api, requireMember, yearSchema } from "@/lib/api";
 
 // GET /api/holidays - List holidays for the org
 export async function GET(request: NextRequest) {
-  const member = await getCurrentMember();
-  if (!member) {
-    return NextResponse.json({ error: "Bitte erneut anmelden." }, { status: 401 });
-  }
-
-  const { searchParams } = request.nextUrl;
-  const yearParam = searchParams.get("year");
-
-  const where: Record<string, unknown> = {
-    organizationId: member.organizationId,
-  };
-
-  if (yearParam) {
-    const year = parseInt(yearParam, 10);
-    if (!isNaN(year)) {
-      where.date = {
-        gte: new Date(`${year}-01-01`),
-        lte: new Date(`${year}-12-31`),
-      };
-    }
-  }
-
-  const holidays = await db.holiday.findMany({
-    where,
-    orderBy: { date: "asc" },
+  return api(async () => {
+    const member = await requireMember();
+    const yearParam = request.nextUrl.searchParams.get("year"), year = yearParam ? yearSchema.parse(yearParam) : null;
+    const holidays = await db.holiday.findMany({
+      where: { organizationId: member.organizationId, ...(year ? { date: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } } : {}) },
+      orderBy: { date: "asc" },
+    });
+    return { holidays };
   });
-
-  return NextResponse.json({ holidays });
 }

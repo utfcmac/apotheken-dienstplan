@@ -1,10 +1,10 @@
-import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { addressOf } from "@/lib/client-address";
 import { DEFAULT_ABSENCE_CATEGORIES } from "@/lib/defaults";
 import { regenerateHolidays } from "@/lib/holiday-calendar";
 import { publicLimits, startAttempt } from "@/lib/login-throttle";
+import { hashPassword } from "@/lib/password";
 import { passwordSchema, registrationState } from "@/lib/security";
 import { isSetupCode } from "@/lib/setup";
 
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (!startAttempt(publicLimits("registrieren", addressOf(request)))) throw new ApiError("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", 429);
     const data = await body(request, registerSchema);
     if (needsCode && !isSetupCode(data.setupCode)) throw new ApiError("Der Einrichtungscode stimmt nicht. Er steht im Protokoll des Servers.", 403);
-    const email = data.email.toLowerCase(), passwordHash = await bcrypt.hash(data.password, 12);
+    const email = data.email.toLowerCase(), passwordHash = await hashPassword(data.password);
     const { userId, orgId } = await serial(async (tx) => {
       // Zwei gleichzeitige Einrichtungen: nur eine darf gelten.
       const now = await registrationState(tx);

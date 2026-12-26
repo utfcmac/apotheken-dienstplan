@@ -1,11 +1,14 @@
-/** Sicherheitspruefung vom 25.12.2026: zu jedem Fund ein Test, der den Angriff nachstellt. */
+/** Sicherheitspruefungen vom 25. und 26.12.2026: zu jedem Fund ein Test, der den Angriff nachstellt. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { request as rawRequest } from "node:http";
 import { createConnection } from "node:net";
 import { addDate, berlinDate, validDate } from "../src/lib/berlin";
 import { clientAddress } from "../src/lib/client-address";
 import { attemptSucceeded, loginLimits, startAttempt } from "../src/lib/login-throttle";
+import { isOwnOrigin } from "../src/lib/origin";
+import { leseFerien } from "../src/lib/schulferien";
 import { configProblem } from "../src/lib/setup";
+import { clockEnd } from "../src/lib/time-service";
 import { decode, mails } from "./replacement";
 import type { TestContext } from "./permissions";
 
@@ -44,6 +47,10 @@ export async function securityTests(t: TestContext) {
   const seen = await admin.request(target);
   check(!seen.permissions.admin && !seen.permissions.editContact && !seen.permissions.invite, "administrators get no controls for other administrators");
   check((await owner.request(target)).permissions.admin, "the owner manages administrators");
+  const fresh = (await admin.request("/api/employees", "POST", { employees: [{ firstName: "Nele", lastName: "Neu", email: "nele@dienstplan-test.invalid", role: "ADMIN" }] }, 201)).members[0];
+  await admin.request("/api/employees/" + fresh.id + "/invite", "POST", undefined, 403);
+  check(!(await admin.request("/api/employees/" + fresh.id)).permissions.invite && (await owner.request("/api/employees/" + fresh.id)).permissions.invite, "only the owner invites administrators");
+  check((await owner.request("/api/employees/" + fresh.id + "/invite", "POST")).url.includes("/activate?token="), "the owner gets the invitation link");
   await owner.request(target + "/role", "PATCH", { role: "MANAGER" });
   check((await second.request("/api/messages")).messages.some((m: any) => m.subject === "Deine Rolle wurde geändert"), "people learn about a changed role");
   await owner.request(target + "/role", "PATCH", { role: "ADMIN" });
@@ -80,6 +87,21 @@ export async function securityTests(t: TestContext) {
   await staff.request("/api/time/" + booked.id, "PATCH", { date: addDate(berlinDate(), 3), reason: "Test der Grenze" }, 400);
   const both = await Promise.all([1, 2].map(() => send("/api/time", "POST", staff.cookie(), { type: "MANUAL", userId: users.secMobile.id, date: addDate(past, -1), timeFrom: "08:00", timeTo: "12:00" })));
   check(both.filter((r) => r.status === 201).length === 1, "the same hours cannot be booked twice at once");
+
+  // Vergessene Stempeluhr
+  const at = (day: string, time: string) => new Date(day + "T" + time + ":00+01:00"), clock = { id: "u", organizationId: "o", userId: "p", type: "WATCH", date: new Date("2026-12-01"), timeFrom: "08:00", timeTo: null, startedAt: at("2026-12-01", "08:00"), endedAt: null, breakSeconds: 0, pauseStartedAt: null, durationHours: null, durationMinutes: null };
+  const entry = (day: string, timeFrom: string | null, timeTo: string | null, hours = 0) => ({ ...clock, id: day + timeFrom, type: timeFrom ? "MANUAL" : "MANUAL_DURATION", date: new Date(day), timeFrom, timeTo, startedAt: null, durationHours: hours });
+  const stop = async (now: Date, others: object[] = [], more: object = {}) => { const e = await clockEnd({ timeRecord: { findMany: async () => others } } as any, { ...clock, ...more } as any, now); return { minutes: (e.endedAt.getTime() - clock.startedAt.getTime()) / 60000 - e.breakSeconds / 60, shortened: e.shortened }; };
+  const usual = await stop(at("2026-12-01", "16:30"), [], { breakSeconds: 1800 }), forgotten = await stop(at("2026-12-06", "08:00"));
+  check(usual.minutes === 480 && !usual.shortened, "a normal day counts in full");
+  check(forgotten.minutes === 1439 && forgotten.shortened, "a forgotten clock counts at most one day");
+  check((await stop(at("2026-12-06", "08:00"), [entry("2026-12-02", "07:00", "15:00")])).minutes === 1380 && (await stop(at("2026-12-01", "18:00"), [entry("2026-12-01", "14:00", "18:00")])).minutes === 360, "the clock ends where the next entry begins");
+  check((await stop(at("2026-12-06", "08:00"), [entry("2026-12-01", null, null, 20)])).minutes === 240 && (await stop(at("2026-12-06", "08:00"), [entry("2026-12-01", null, null, 24)])).minutes === 0, "clock and other entries stay within 24 hours a day");
+  check((await stop(at("2026-12-06", "08:00"), [], { pauseStartedAt: at("2026-12-01", "12:00") })).minutes === 240, "a forgotten break does not count as work");
+  await staff.request("/api/time/watch", "POST", { action: "START" });
+  await staff.request("/api/time", "POST", { type: "MANUAL", userId: users.secMobile.id, date: berlinDate(), timeFrom: "00:00", timeTo: "23:59" }, 409);
+  await staff.request("/api/time", "POST", { type: "MANUAL", userId: users.secMobile.id, date: addDate(past, -2), timeFrom: "08:00", timeTo: "12:00" }, 201);
+  check(!(await staff.request("/api/time/watch", "POST", { action: "STOP" })).hint, "clocking out in time needs no hint");
 
   // --- Gruende bleiben im Dienstplan --------------------------------------
   await staff.request("/api/time/" + booked.id, "PATCH", { durationHours: 8, reason: "Geheimgrund Migraene" });
@@ -140,6 +162,15 @@ export async function securityTests(t: TestContext) {
   const plan = (await admin.request("/api/schedules?kw=" + week.weekNumber + "&year=" + week.year + "&standort=" + branch.id)).schedule;
   const shift = (await admin.request("/api/shifts", "POST", { scheduleId: plan.id, dayOfWeek: monday, shiftFrom: "08:00", shiftTo: "12:00", maxEmployees: 1, title: "Offen" })).shifts[0];
   await admin.request("/api/schedules/" + plan.id, "PATCH", { isPublic: true });
+  // Ein Umzug veroeffentlicht nichts, wo das Recht dazu fehlt.
+  const elsewhereBranch = (await admin.request("/api/branches", "POST", { name: "Zweitstandort" })).branch, moved = (await admin.request("/api/shifts", "POST", { scheduleId: plan.id, dayOfWeek: monday, shiftFrom: "14:00", shiftTo: "16:00", maxEmployees: 1 })).shifts[0];
+  const rights = (branchId: string, list: string[]) => admin.request(access, "PUT", { kind: "branch", branchId, rights: list }), planOf = async (branchId: string) => (await admin.request("/api/schedules?kw=" + week.weekNumber + "&year=" + week.year + "&standort=" + branchId)).schedule;
+  await rights(branch.id, ["VIEW_SCHEDULE", "HANDLE_REQUESTS", "REQUEST_SHIFTS", "EDIT_SHIFTS", "PUBLISH_SCHEDULE"]);
+  await rights(elsewhereBranch.id, ["VIEW_SCHEDULE", "EDIT_SHIFTS"]);
+  await manager.request("/api/shifts/" + moved.id, "PATCH", { branchId: elsewhereBranch.id });
+  check((await planOf(elsewhereBranch.id)).isPublic === false, "moving a shift does not publish a plan without the right to publish");
+  await rights(branch.id, ["VIEW_SCHEDULE", "HANDLE_REQUESTS", "REQUEST_SHIFTS"]);
+
   await manager.request("/api/mod-requests", "POST", { shiftId: shift.id });
   const own = (await manager.request("/api/mod-requests")).requests.find((r: any) => r.shift.id === shift.id);
   check(own && !own.can.decide, "managers get no buttons for their own request");
@@ -156,7 +187,9 @@ export async function securityTests(t: TestContext) {
   const phone = await (await send("/api/app/login", "POST", "", { email: users.secMobile.email, password, device: "Test" })).json();
   const { csrfToken } = await staff.request("/api/auth/csrf");
   await fetch(t.base + "/api/auth/signout", { method: "POST", redirect: "manual", headers: { Cookie: staff.cookie(), "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken }) });
-  check((await send("/api/me", "GET", stolen)).status === 401, "a copied login is worthless after signing out");
+  check([307, 401].includes((await send("/api/me", "GET", stolen)).status), "a copied login is worthless after signing out");
+  const renewal = await send("/api/auth/session", "GET", stolen);
+  check(await renewal.json() === null && !renewal.headers.getSetCookie().some((c) => /session-token=[^;]/.test(c)), "a copied login is not renewed after signing out");
   const ics = () => fetch(calendar.url).then((r) => r.status), app = () => send("/api/app/start", "GET", "", undefined, { Authorization: "Bearer " + phone.token }).then((r) => r.status);
   check(await ics() === 200 && await app() === 200, "signing out in one browser keeps the phone and the calendar");
   await admin.request("/api/employees/" + users.secMobile.memberId, "PATCH", { isActive: false });
@@ -178,4 +211,30 @@ export async function securityTests(t: TestContext) {
   check(await status({ "Content-Length": String(3 * 1024 * 1024) }, []) === 413 && await status({ "Transfer-Encoding": "chunked" }, ["{}"]) === 411, "oversized requests are refused before they are read");
   const flood = await Promise.all(Array.from({ length: 25 }, () => send("/api/auth/activate", "POST", "", { token: crypto.randomUUID(), password })));
   check(flood.some((r) => r.status === 429), "invented links are limited per address");
+
+  // --- Fremde Seiten ------------------------------------------------------
+  const page = { host: "plan.example.org" };
+  check(isOwnOrigin(page, []) && isOwnOrigin({ ...page, origin: "https://plan.example.org" }, []) && isOwnOrigin({ host: "app:3000", origin: "https://plan.example.org" }, ["https://plan.example.org"]), "own pages and the app may write");
+  check(!isOwnOrigin({ ...page, origin: "https://shop.example.org" }, []) && !isOwnOrigin({ ...page, origin: "null" }, []) && !isOwnOrigin({ ...page, "sec-fetch-site": "same-site" }, []), "neighbouring sites may not");
+  const slot = { date: addDate(berlinDate(), 3), timeFrom: "08:00", timeTo: "09:00", available: true };
+  check((await send("/api/availability", "POST", manager.cookie(), slot, { Origin: "http://127.0.0.1:9999", "Content-Type": "text/plain" })).status === 403, "changes from another origin are refused");
+  check((await send("/api/availability", "POST", manager.cookie(), slot, { Origin: t.base })).status < 300, "changes from the own origin work");
+  const upgrade = (origin: string) => raw(`GET /api/ws/?EIO=4&transport=websocket HTTP/1.1\r\nHost: ${hostname}:${port}\r\nOrigin: ${origin}\r\nCookie: ${manager.cookie()}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
+  const [strange, known] = await Promise.all([upgrade("https://boese.example"), upgrade(t.base)]);
+  check(!strange.includes(" 101 ") && known.includes(" 101 "), "live updates only for own pages");
+  const dotted = await send("/employees/a.b", "GET", manager.cookie()), icons = await Promise.all(["/sw.js", "/icon-192.png", "/icon.svg", "/manifest.webmanifest"].map((p) => send(p, "GET")));
+  check(dotted.headers.get("content-security-policy")?.includes("nonce-") && icons.every((r) => r.status === 200), "pages with a dot carry the policy, icons need no login");
+
+  // --- Mengen und unsinnige Eingaben --------------------------------------
+  await manager.request("/api/absences", "POST", { userId: users.secManager.id, categoryId, dateFrom: from, dateTo: from }, 201);
+  await manager.request("/api/absences", "POST", { userId: users.secManager.id, categoryId, dateFrom: from, dateTo: from }, 409);
+  const many = [];
+  for (let i = 0; i < 62; i++) many.push((await send("/api/messages", "POST", manager.cookie(), { subject: "Test", body: "Test", recipientIds: [users.secAdmin.id] })).status);
+  check(many.filter((s) => s === 201).length === 60 && many.at(-1) === 429, "messages are limited per person and hour");
+  for (const path of ["/api/absences?year=99999999", "/api/holidays?year=99999999", "/api/employees?role=x", "/api/employees?search=%00"]) await admin.request(path, "GET", undefined, 400);
+  await manager.request("/api/availability", "POST", { ...slot, note: "a\u0000b" }, 400);
+  const year = { startDate: "2027-01-01", endDate: "2027-01-02", type: "School", name: [{ language: "DE", text: "Ferien" }] };
+  let refused = false;
+  try { leseFerien(Array(501).fill(year)); } catch { refused = true; }
+  check(refused && leseFerien([year]).length === 1, "an endless list of holidays is refused");
 }

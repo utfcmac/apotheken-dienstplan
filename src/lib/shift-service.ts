@@ -4,7 +4,7 @@ import { ApiError } from "./errors";
 import { timeSchema } from "./api";
 import { loadObstacles, notify, shiftInclude, shiftText } from "./planning";
 import { isoWeek, weekDate, addDate, shiftRange } from "./berlin";
-import { assertCan, branchHolders, type Access } from "./access";
+import { assertCan, branchHolders, can, type Access } from "./access";
 import { sprungziel } from "./sprungziele";
 
 type Tx = Prisma.TransactionClient;
@@ -81,7 +81,7 @@ export async function updateShift(tx: Tx, a: Access, id: string, data: z.output<
     // Umzug an einen anderen Standort: Recht an beiden Standorten, gleiche Woche.
     if (!branchId) throw new ApiError("Eine Schicht braucht einen Standort.", 400);
     const target = await plannableBranch(tx, a, branchId);
-    schedule = await ensureSchedule(tx, a.orgId, target.id, existing.schedule, existing.schedule);
+    schedule = await ensureSchedule(tx, a.orgId, target.id, existing.schedule, { ...existing.schedule, isPublic: existing.schedule.isPublic && can(a, "PUBLISH_SCHEDULE", target.id) });
   }
   const effective = { ...existing, ...fields, scheduleId: schedule.id, schedule };
   if (effective.shiftFrom === effective.shiftTo && effective.kind !== "NIGHT_DUTY") throw new ApiError(SAME_TIME);

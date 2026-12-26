@@ -6,6 +6,7 @@ import { issueInput, issueSelect } from "@/lib/issues";
 import { notify } from "@/lib/planning";
 import { berlinDate } from "@/lib/berlin";
 import { sprungziel } from "@/lib/sprungziele";
+import { requirePace } from "@/lib/login-throttle";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -38,6 +39,7 @@ export async function POST(request: Request, context: Context) {
     const assignees = await issueAssignees(a.orgId, branch.id);
     const assignee = data.assigneeMemberId ? assignees.find((x) => x.memberId === data.assigneeMemberId) : null;
     if (data.assigneeMemberId && !assignee) throw new ApiError("Diese Person ist für den Standort nicht zuständig.", 400);
+    requirePace("antrag", a.userId);
     const issue = await db.$transaction(async (tx) => {
       const created = await tx.branchIssue.create({ data: { organizationId: a.orgId, branchId: branch.id, title: data.title, description: data.description, assigneeMemberId: assignee?.memberId ?? null, createdById: a.userId }, select: issueSelect });
       if (assignee) {

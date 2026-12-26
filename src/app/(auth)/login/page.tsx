@@ -27,7 +27,7 @@ export default function LoginPage() {
     });
 
     if (result?.error) {
-      setError("Ungültige Anmeldedaten");
+      setError(result.code === "ausgelastet" ? "Der Server ist gerade ausgelastet. Bitte in einer Minute erneut versuchen." : "Ungültige Anmeldedaten");
       setLoading(false);
     } else {
       router.push(zielNachAnmeldung(window.location.search, window.location.hash));

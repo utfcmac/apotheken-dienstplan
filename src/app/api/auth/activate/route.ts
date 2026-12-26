@@ -1,5 +1,4 @@
 import { z } from "zod";
-import bcrypt from "bcryptjs";
 import type { Prisma } from "@prisma/client";
 import { endAllAccess, linkHash } from "@/lib/access-end";
 import { api, body, serial, ApiError } from "@/lib/api";
@@ -7,6 +6,7 @@ import { addressOf } from "@/lib/client-address";
 import { db } from "@/lib/db";
 import { refreshRealtime } from "@/lib/emit";
 import { publicLimits, startAttempt } from "@/lib/login-throttle";
+import { hashPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/security-shared";
 
 /** Passwort ueber einen Einladungs- oder Ruecksetzlink festlegen. Der Link gilt genau einmal. */
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     };
     // Erst der Link, dann das rechenintensive Passwort: Erfundene Links kosten so fast nichts.
     await invited(db);
-    const hash = await bcrypt.hash(data.password, 12);
+    const hash = await hashPassword(data.password);
     const userId = await serial(async (tx) => {
       const m = await invited(tx);
       // Eine Einladung darf das Passwort eines anderswo schon aktiven Kontos nicht aendern.

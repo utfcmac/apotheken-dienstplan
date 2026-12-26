@@ -12,10 +12,16 @@ export async function requireMember() {
   if (!member) throw new ApiError("Bitte erneut anmelden.", 401);
   return member;
 }
+/** Ein Null-Zeichen kann die Datenbank nicht speichern. */
+function printable(_key: string, value: unknown) {
+  if (typeof value === "string" && value.includes("\0")) throw new ApiError("Der Text enthält ein unzulässiges Zeichen.");
+  return value;
+}
+export async function readJson(request: Request): Promise<unknown> {
+  try { return JSON.parse(await request.text(), printable); } catch (error) { throw error instanceof ApiError ? error : new ApiError("Ungültige Anfrage."); }
+}
 export async function body<T extends z.ZodType>(request: Request, schema: T): Promise<z.output<T>> {
-  let input: unknown;
-  try { input = await request.json(); } catch { throw new ApiError("Ungültige Anfrage."); }
-  return schema.parse(input);
+  return schema.parse(await readJson(request));
 }
 export async function api(work: () => Promise<unknown>) {
   try {
@@ -49,4 +55,6 @@ export async function serial<T>(work: (tx: Prisma.TransactionClient) => Promise<
     }
   }
 }
+/** Jahr aus der Adresse. */
+export const yearSchema = z.coerce.number().int().min(2000).max(2100);
 export const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Zeit bitte als HH:mm eingeben.");

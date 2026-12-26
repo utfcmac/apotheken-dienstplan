@@ -1,12 +1,13 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { api, body, ApiError } from "@/lib/api";
+import { api, body, serial, ApiError, yearSchema } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canStaff, requireAccess, staffHolders, staffIds } from "@/lib/access";
 import { validDate } from "@/lib/berlin";
 import { notify } from "@/lib/planning";
 import { affectedShifts, germanSpan, requireSpan } from "@/lib/absence-impact";
 import { sprungziel } from "@/lib/sprungziele";
+import { requirePace } from "@/lib/login-throttle";
 
 const include = {
   user: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
@@ -27,8 +28,8 @@ export async function GET(request: NextRequest) {
     const userIds = active.map((m) => m.userId);
     const where: Record<string, unknown> = { category: { organizationId: a.orgId }, userId: { in: userIds } };
     const yearParam = searchParams.get("year"), monthParam = searchParams.get("month");
-    if (yearParam && !Number.isNaN(parseInt(yearParam, 10))) {
-      const year = parseInt(yearParam, 10);
+    if (yearParam) {
+      const year = yearSchema.parse(yearParam);
       where.dateFrom = { lte: new Date(`${year}-12-31`) };
       where.dateTo = { gte: new Date(`${year}-01-01`) };
     } else if (monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam)) {
@@ -80,8 +81,11 @@ export async function POST(request: NextRequest) {
     const category = await db.absenceCategory.findFirst({ where: { id: data.categoryId, organizationId: a.orgId } });
     if (!category) throw new ApiError("Kategorie nicht gefunden.", 404);
     requireSpan(data.dateFrom, data.dateTo);
-    const absence = await db.$transaction(async (tx) => {
-      const created = await tx.absence.create({ data: { userId: data.userId, categoryId: data.categoryId, dateFrom: new Date(data.dateFrom), dateTo: new Date(data.dateTo), note: data.note || null, status }, include });
+    if (status === "PENDING") requirePace("antrag", a.userId);
+    const absence = await serial(async (tx) => {
+      const same = { userId: data.userId, categoryId: data.categoryId, dateFrom: new Date(data.dateFrom), dateTo: new Date(data.dateTo) };
+      if (await tx.absence.findFirst({ where: { ...same, status: { not: "DECLINED" } } })) throw new ApiError("Genau diese Abwesenheit ist schon eingetragen.", 409);
+      const created = await tx.absence.create({ data: { ...same, note: data.note || null, status }, include });
       const recipients = status === "PENDING" ? await staffHolders(tx, a.orgId, data.userId, "MANAGE_ABSENCES") : [data.userId];
       await notify(tx, a.orgId, a.userId, recipients, status === "PENDING" ? "Neuer Abwesenheitsantrag" : "Abwesenheit genehmigt", germanSpan(data.dateFrom, data.dateTo) + " · " + category.name, undefined, { teaser: germanSpan(data.dateFrom, data.dateTo), link: sprungziel.abwesenheit(created) });
       return created;
