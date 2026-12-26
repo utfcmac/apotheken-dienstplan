@@ -1,5 +1,6 @@
 package de.apothekendienstplan.app
 
+import androidx.lifecycle.viewModelScope
 import de.apothekendienstplan.app.data.PushConfig
 import de.apothekendienstplan.app.data.PushException
 import de.apothekendienstplan.app.data.Server
@@ -7,7 +8,9 @@ import de.apothekendienstplan.app.data.Stamp
 import de.apothekendienstplan.app.data.Vault
 import de.apothekendienstplan.app.push.PushGate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -52,10 +55,17 @@ class ModelTest {
     private val gate = FakeGate()
     private val plan = """{"firstName":"Max","organization":"Muster-Apotheke","shifts":[{"id":"s1","date":"2099-01-05","from":"08:00","to":"16:00","confirmed":false}]}"""
     private fun answer(body: String, code: Int = 200) = web.enqueue(MockResponse.Builder().code(code).setHeader("Content-Type", "application/json").body(body).build())
-    private fun model() = MainViewModel(Server(), vault, gate, allowHttp = true, probeWait = 10)
+    private val models = mutableListOf<MainViewModel>()
+    private fun model() = MainViewModel(Server(), vault, gate, allowHttp = true, probeWait = 10).also { models += it }
 
     @Before fun open() { Dispatchers.setMain(Dispatchers.Unconfined); web.start() }
-    @After fun close() { web.close(); Dispatchers.resetMain() }
+    // Erst wenn keine Anfrage mehr laeuft, darf der Test-Dispatcher weg. Sonst scheitert der Test je nach Tempo des Rechners.
+    @After fun close() {
+        models.forEach { it.viewModelScope.cancel() }
+        web.close()
+        runBlocking { models.forEach { it.viewModelScope.coroutineContext.job.join() } }
+        Dispatchers.resetMain()
+    }
 
     private suspend fun signedIn(): MainViewModel {
         answer("""{"token":"geheim"}"""); answer(plan)
