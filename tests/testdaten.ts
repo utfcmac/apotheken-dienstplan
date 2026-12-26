@@ -1,0 +1,112 @@
+/** Testdaten (prisma/testdaten.ts): ergaenzen nur, laufen einmal, verschicken nichts und passen zu den Planungsregeln. */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { addDate, isoWeek, shiftRange } from "../src/lib/berlin";
+import { messageNumber } from "../src/lib/contacts";
+import { assignmentObstacles, loadAssignmentData } from "../src/lib/planning";
+import { pruefeAdresse, testdaten } from "../prisma/testdaten";
+
+const PORT = 55441;
+/** Fester Tag: Wie viele Anfragen entstehen, haengt vom Kalender ab. */
+const HEUTE = "2026-12-26";
+
+export async function testdatenTests(migrations: string[]) {
+  let n = 0;
+  const ok = (value: unknown, message: string) => { assert.ok(value, message); n++; console.log("PASS: " + message); };
+  for (const url of [undefined, "", "postgresql://a:b@postgres:5432/dienstplan", "postgresql://a:b@localhost.example.org/x", "postgresql://a:b@192.168.1.5/x"]) assert.throws(() => pruefeAdresse(url));
+  pruefeAdresse("postgresql://a:b@127.0.0.1:17115/dienstplan");
+  ok(true, "sample data only runs against a database on this machine");
+
+  const sql = new PGlite();
+  for (const m of migrations) await sql.exec(m);
+  const socket = new PGLiteSocketServer({ db: sql, host: "127.0.0.1", port: PORT });
+  await socket.start();
+  const url = `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`;
+  const connect = () => new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max: 1 }) });
+  let db = connect();
+  try {
+    const real = await db.organization.create({ data: { name: "Echte Apotheke" } });
+    await assert.rejects(testdaten(db, { schreiben: true, passwort: "x", heute: HEUTE }), /nicht die erfundene/);
+    await db.organization.delete({ where: { id: real.id } });
+    ok(await db.user.count() === 0, "any other pharmacy is refused and stays untouched");
+    await db.$disconnect();
+
+    const seed = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "prisma/seed.ts"], { env: { ...process.env, DATABASE_URL: url, DEMO_PASSWORD: "Demo-nur-fuer-tests-1a" }, stdio: "ignore" });
+    assert.equal((await once(seed, "exit"))[0], 0);
+    db = connect();
+
+    // Eigene Eintraege, wie sie beim Ausprobieren entstehen.
+    const org = await db.organization.findFirstOrThrow({ include: { branches: true, absenceCategories: true } }), heute = HEUTE;
+    const [tom, lea] = await Promise.all(["tom", "lea"].map((x) => db.user.findUniqueOrThrow({ where: { email: x + "@example.org" } })));
+    await db.user.update({ where: { id: lea.id }, data: { mobile: "0171 3920099" } });
+    const woche = isoWeek(addDate(heute, 7)), eigenerTag = addDate(heute, 20);
+    await db.schedule.create({ data: { organizationId: org.id, branchId: org.branches[0].id, ...woche, isPublic: true, shifts: { create: { requiredQualifications: ["Apotheker"], dayOfWeek: 1, shiftFrom: "09:00", shiftTo: "12:00", title: "Eigene Schicht", bookings: { create: { userId: tom.id } } } } } });
+    await db.absence.create({ data: { userId: lea.id, categoryId: org.absenceCategories.find((c) => c.name === "Urlaub")!.id, dateFrom: new Date(eigenerTag), dateTo: new Date(addDate(eigenerTag, 9)), note: "Eigener Urlaub" } });
+    await db.timeRecord.create({ data: { userId: tom.id, organizationId: org.id, date: new Date(addDate(heute, -3)), type: "MANUAL", timeFrom: "08:00", timeTo: "12:00" } });
+    await db.timeSettings.create({ data: { organizationId: org.id, balanceSource: "PLANNED" } });
+    await db.organizationMember.updateMany({ where: { userId: lea.id }, data: { balanceStart: new Date("2026-12-01"), balanceStartMinutes: 300 } });
+
+    const tables = (await sql.query<{ t: string }>("SELECT table_name AS t FROM information_schema.tables WHERE table_schema = 'public'")).rows.map((r) => r.t);
+    const all = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await sql.query<{ x: string }>(`SELECT to_jsonb(r)::text AS x FROM "${t}" r`)).rows.map((r) => r.x)]))) as Record<string, string[]>;
+    const before = await all();
+    const preview = await testdaten(db, { schreiben: false, passwort: "x", heute: HEUTE });
+    assert.deepEqual(await all(), before);
+    ok(preview.neu && preview.bericht.length > 5, "the preview changes nothing");
+
+    const run = await testdaten(db, { schreiben: true, passwort: "Demo-nur-fuer-tests-1a", heute: HEUTE }), after = await all();
+    assert.deepEqual(run.bericht, preview.bericht);
+    const filled: string[] = [];
+    for (const t of tables) {
+      const now = new Set(after[t]);
+      for (const row of before[t].filter((x) => !now.has(x)).map((x) => JSON.parse(x) as Record<string, unknown>)) {
+        const next = after[t].map((x) => JSON.parse(x) as Record<string, unknown>).find((x) => x.id === row.id);
+        assert.ok(next, "deleted from " + t);
+        for (const k of Object.keys(row).filter((k) => k !== "updatedAt" && JSON.stringify(row[k]) !== JSON.stringify(next[k]))) { assert.equal(row[k], null, t + "." + k); filled.push(k); }
+      }
+    }
+    const leaNow = await db.user.findUniqueOrThrow({ where: { id: lea.id }, include: { memberships: true } });
+    ok([...new Set(filled)].sort().join() === "balanceStart,mobile" && leaNow.mobile === "0171 3920099" && leaNow.memberships[0].balanceStartMinutes === 300, "existing entries stay exactly as they were, only empty numbers and account starts are filled");
+    const inWoche = await db.shift.findMany({ where: { schedule: woche } });
+    ok(inWoche.length === 5 && inWoche.filter((s) => !s.id.startsWith("testdaten-")).length === 1, "a week that already has a plan only gets a few extra shifts");
+    assert.deepEqual((await testdaten(db, { schreiben: true, passwort: "x", heute: HEUTE })).neu, false);
+    assert.deepEqual(await all(), after);
+    ok(true, "a second run changes nothing");
+
+    ok(await db.message.count() > 10 && await db.messageRecipient.count({ where: { deliveredAt: null } }) === 0, "no message is left for e-mail or push");
+    const people = await db.user.findMany();
+    ok(people.length === 15 && people.every((p) => p.email.endsWith("@example.org") && (p.mobile || p.phone) && (!p.mobile || /^0171 39200\d\d$/.test(p.mobile)) && (!p.phone || /^040 66969\d{3}$/.test(p.phone))), "only invented people with reserved addresses and phone numbers");
+    ok(await db.appSession.count() + await db.pushDevice.count() === 0, "no devices are registered");
+
+    const shifts = await db.shift.findMany({ include: { schedule: true, bookings: true, offers: true, modRequests: true } });
+    const data = await loadAssignmentData(db, org.id, shifts, people.map((p) => p.id)), odd: string[] = [];
+    let away = 0, absent = 0;
+    for (const s of shifts) {
+      if (s.bookings.length > s.maxEmployees) odd.push("overbooked " + s.id);
+      for (const b of s.bookings) for (const o of assignmentObstacles(data, s, b.userId)) {
+        if (o.kind === "absent" && o.category === "Krank") absent++;
+        else if (o.kind === "away" && b.stepsIn) away++;
+        else odd.push(`${shiftRange(s).date} ${o.text}`);
+      }
+      for (const userId of [...s.offers.filter((o) => o.state === "OPEN").map((o) => o.userId), ...s.modRequests.filter((r) => r.state === "OPEN").map((r) => (r.kind === "TAKEOVER" ? r.userId : r.targetUserId)).filter((x): x is string => !!x)])
+        for (const o of assignmentObstacles(data, s, userId)) odd.push(`request ${shiftRange(s).date} ${o.text}`);
+    }
+    assert.deepEqual(odd, []);
+    ok(absent > 0 && away === 1, "everyone fits their shifts except for sick leave and one agreed stand-in");
+    // Ersatz suchen: In den naechsten Tagen gibt es fuer jeden fehlenden Platz jemanden, den man anrufen oder anschreiben kann.
+    const gaps = shifts.filter((s) => { const d = shiftRange(s).date; return d > heute && d <= addDate(heute, 7) && (s.bookings.length < s.maxEmployees || s.bookings.some((b) => assignmentObstacles(data, s, b.userId).some((o) => o.kind === "absent"))); });
+    const reach = (s: (typeof shifts)[number]) => people.filter((p) => !s.bookings.some((b) => b.userId === p.id) && !assignmentObstacles(data, s, p.id).length && messageNumber(p));
+    const own = shifts.find((s) => s.title === "Eigene Schicht")!;
+    ok(gaps.length >= 4 && gaps.every((s) => reach(s).length > 0) && reach(own).length > 0, "for every gap in the next days someone suitable can be called or messaged");
+    ok(await db.shiftOffer.count({ where: { state: "OPEN" } }) > 0 && await db.modRequest.count({ where: { state: "OPEN" } }) > 3 && await db.absence.count({ where: { status: "PENDING" } }) > 4, "there are open requests to decide");
+    console.log(`PASS: Testdaten (${n} checks)`);
+  } finally {
+    await db.$disconnect();
+    await socket.stop();
+    await sql.close();
+  }
+}

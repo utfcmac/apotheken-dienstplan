@@ -20,6 +20,7 @@ import { steppingInTests } from "./stepping-in";
 import { securityTests } from "./security";
 import { staffingRuleTests, staffingTests } from "./staffing";
 import { ferienEnv, schulferienRuleTests, schulferienTests, startFerien } from "./schulferien";
+import { testdatenTests } from "./testdaten";
 
 async function main() {
 await ruleTests();
@@ -27,8 +28,10 @@ staffingRuleTests();
 schulferienRuleTests();
 const sql = new PGlite();
 const migrations = (await readdir("prisma/migrations")).filter(x => /^\d/.test(x)).sort();
-for (const migration of migrations) await sql.exec(await readFile("prisma/migrations/" + migration + "/migration.sql", "utf8"));
+const migrationSql = await Promise.all(migrations.map(migration => readFile("prisma/migrations/" + migration + "/migration.sql", "utf8")));
+for (const migration of migrationSql) await sql.exec(migration);
 console.log("PASS: all migrations on PostgreSQL");
+await testdatenTests(migrationSql);
 const socket = new PGLiteSocketServer({ db: sql, host: "127.0.0.1", port: 55439 });
 await socket.start();
 const url = "postgresql://postgres:postgres@127.0.0.1:55439/postgres";

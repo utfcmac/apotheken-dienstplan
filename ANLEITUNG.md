@@ -17,6 +17,19 @@ scripts/lokal-server.sh
 - Danach **http://localhost:17114** öffnen und als `ina@example.org` (Leitung) oder `tom@example.org` (Mitarbeiter) anmelden. Das gemeinsame Passwort steht als `DEMO_PASSWORD` in der Datei `.env`, die beim ersten Start entsteht.
 - Der Server ist nur auf diesem Rechner erreichbar. Beenden mit Strg+C, die Datenbank läuft weiter und behält ihre Daten: `docker stop dienstplan-lokal-db` hält auch sie an.
 
+**Mehr Testdaten:** weitere erfundene Personen, Dienstpläne für acht Wochen zurück und acht voraus, Urlaub, Krankheit, Anträge, Arbeitszeiten und Nachrichten.
+```
+npm run db:testdaten                      # zeigt nur, was dazukäme
+npm run db:testdaten -- --einspielen      # spielt es ein
+```
+- Vorhandene Einträge bleiben, wie sie sind. Ausgefüllt werden nur leere Felder: Handynummer und Beginn des Stundenkontos.
+- Wochen, für die es schon einen Plan gibt, lässt der Befehl aus. Nur in den nächsten zehn Tagen kommen dort bis zu vier Schichten dazu, damit sich die Ersatzsuche mit Anrufen und WhatsApp ausprobieren lässt. Die Rufnummern sind für Film und Fernsehen reserviert und gehören niemandem.
+- Er läuft einmal. Ein zweiter Aufruf ändert nichts.
+- Es gehen keine E-Mails und keine Benachrichtigungen hinaus.
+- Er läuft nur mit der Beispielapotheke auf diesem Rechner. In jedem anderen Betrieb bricht er ab.
+- Rückgängig machen geht nur mit einer Sicherung, also vorher eine ziehen.
+- Die neuen Personen melden sich mit demselben Passwort an, zum Beispiel `clara@example.org` als Managerin.
+
 **Android-App im Emulator:**
 ```
 scripts/lokal-app.sh

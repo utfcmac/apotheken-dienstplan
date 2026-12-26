@@ -36,6 +36,7 @@ npm run dev
 
 | Befehl | Zweck |
 |---|---|
+| `npm run db:testdaten` | Zeigt, welche weiteren Testdaten zur Beispielapotheke dazukämen; mit `-- --einspielen` schreibt es sie |
 | `npm test` | Tests mit flüchtiger Datenbank, rührt keine echten Daten an |
 | `npm run typecheck` | Typprüfung |
 | `npm run lint` | Codeprüfung |
