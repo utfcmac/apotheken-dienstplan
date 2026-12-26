@@ -87,7 +87,7 @@ export async function PUT(request: Request, context: Context) {
         });
         return { rights };
       }
-      if (target.role !== "MANAGER") throw new ApiError("Mitarbeitende können nur Managern zugeordnet werden.", 400);
+      if (target.role !== "MANAGER") throw new ApiError("Mitarbeiter können nur Managern zugeordnet werden.", 400);
       const employee = await tx.organizationMember.findFirst({ where: { id: data.memberId, organizationId: a.orgId }, select: { id: true, role: true, user: { select: { firstName: true, lastName: true } } } });
       if (!employee) throw new ApiError("Person nicht gefunden.", 404);
       if (employee.id === target.id) throw new ApiError("Eine Person kann sich nicht selbst zugeordnet werden.", 400);

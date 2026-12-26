@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 /**
  * Personalliste. Admins sehen alle, Manager nur ihnen ausdruecklich
  * zugeordnete Personen - Kontaktdaten nur mit "Personalprofil ansehen".
- * Mitarbeitende haben keine Personalliste.
+ * Mitarbeiter haben keine Personalliste.
  */
 export async function GET(request: NextRequest) {
   return api(async () => {

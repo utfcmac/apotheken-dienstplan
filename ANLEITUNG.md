@@ -29,7 +29,7 @@ npm run db:testdaten -- --einspielen      # spielt es ein
 - Es gehen keine E-Mails und keine Benachrichtigungen hinaus.
 - Er läuft nur mit der Beispielapotheke auf diesem Rechner. In jedem anderen Betrieb bricht er ab.
 - Rückgängig machen geht nur mit einer Sicherung, also vorher eine ziehen.
-- Die neuen Personen melden sich mit demselben Passwort an, zum Beispiel `clara@example.org` als Managerin.
+- Die neuen Personen melden sich mit demselben Passwort an, zum Beispiel `clara@example.org` mit der Rolle Manager.
 
 **Android-App im Emulator:**
 ```
@@ -48,14 +48,14 @@ scripts/lokal-app.sh
 5. **Mitarbeiter** anlegen, Einladungslinks weitergeben und je Person Qualifikation, Vertragszeit mit Arbeitstagen, Urlaubsanspruch und Anfangsstand des Stundenkontos hinterlegen.
    - **Kontaktdaten:** Im Profil gibt es feste Felder für Handy und Telefon und unter **Weitere Angabe** beliebige weitere, zum Beispiel einen Notfallkontakt. Eintragen kann sie die Person selbst (Menü oben rechts oder unten links beim eigenen Namen → **Meine Kontaktdaten**) oder die Administration. Sehen können sie außerdem Manager mit dem Recht „Personalprofil ansehen“. Weitere Angaben erscheinen nie in der Ersatzsuche.
 
-Mitarbeitende sehen ihre eigenen Schichten, Zeiten und Abwesenheiten. Dazu können sie offene Schichten und Tauschangebote an ihrem Standort sehen und anfragen, ohne Namen anderer. Ihr Standort ist der einzige des Betriebs, bei mehreren der, an dem sie zuerst eingeteilt werden. Diese Freigabe lässt sich einzeln entziehen und bleibt dann entzogen. Alle Freigaben stehen auf der Seite der jeweiligen Person.
+Mitarbeiter sehen ihre eigenen Schichten, Zeiten und Abwesenheiten. Dazu können sie offene Schichten und Tauschangebote an ihrem Standort sehen und anfragen, ohne Namen anderer. Ihr Standort ist der einzige des Betriebs, bei mehreren der, an dem sie zuerst eingeteilt werden. Diese Freigabe lässt sich einzeln entziehen und bleibt dann entzogen. Alle Freigaben stehen auf der Seite der jeweiligen Person.
 
 ## Dienstplan erstellen
 1. Eine typische Woche anlegen. Verlangt eine Schicht eine Qualifikation, gilt sie für alle Plätze dieser Schicht.
 2. **Automatisch besetzen** macht einen Vorschlag für offene Plätze und für Schichten, in denen jemand ausfällt („statt …“); einzelne Zeilen lassen sich abwählen.
 3. Hinweise über dem Plan prüfen: fehlende Mindestbesetzung, Ruhezeit unter 11 Stunden, mehr als 10 Stunden am Tag oder 48 in der Woche, fehlende Pausen, Überschreitung der Vertragszeit. Hinweise blockieren nichts.
    - **Personen vor Ort:** Über den Schichten jedes Tages zeigt eine Kurve, wie viele Leute wann da sind. Rot schraffiert heißt: Mindestbesetzung nicht erreicht, die gestrichelte Linie ist die Mindestzahl aller Personen. Ein Klick öffnet den Tag mit einem Balken je Person und dem Weg zu „Wer kann?“. Im Monatsplan steht dieselbe Kurve als flaches Band. Die Linie braucht unter **Standorte** eine Regel mit leerer Qualifikation, zum Beispiel „mindestens 3“. Pausen haben im Plan keine Uhrzeit und sind nicht abgezogen.
-4. **Woche kopieren** übernimmt die Woche in kommende Wochen, auch im Wechsel. Danach **Veröffentlichen**: Alle Eingeteilten bekommen eine Nachricht.
+4. **Woche kopieren** übernimmt die Woche in kommende Wochen, auch im Wechsel. Danach **Veröffentlichen**: Alle eingeteilten Mitarbeiter bekommen eine Nachricht.
 
 Ein **Notdienst** darf 24 Stunden dauern (gleicher Beginn und gleiches Ende). Wie viele Stunden davon auf das Konto zählen, steht in der Schicht.
 
@@ -85,7 +85,7 @@ Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-
 
 ## Urlaub
 - Beim Eintragen und Genehmigen steht, ob die Mindestbesetzung noch reicht, welche Schichten betroffen sind, wer gleichzeitig fehlt und wie viel Urlaub übrig bleibt. Es wird gewarnt, nicht blockiert.
-- **Abwesenheiten → Monat, Quartal und Jahr** zeigen das Team mit Feiertagen, Schulferien, Urlaubssperren und Resturlaub, im Monat mit einer Spalte je Tag. Mitarbeitende sehen dort nur sich selbst.
+- **Abwesenheiten → Monat, Quartal und Jahr** zeigen das Team mit Feiertagen, Schulferien, Urlaubssperren und Resturlaub, im Monat mit einer Spalte je Tag. Mitarbeiter sehen dort nur sich selbst.
 - In Monat und Quartal öffnet ein Klick auf einen freien Tag das Formular mit Person und Datum. Ein Klick auf einen Balken öffnet den Eintrag.
 - Urlaubssperren stehen unter **Einstellungen → Abwesenheiten**.
 - **Schulferien** erscheinen je Bundesland als Zeile (zum Beispiel HH, SH, NI) unter Abwesenheiten (Monat, Quartal, Jahr), nicht im Dienstplan. Das Bundesland der Feiertage ist immer dabei, bis zu vier weitere lassen sich dazu wählen. Feiertage und Sollstunden richten sich nur nach dem Bundesland der Feiertage.
@@ -103,7 +103,7 @@ Jede Person stellt das selbst ein: unten auf den eigenen Namen, dann **Benachric
 Gründe von Abwesenheiten und Zeitkorrekturen und Inhalte persönlicher Nachrichten verlassen den Dienstplan dabei nicht.
 
 ## Android-App
-Mitarbeitende können in der App:
+Mitarbeiter können in der App:
 - ihre veröffentlichten Schichten der nächsten 60 Tage sehen (auch ohne Netz) und bestätigen,
 - auf „Kannst du einspringen?“ antworten; eine Zusage teilt sofort ein,
 - unter **Abwesenheit** Urlaub, Krankheit und anderes melden, offene Einträge zurückziehen und den Resturlaub sehen,
@@ -132,7 +132,7 @@ Titel und Text sind verschlüsselt, den Schlüssel kennen nur der Server und das
 
 ## Über- und Minusstunden ohne Stempeln
 Dafür unter **Einstellungen → Stundenkonto** den „Veröffentlichten Dienstplan“ wählen. Der Plan gilt dann als geleistet, erfasste Zeiten zählen nicht mit.
-1. Mitarbeitende melden Abweichungen unter **Zeiterfassung → Stundenabweichung melden** oder in der App unter **Stunden**: Tag, Dauer, Grund und ob sie länger oder kürzer gearbeitet haben.
+1. Mitarbeiter melden Abweichungen unter **Zeiterfassung → Stundenabweichung melden** oder in der App unter **Stunden**: Tag, Dauer, Grund und ob sie länger oder kürzer gearbeitet haben.
 2. Die Leitung entscheidet unter **Heute → Anträge bearbeiten**. Erst eine genehmigte Meldung ändert das Stundenkonto.
 3. Die Leitung kann Stunden auch direkt eintragen: **Mitarbeiter → Person → Stunden eintragen**, zum Beispiel für ausgezahlte Überstunden.
 
