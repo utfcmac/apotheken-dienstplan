@@ -32,6 +32,7 @@ scripts/lokal-app.sh
 3. **Einstellungen → Stundenkonto:** festlegen, ob erfasste Zeiten oder der Dienstplan zählen.
 4. **Standorte:** Öffnungszeiten und Mindestbesetzung eintragen. „Mindestens 1 Apotheker“ ist vorbelegt.
 5. **Mitarbeiter** anlegen, Einladungslinks weitergeben und je Person Qualifikation, Vertragszeit mit Arbeitstagen, Urlaubsanspruch und Anfangsstand des Stundenkontos hinterlegen.
+   - **Kontaktdaten:** Im Profil gibt es feste Felder für Handy und Telefon und unter **Weitere Angabe** beliebige weitere, zum Beispiel einen Notfallkontakt. Eintragen kann sie die Person selbst (Menü oben rechts oder unten links beim eigenen Namen → **Meine Kontaktdaten**) oder die Administration. Sehen können sie außerdem Manager mit dem Recht „Personalprofil ansehen“. Weitere Angaben erscheinen nie in der Ersatzsuche.
 
 Mitarbeitende sehen ihre eigenen Schichten, Zeiten und Abwesenheiten. Dazu können sie offene Schichten und Tauschangebote an ihrem Standort sehen und anfragen, ohne Namen anderer. Ihr Standort ist der einzige des Betriebs, bei mehreren der, an dem sie zuerst eingeteilt werden. Diese Freigabe lässt sich einzeln entziehen und bleibt dann entzogen. Alle Freigaben stehen auf der Seite der jeweiligen Person.
 
@@ -58,6 +59,8 @@ Schichten, in denen jemand ausfällt, zählen nicht zu den Stunden der Person. B
 Bei mehreren Schichten fragt **Ersatz für alle suchen** in einem Schritt: Jede Person bekommt eine Nachricht mit allen Schichten, die zu ihr passen, und sagt jede einzeln zu oder ab.
 
 Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
+
+**Anrufen oder schreiben:** Ist im Personalprofil eine Handy- oder Telefonnummer eingetragen, steht sie bei der Person. Ein Klick ruft an. **WhatsApp** und **SMS** öffnen die jeweilige App mit einem fertigen Text zur Schicht; abgeschickt wird dort von Hand. Der Text nennt weder die ausfallende Person noch einen Grund. Eine Zusage trägst du danach selbst ein, mit **Einteilen** oder **Hat zugesagt**. Nummern sieht nur, wer das Personalprofil der Person ansehen darf. Beim Klick auf WhatsApp gehen Nummer und Text an WhatsApp.
 
 **Wenn jemand einspringt, der eigentlich nicht da ist:** Wer für die Zeit als „nicht verfügbar“ oder nur für andere Uhrzeiten eingetragen ist, steht unten unter **Eigentlich nicht da**, mit Grund. Du kannst diese Personen fragen; in der Anfrage steht dann ihre eigene Angabe als Erinnerung. Eingeteilt werden sie erst, wenn sie zusagen, oder wenn du nach einem Telefonat **Hat zugesagt** wählst. Dann bekommt die Person eine Nachricht, im Plan steht „springt ein“, und das Protokoll hält fest, wer die Zusage eingetragen hat. „Automatisch besetzen“ teilt diese Personen nie ein. Unter **Nicht möglich** steht, wer auch mit Zusage nicht geht, zum Beispiel wegen Krankheit, Urlaub oder fehlender Qualifikation. Will jemand aus dem Urlaub einspringen, kürze zuerst den Urlaub.
 

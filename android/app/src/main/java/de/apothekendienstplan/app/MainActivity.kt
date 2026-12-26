@@ -23,6 +23,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.apothekendienstplan.app.push.LINK
+import de.apothekendienstplan.app.push.TEXT
+import de.apothekendienstplan.app.push.TITLE
 import de.apothekendienstplan.app.push.clearSeenNews
 import de.apothekendienstplan.app.push.opensInApp
 import de.apothekendienstplan.app.ui.Actions
@@ -57,10 +59,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) follow(intent)
-        lifecycleScope.launch { (application as DienstplanApp).news.collect { model.refresh() } }
-        // Solange die App zu sehen ist: Entscheidungen der Leitung sollen auch ohne Push von selbst erscheinen.
+        // Nur solange die App zu sehen ist, sonst laege beim Antippen der Benachrichtigung schon derselbe Hinweis bereit.
+        // Entscheidungen der Leitung sollen auch ohne Push von selbst erscheinen.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { (application as DienstplanApp).news.collect { model.refresh() } }
                 while (true) {
                     delay(LOOK_FOR_NEWS_MS)
                     model.lookForNews()
@@ -112,6 +115,7 @@ class MainActivity : ComponentActivity() {
     private fun follow(intent: Intent) {
         val link = intent.getStringExtra(LINK) ?: return
         intent.removeExtra(LINK)
+        model.alreadyRead(intent.getStringExtra(TITLE).orEmpty(), intent.getStringExtra(TEXT).orEmpty())
         when {
             link.startsWith("/employees/absences") -> model.show(Tab.ABSENCES)
             link.startsWith("/time") -> model.show(Tab.CLOCK)

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /** Rechenregeln ohne Datenbank: Besetzung, Arbeitszeit, Konten, automatische Planung. */
+import { internationalNumber, messageNumber, smsHref, stepInText, telHref, whatsappHref } from "../src/lib/contacts";
 import assert from "node:assert/strict";
 import { creditedMinutes, netMinutes, shiftMinutes, shiftRange, isoWeek, weekDays, weekdayOf } from "../src/lib/berlin";
 import { formatDateShort } from "../src/lib/utils/calendar";
@@ -37,6 +38,17 @@ export async function ruleTests() {
   ok(JSON.stringify([versetzt("monat", { month: 12, year: 2026 }, 1), versetzt("quartal", feb, -1), versetzt("jahr", feb, 1)]) === JSON.stringify([{ month: 1, year: 2027 }, { month: 11, year: 2027 }, { month: 2, year: 2029 }]), "absence views step by their own length and keep the month");
   ok(titelVon("monat", feb) === "Februar 2028" && titelVon("quartal", { month: 7, year: 2027 }) === "3. Quartal 2027" && titelVon("jahr", feb) === "2028", "absence views name their period");
   ok(leseAnsicht("woche") === "liste" && leseAnsicht("quartal") === "quartal" && leseAnker("13-2027", "2026-12-25").month === 12 && leseAnker("01-9999", "2026-12-25").year === 2026 && leseAnker(new URL("http://x" + abwesenheitsPfad("monat", feb)).searchParams.get("monat")).year === 2028, "absence view and month survive the address, nonsense falls back to today");
+
+  // --- Telefonnummern ---
+  const number = (v: string) => internationalNumber(v);
+  ok(["0170 1234567", "+49 170 1234567", "0049 170/1234567", "+49 (0)170 1234567", "+49 0170-1234567", "(0170) 123 45 67"].every((v) => number(v) === "491701234567"), "German mobile numbers become international however they are written");
+  ok(number("+43 660 1234567") === "436601234567" && number("123456") === null && number("0170 1234567 (abends)") === null && number("") === null, "foreign numbers keep their country, incomplete ones are not guessed");
+  ok(telHref("040 123456") === "tel:+4940123456" && telHref("123456") === "tel:123456" && telHref("Musterweg 12345") === null, "numbers can be called, other entries cannot");
+  const reach = (mobile: string | null, phone: string | null) => messageNumber({ firstName: "Mara", mobile, phone });
+  ok(reach(null, "040 123456") === null && reach(null, "0151 23456789") === "4915123456789" && reach("0170 1234567", "0151 23456789") === "491701234567", "messages go to mobile numbers only");
+  const text = stepInText("Mara", ["Di., 29.12., 08:00–16:30 · Hauptapotheke"], "Ina Beispiel");
+  ok(text === "Hallo Mara, kannst du einspringen?\n\nDi., 29.12., 08:00-16:30, Hauptapotheke\n\nBitte gib mir kurz Bescheid. Viele Grüße, Ina Beispiel", "the message names only the shift");
+  ok(new URL(whatsappHref("491701234567", text)).searchParams.get("text") === text && whatsappHref("491701234567", "a&b #1").endsWith("/491701234567?text=a%26b%20%231") && smsHref("491701234567", "a&b").endsWith("sms:+491701234567?&body=a%26b"), "message links carry the whole text");
 
   // --- Kalendertage ---
   ok(weekDays(2027, 2).join() === WEEK.join() && weekDays(2026, 53)[6] === "2027-01-03" && weekDays(2027, 2).map(formatDateShort)[0] === "11.01.", "days of a week are plain dates, independent of the time zone");

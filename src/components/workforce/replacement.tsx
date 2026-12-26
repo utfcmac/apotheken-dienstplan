@@ -8,14 +8,17 @@ import { AbsenceForm, type EmployeeOption } from "@/components/employees/absence
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { stepInText, type CallContact } from "@/lib/contacts";
+import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { cn } from "@/lib/utils";
 import { signedHours } from "./account";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
+import { ContactLinks, NoNumberHint } from "./contact-links";
 import { ReplacementForAll } from "./replacement-all";
 
 type Offer = { id: string; state: "OPEN" | "ACCEPTED" | "DECLINED" | "CLOSED"; name: string };
 type Outage = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; isPublic: boolean; branch: { name: string }; requiredQualifications: string[]; absent: string[]; absentIds: string[]; offers: Offer[] };
-type Candidate = { userId: string; name: string; position: string | null; dayOff: boolean; warnings: string[]; plannedMinutes: number; balanceMinutes: number | null; offer: Offer["state"] | null; away: string | null };
+type Candidate = { userId: string; name: string; position: string | null; dayOff: boolean; warnings: string[]; plannedMinutes: number; balanceMinutes: number | null; offer: Offer["state"] | null; away: string | null; contact: CallContact | null };
 /** Geht auch mit Zusage nicht; der Grund steht dabei. */
 type Blocked = { userId: string; name: string; position: string | null; reason: string; absent: boolean };
 
@@ -92,7 +95,7 @@ type Search = { isPublic: boolean; open: boolean; text: string; candidates: Cand
 
 export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClose: () => void }) {
   const query = useQuery({ queryKey: ["schedule", "replacements", shiftId], queryFn: () => json<Search>(`/api/shifts/${shiftId}/replacements`) });
-  const client = useQueryClient();
+  const client = useQueryClient(), me = useCurrentMember().data?.user;
   const [chosen, setChosen] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false);
   const data = query.data, list = data?.candidates ?? [], away = data?.away ?? [], blocked = data?.blocked ?? [];
   async function send(body: unknown, done: (count: number) => string, close: boolean) {
@@ -106,9 +109,9 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
     } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
   }
   const row = (c: Candidate) => (
-    <CandidateRow key={c.userId} person={c} askable={!!data?.isPublic && c.offer !== "OPEN" && c.offer !== "DECLINED"} chosen={chosen.has(c.userId)} onToggle={() => setChosen((old) => { const next = new Set(old); if (!next.delete(c.userId)) next.add(c.userId); return next; })}>
+    <CandidateRow key={c.userId} person={c} text={stepInText(c.contact?.firstName ?? "", [data?.text ?? ""], me ? me.firstName + " " + me.lastName : "")} askable={!!data?.isPublic && c.offer !== "OPEN" && c.offer !== "DECLINED"} chosen={chosen.has(c.userId)} onToggle={() => setChosen((old) => { const next = new Set(old); if (!next.delete(c.userId)) next.add(c.userId); return next; })}>
       {c.away
-        ? <Button size="sm" variant="outline" disabled={busy} title="Hat am Telefon oder persönlich zugesagt" onClick={() => send({ mode: "agreed", userId: c.userId }, () => c.name + " springt ein", true)}>Hat zugesagt</Button>
+        ? <Button size="sm" variant="outline" disabled={busy} title="Hat am Telefon, per Nachricht oder persönlich zugesagt" onClick={() => send({ mode: "agreed", userId: c.userId }, () => c.name + " springt ein", true)}>Hat zugesagt</Button>
         : <Button size="sm" variant="outline" disabled={busy} onClick={() => send({ mode: "assign", userId: c.userId }, () => c.name + " ist eingeteilt", true)}>Einteilen</Button>}
     </CandidateRow>
   );
@@ -133,6 +136,7 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
                 <ul className={LIST}>{away.map(row)}</ul>
               </section>
             )}
+            <NoNumberHint people={[...list, ...away]} ownId={me?.id} />
             {blocked.length > 0 && (
               <details open={!list.length && !away.length}>
                 <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground">Nicht möglich ({blocked.length})</summary>
@@ -161,10 +165,10 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
 const LIST = "divide-y rounded-[var(--radius)] border";
 
 /** Eine Person zum Ankreuzen; children ist der Knopf zum direkten Einteilen. */
-function CandidateRow({ person: c, askable, chosen, onToggle, children }: { person: Candidate; askable: boolean; chosen: boolean; onToggle: () => void; children: React.ReactNode }) {
+function CandidateRow({ person: c, text, askable, chosen, onToggle, children }: { person: Candidate; text: string; askable: boolean; chosen: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-      <label className="flex min-w-0 flex-1 basis-52 items-start gap-3">
+      <label className="flex min-w-0 flex-1 basis-40 items-start gap-3">
         <input type="checkbox" className="mt-1" disabled={!askable} checked={chosen} onChange={onToggle} />
         <span className="min-w-0">
           <span className="block text-[14px] font-medium">{c.name}{c.position && <span className="font-normal text-muted-foreground"> · {c.position}</span>}</span>
@@ -177,6 +181,7 @@ function CandidateRow({ person: c, askable, chosen, onToggle, children }: { pers
         {c.offer && <Badge variant="secondary">{STATES[c.offer]}</Badge>}
         {children}
       </span>
+      <ContactLinks name={c.name} contact={c.contact} text={text} />
     </li>
   );
 }

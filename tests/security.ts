@@ -143,11 +143,14 @@ export async function securityTests(t: TestContext) {
   check(await t.countMessages([binned, kept, shared]) === 0, "without any copy the content is gone from the database");
 
   // --- Mehrere Betriebe ---------------------------------------------------
-  await admin.request("/api/employees/" + users.secMobile.memberId, "PATCH", { phone: "0123 456" });
+  await admin.request("/api/employees/" + users.secMobile.memberId, "PATCH", { phone: "0123 456", mobile: "0170 1112223" });
+  await admin.request("/api/employees/" + users.secMobile.memberId + "/contacts", "POST", { label: "Notfallkontakt", value: "0151 4445556" }, 201);
   await admin.request("/api/employees/" + users.secMobile.memberId + "/notes", "POST", { text: "Interner Vermerk" }, 201);
   const elsewhere = await login("foreign");
   const joined = (await elsewhere.request("/api/employees", "POST", { employees: [{ firstName: "Egal", lastName: "Egal", email: users.secMobile.email, role: "EMPLOYEE" }] }, 201)).members[0];
-  check(joined.user.phone === null && (await elsewhere.request("/api/employees/" + joined.id)).user.phone === null, "another business sees no phone number before the person agreed");
+  const hidden = [joined, await elsewhere.request("/api/employees/" + joined.id)];
+  check(hidden.every((m) => m.user.phone === null && !m.user.mobile && !m.user.contacts?.length) && !/1112223|4445556/.test(JSON.stringify(hidden)), "another business sees no numbers or emergency contacts before the person agreed");
+  await elsewhere.request("/api/employees/" + joined.id + "/contacts", "POST", { label: "Fremd", value: "1" }, 403);
   check(!JSON.stringify(await elsewhere.request("/api/employees/" + joined.id + "/notes")).includes("Vermerk"), "notes stay within the business");
   await elsewhere.request("/api/employees/" + joined.id, "PATCH", { email: "uebernahme@example.org" }, 403);
   await elsewhere.request("/api/employees/" + joined.id, "DELETE");

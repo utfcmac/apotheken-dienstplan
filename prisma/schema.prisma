@@ -15,6 +15,8 @@ model User {
   firstName      String
   lastName       String
   nickname       String?
+  /// Handy und Telefon stehen auch in der Ersatzsuche, weitere Angaben (contacts) nur im Profil.
+  mobile         String?
   phone          String?
   profileImage   String?
   locale         String    @default("de")
@@ -41,8 +43,24 @@ model User {
   pushDevices       PushDevice[]
   shiftOffers       ShiftOffer[]
   appSessions       AppSession[]
+  contacts          UserContact[]
 
   @@map("users")
+}
+
+/// Frei benannte Kontaktangabe, z. B. ein Notfallkontakt. Kann Dritte betreffen: nie ausserhalb des Personalprofils ausgeben.
+model UserContact {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String
+  value     String
+  note      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_contacts")
 }
 
 model Session {

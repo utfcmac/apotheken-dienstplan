@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Mail,
   Phone,
+  Smartphone,
   Pencil,
   Check,
   X,
@@ -46,8 +47,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { Personnel } from "@/components/workforce/personnel";
 import { AccessEditor } from "./access-editor";
+import { ContactEntries, ContactValue, type ContactEntry } from "./contact-entries";
 
 type EmployeeDetail = {
   id: string;
@@ -60,7 +63,9 @@ type EmployeeDetail = {
     firstName: string;
     lastName: string;
     email: string;
+    mobile: string | null;
     phone: string | null;
+    contacts: ContactEntry[];
     nickname: string | null;
     profileImage: string | null;
     createdAt: string;
@@ -187,7 +192,7 @@ function InlineEdit({
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <span className="min-w-0 text-sm break-words">{value || "–"}</span>
+      <span className="min-w-0 text-sm break-words">{!value ? "–" : type === "text" ? value : <ContactValue value={value} />}</span>
       {!disabled && (
         <button
           onClick={() => {
@@ -207,6 +212,7 @@ function InlineEdit({
 export function EmployeeDetail({ memberId }: { memberId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { data: me } = useCurrentMember();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   /** Neue eigene Adresse, die noch mit dem Passwort bestaetigt werden muss. */
@@ -332,10 +338,12 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   return (
     <div className="space-y-6">
       {/* Back button */}
-      <Button variant="ghost" onClick={() => router.push("/employees")}>
-        <ArrowLeft className="size-4" />
-        Zurück zur Liste
-      </Button>
+      {me && me.role !== "EMPLOYEE" && (
+        <Button variant="ghost" onClick={() => router.push("/employees")}>
+          <ArrowLeft className="size-4" />
+          Zurück zur Liste
+        </Button>
+      )}
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
@@ -471,7 +479,20 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                 />
               </div>
 
-              {/* Phone */}
+              {/* Handy und Telefon: auch in der Ersatzsuche */}
+              <div className="grid grid-cols-[120px_1fr] items-center">
+                <span className="text-sm text-muted-foreground">
+                  <Smartphone className="inline size-3.5 mr-1" />
+                  Handy
+                </span>
+                <InlineEdit
+                  label="Handy"
+                  value={employee.user.mobile || ""}
+                  onSave={(v) => updateMutation.mutate({ mobile: v })}
+                  type="tel"
+                  disabled={!canEdit}
+                />
+              </div>
               <div className="grid grid-cols-[120px_1fr] items-center">
                 <span className="text-sm text-muted-foreground">
                   <Phone className="inline size-3.5 mr-1" />
@@ -485,7 +506,11 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                   disabled={!canEdit}
                 />
               </div>
+              <ContactEntries memberId={employee.id} entries={employee.user.contacts} canEdit={canEdit} />
             </div>
+            <p className="text-[12.5px] text-muted-foreground">
+              Kontaktdaten sehen {employee.permissions.self ? "du selbst" : "die Person selbst"}, Inhaber und Administration sowie Manager mit dem Recht „Personalprofil ansehen“. Handy und Telefon stehen für sie auch in der Ersatzsuche.
+            </p>
 
             {/* Role change (inline) */}
             {canChangeRole && (

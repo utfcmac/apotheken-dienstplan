@@ -96,6 +96,10 @@ class MainViewModel(
     private var checking: Job? = null
     /** Aus einer Benachrichtigung geoeffnet, bevor die Anmeldung geladen war. */
     private var wanted = Tab.SHIFTS
+    /** Was der Hinweis am unteren Rand gerade nennt. */
+    private var announced = emptyList<NewsItem>()
+    /** Titel und Text der angetippten Benachrichtigung, bis zum naechsten Laden. */
+    private var read: Pair<String, String>? = null
     /** Je App-Start einmal: Der Server kann die Kennung vergessen haben. */
     private var pushRenewed = false
 
@@ -143,6 +147,9 @@ class MainViewModel(
                 withContext(io) { vault.write(Vault.SESSION, AppJson.encodeToString(created)) }
                 session = created
                 pushRenewed = false
+                // Hinweise der vorigen Person gehen die neue nichts an.
+                announced = emptyList()
+                read = null
                 mutable.value = UiState.SignedIn()
                 refresh()
             } catch (error: Exception) {
@@ -182,7 +189,10 @@ class MainViewModel(
                 val start = server.start(active)
                 if (session !== active) return@launch
                 val now = clock()
-                signedIn { it.copy(start = start, loadedAt = now, loading = false, problem = null, news = announce(start.newsSince(it.start)) ?: it.news) }
+                val fresh = start.newsSince((mutable.value as? UiState.SignedIn)?.start).without(read)
+                read = null
+                if (fresh.isNotEmpty()) announced = fresh
+                signedIn { it.copy(start = start, loadedAt = now, loading = false, problem = null, news = announce(announced)) }
                 withContext(io) { vault.write(Vault.PLAN, AppJson.encodeToString(Cached(start, now))) }
                 // Waehrenddessen abgemeldet: nichts zuruecklassen.
                 if (session !== active) withContext(io) { vault.clear() } else checkPush(active, start)
@@ -198,7 +208,26 @@ class MainViewModel(
         latest.title + "\n" + latest.text + when (items.size) { 1 -> ""; 2 -> "\n\nUnd 1 weitere Neuigkeit"; else -> "\n\nUnd ${items.size - 1} weitere Neuigkeiten" }
     }
 
-    fun newsShown() = signedIn { it.copy(news = null) }
+    /** Wer eine Benachrichtigung antippt, kennt sie schon und braucht den Hinweis dazu nicht mehr. */
+    fun alreadyRead(title: String, text: String) {
+        val rest = announced.without(title to text)
+        if (rest.size == announced.size) read = title to text // noch nicht geladen
+        else {
+            announced = rest
+            signedIn { it.copy(news = announce(rest)) }
+        }
+    }
+
+    /** Nur eine: Kam dasselbe zweimal, ist die andere noch neu. */
+    private fun List<NewsItem>.without(read: Pair<String, String>?): List<NewsItem> {
+        val known = lastOrNull { it.title to it.text == read } ?: return this
+        return filter { it.id != known.id }
+    }
+
+    fun newsShown() {
+        announced = emptyList()
+        signedIn { it.copy(news = null) }
+    }
 
     /**
      * Eine Aktion am Server mit Anzeige am betroffenen Knopf. Nach einem Fehler
