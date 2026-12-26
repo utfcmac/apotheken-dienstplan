@@ -8,19 +8,19 @@ import { AbsenceForm, type EmployeeOption } from "@/components/employees/absence
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { stepInText, type CallContact } from "@/lib/contacts";
+import { stepInText, swapText, type CallContact } from "@/lib/contacts";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { cn } from "@/lib/utils";
 import { signedHours } from "./account";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
-import { ContactLinks, NoNumberHint } from "./contact-links";
+import { ContactLinks } from "./contact-links";
 import { ReplacementForAll } from "./replacement-all";
 
 type Offer = { id: string; state: "OPEN" | "ACCEPTED" | "DECLINED" | "CLOSED"; name: string };
 type Outage = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; isPublic: boolean; branch: { name: string }; requiredQualifications: string[]; absent: string[]; absentIds: string[]; offers: Offer[] };
 type Candidate = { userId: string; name: string; position: string | null; dayOff: boolean; warnings: string[]; plannedMinutes: number; balanceMinutes: number | null; offer: Offer["state"] | null; away: string | null; contact: CallContact | null };
 /** Geht auch mit Zusage nicht; der Grund steht dabei. */
-type Blocked = { userId: string; name: string; position: string | null; reason: string; absent: boolean };
+type Blocked = { userId: string; name: string; position: string | null; reason: string; absent: boolean; contact: CallContact | null };
 
 const STATES: Record<Offer["state"], string> = { OPEN: "gefragt", ACCEPTED: "zugesagt", DECLINED: "abgesagt", CLOSED: "nicht mehr nötig" };
 
@@ -108,8 +108,9 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
       if (close) onClose();
     } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
   }
+  const sender = me ? me.firstName + " " + me.lastName : "";
   const row = (c: Candidate) => (
-    <CandidateRow key={c.userId} person={c} text={stepInText(c.contact?.firstName ?? "", [data?.text ?? ""], me ? me.firstName + " " + me.lastName : "")} askable={!!data?.isPublic && c.offer !== "OPEN" && c.offer !== "DECLINED"} chosen={chosen.has(c.userId)} onToggle={() => setChosen((old) => { const next = new Set(old); if (!next.delete(c.userId)) next.add(c.userId); return next; })}>
+    <CandidateRow key={c.userId} person={c} text={stepInText(c.contact?.firstName ?? "", [data?.text ?? ""], sender)} askable={!!data?.isPublic && c.offer !== "OPEN" && c.offer !== "DECLINED"} chosen={chosen.has(c.userId)} onToggle={() => setChosen((old) => { const next = new Set(old); if (!next.delete(c.userId)) next.add(c.userId); return next; })}>
       {c.away
         ? <Button size="sm" variant="outline" disabled={busy} title="Hat am Telefon, per Nachricht oder persönlich zugesagt" onClick={() => send({ mode: "agreed", userId: c.userId }, () => c.name + " springt ein", true)}>Hat zugesagt</Button>
         : <Button size="sm" variant="outline" disabled={busy} onClick={() => send({ mode: "assign", userId: c.userId }, () => c.name + " ist eingeteilt", true)}>Einteilen</Button>}
@@ -136,7 +137,6 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
                 <ul className={LIST}>{away.map(row)}</ul>
               </section>
             )}
-            <NoNumberHint people={[...list, ...away]} ownId={me?.id} />
             {blocked.length > 0 && (
               <details open={!list.length && !away.length}>
                 <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground">Nicht möglich ({blocked.length})</summary>
@@ -145,6 +145,7 @@ export function ReplacementDialog({ shiftId, onClose }: { shiftId: string; onClo
                     <li key={p.userId} className="px-3 py-2">
                       <span className="block text-[14px]">{p.name}{p.position && <span className="text-muted-foreground"> · {p.position}</span>}</span>
                       <span className="block text-[12.5px] text-muted-foreground">{p.reason}</span>
+                      <ContactLinks name={p.name} contact={p.contact} text={swapText(p.contact?.firstName ?? "", data.text, sender)} className="pt-2 pb-1" />
                     </li>
                   ))}
                 </ul>
@@ -181,7 +182,7 @@ function CandidateRow({ person: c, text, askable, chosen, onToggle, children }: 
         {c.offer && <Badge variant="secondary">{STATES[c.offer]}</Badge>}
         {children}
       </span>
-      <ContactLinks name={c.name} contact={c.contact} text={text} />
+      <ContactLinks name={c.name} contact={c.contact} text={text} className="pl-7" />
     </li>
   );
 }
