@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { signedHours } from "./account";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
 import { ContactLinks } from "./contact-links";
-import { ReplacementForAll } from "./replacement-all";
+import { Details, ReplacementForAll } from "./replacement-all";
 
 type Offer = { id: string; state: "OPEN" | "ACCEPTED" | "DECLINED" | "CLOSED"; name: string };
 type Outage = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; isPublic: boolean; branch: { name: string }; requiredQualifications: string[]; absent: string[]; absentIds: string[]; offers: Offer[] };
@@ -79,7 +79,7 @@ function OutageGroup({ shifts, onAll, onOne }: { shifts: Outage[]; onAll: () => 
               <AlertTriangle className="size-4 shrink-0 text-destructive" />
               <div className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] sm:basis-0">
                 <p className="tabular text-[14px] font-medium">{dateLabel(o.date)} · {o.shiftFrom}–{o.shiftTo} · {o.branch.name}{o.title ? " · " + o.title : ""}</p>
-                <p className="text-[13px] text-muted-foreground">{[!many && absentText(o), o.requiredQualifications.length && "verlangt: " + o.requiredQualifications.join(", "), !o.isPublic && "Entwurf", waiting && `${waiting} gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}</p>
+                <p className="text-[13px] text-muted-foreground"><Details declined={no} parts={[!many && absentText(o), o.requiredQualifications.length && "verlangt: " + o.requiredQualifications.join(", "), !o.isPublic && "Entwurf", waiting && `${waiting} gefragt`]} /></p>
               </div>
               <Button size="sm" className="ml-7 sm:ml-0" variant={many ? "outline" : "default"} onClick={() => onOne(o.shiftId)}><UserRoundSearch className="size-3.5" />Ersatz suchen</Button>
             </li>
@@ -179,7 +179,8 @@ function CandidateRow({ person: c, text, askable, chosen, onToggle, children }: 
         </span>
       </label>
       <span className="ml-auto flex items-center gap-2">
-        {c.offer && <Badge variant="secondary">{STATES[c.offer]}</Badge>}
+        {/* Dezent rötlich, damit eine Absage nicht wie ein unbesetzter Platz ruft. */}
+        {c.offer && <Badge variant="secondary" className={cn(c.offer === "DECLINED" && "bg-destructive/10 text-destructive")}>{STATES[c.offer]}</Badge>}
         {children}
       </span>
       <ContactLinks name={c.name} contact={c.contact} text={text} className="pl-7" />
