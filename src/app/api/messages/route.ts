@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { canSee, requireAccess, visiblePeople } from "@/lib/access";
 import { ownCopy, recipientsFor, removeCopies, shiftVisibleForMessage } from "@/lib/messages";
 import { emitToUsers } from "@/lib/emit";
+import { requirePace } from "@/lib/login-throttle";
 
 const sender = { select: { id: true, firstName: true, lastName: true, profileImage: true } } as const;
 
@@ -78,6 +79,7 @@ export async function POST(request: NextRequest) {
     if (ids.some((id) => !canSee(people, id))) throw new ApiError("Du kannst diesen Personen nicht schreiben.", 403);
     const valid = await db.organizationMember.findMany({ where: { organizationId: a.orgId, userId: { in: ids }, isActive: true }, select: { userId: true } });
     if (!valid.length) throw new ApiError("Keine erreichbaren Empfänger.");
+    requirePace("nachricht", a.userId);
     const message = await db.message.create({
       data: {
         organizationId: a.orgId, senderId: a.userId, shiftId: data.shiftId, subject: data.subject, body: data.body,

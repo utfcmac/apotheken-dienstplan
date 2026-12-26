@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { notify } from "@/lib/planning";
 import { staffMember } from "@/lib/staff";
 import { sprungziel } from "@/lib/sprungziele";
+import { requirePace } from "@/lib/login-throttle";
 
 /**
  * Ohne Angabe: offene Meldungen, die man entscheiden darf. Mit memberId: alle
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
     if (data.date > berlinDate()) throw new ApiError("Der Tag liegt in der Zukunft.");
     const start = balanceStartOf(target);
     if (data.date < start) throw new ApiError(`Das Stundenkonto beginnt erst am ${german(start)}.`);
+    if (!direct) requirePace("antrag", a.userId);
     const entry = await serial(async (tx) => {
       await requirePlanCounts(a.orgId, tx);
       const same = { organizationId: a.orgId, userId: target.userId, date: new Date(data.date), minutes: data.minutes, reason: data.reason };

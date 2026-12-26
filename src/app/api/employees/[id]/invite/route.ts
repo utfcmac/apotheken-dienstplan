@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 
 /**
  * Link zum Festlegen des Passworts: Einladung fuer neue Konten, sonst zum
- * Zuruecksetzen. Konten der Administration setzt nur der Inhaber zurueck.
+ * Zuruecksetzen. Links fuer Konten der Administration erstellt nur der Inhaber.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   return api(async () => {
@@ -15,9 +15,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const { id } = await context.params;
     const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId, isActive: true }, include: { user: { select: { firstName: true, lastName: true } } } });
     if (!target) throw new ApiError("Konto ist nicht aktiv.", 409);
+    if (target.isActivated && target.userId === a.userId) throw new ApiError("Dein eigenes Passwort änderst du im Benutzermenü.", 409);
+    requireManageAccount(a, target);
     if (target.isActivated) {
-      if (target.userId === a.userId) throw new ApiError("Dein eigenes Passwort änderst du im Benutzermenü.", 409);
-      requireManageAccount(a, target);
       if (await db.organizationMember.count({ where: { userId: target.userId } }) > 1) throw new ApiError("Dieses Konto gehört zu mehreren Betrieben und kann hier nicht zurückgesetzt werden.", 409);
     }
     const token = crypto.randomUUID(), hours = target.isActivated ? 24 : 7 * 24;

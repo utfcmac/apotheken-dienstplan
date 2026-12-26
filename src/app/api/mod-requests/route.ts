@@ -8,6 +8,7 @@ import { emitToBranch } from "@/lib/emit";
 import { shiftRange } from "@/lib/berlin";
 import { nowMinutes } from "@/lib/replacement";
 import { sprungziel } from "@/lib/sprungziele";
+import { requirePace } from "@/lib/login-throttle";
 
 type RequestRow = Prisma.ModRequestGetPayload<{ include: { user: { select: { id: true; firstName: true; lastName: true } }; shift: { include: typeof shiftInclude } } }>;
 
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
   return api(async () => {
     const a = await requireAccess();
     const data = await body(request, z.object({ shiftId: z.string(), note: z.string().max(1000).optional(), kind: z.enum(["TAKEOVER", "SWAP"]).default("TAKEOVER") }));
+    requirePace("antrag", a.userId);
     const result = await serial(async tx => {
       const shift = await tx.shift.findFirst({ where: { id: data.shiftId, deletedAt: null, schedule: { organizationId: a.orgId, deletedAt: null, isPublic: true } }, include: shiftInclude });
       if (!shift) throw new ApiError("Veröffentlichte Schicht nicht gefunden.", 404);

@@ -9,7 +9,7 @@ import { BUNDESLAENDER, landName, leseFerien, type FerienAnzeige } from "./schul
 
 // Nur die Tests setzen eine andere Adresse.
 const DIENST = process.env.SCHOOL_HOLIDAYS_API_URL || "https://openholidaysapi.org";
-const WARTEN_MS = 8_000, FRISCH_MS = 6.5 * 24 * 60 * 60_000;
+const MAX_BYTES = 1024 * 1024, WARTEN_MS = 8_000, FRISCH_MS = 6.5 * 24 * 60 * 60_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Bundesland der Feiertage; ausserhalb Deutschlands keines. */
@@ -23,11 +23,22 @@ async function selectedStates(orgId: string) {
   return { main, auto: org.schoolAutoLoad, states: [...(main ? [main] : []), ...BUNDESLAENDER.map((b) => b.code).filter((c) => c !== main && org.schoolStates.includes(c))] };
 }
 
+/** Eine echte Antwort hat wenige Kilobyte. Mehr wird nicht erst in den Speicher geladen. */
+async function kurzerText(res: Response): Promise<string> {
+  const teile: Uint8Array[] = [];
+  let bytes = 0;
+  for await (const teil of res.body ?? []) {
+    if ((bytes += teil.length) > MAX_BYTES) throw new Error("Antwort zu groß");
+    teile.push(teil);
+  }
+  return Buffer.concat(teile).toString("utf8");
+}
+
 async function fetchState(state: string, from: string, to: string) {
   const query = new URLSearchParams({ countryIsoCode: "DE", subdivisionCode: "DE-" + state, languageIsoCode: "DE", validFrom: from, validTo: to });
-  const res = await fetch(DIENST + "/SchoolHolidays?" + query, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(WARTEN_MS) });
+  const res = await fetch(DIENST + "/SchoolHolidays?" + query, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(WARTEN_MS), redirect: "error" });
   if (!res.ok) throw new Error("Status " + res.status);
-  const ferien = leseFerien(await res.json());
+  const ferien = leseFerien(JSON.parse(await kurzerText(res)));
   // Kein Land hat drei Jahre lang keine Ferien: lieber die alten Termine behalten.
   if (!ferien.length) throw new Error("Keine Termine");
   return ferien;

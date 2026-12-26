@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Prisma, TimeRecord } from "@prisma/client";
 import { ApiError } from "./errors";
 import { timeSchema } from "./api";
-import { berlinDate, recordMinutes, validDate, rangeMinutes, addDate, isoWeek, minuteOfDay, overlaps, shiftRange } from "./berlin";
+import { berlinDate, berlinTime, recordMinutes, validDate, rangeMinutes, addDate, isoWeek, minuteOfDay, overlaps, shiftRange } from "./berlin";
 import { branchHolders, staffHolders } from "./access";
 
 type Tx = Prisma.TransactionClient;
@@ -16,8 +16,9 @@ export const timeChange = z.object({
   categoryId: z.string().nullable().optional(), comment: z.string().max(1000).nullable().optional()
 });
 const DAY = 1440, DAY_TEXT = "An einem Tag sind höchstens 24 Stunden möglich.";
+const germanDay = (date: Date) => date.toISOString().slice(0, 10).split("-").reverse().join(".");
 /** Was E-Mail und Push nennen: den Tag, nie den eingegebenen Grund. */
-export const correctionTeaser = (date: Date) => "Zeitbuchung vom " + date.toISOString().slice(0, 10).split("-").reverse().join(".");
+export const correctionTeaser = (date: Date) => "Zeitbuchung vom " + germanDay(date);
 /** Geleistete Zeit kann nicht in der Zukunft liegen. */
 export function requirePast(date: string) {
   if (date > berlinDate()) throw new ApiError("Arbeitszeiten lassen sich nicht für künftige Tage eintragen.");
@@ -48,20 +49,48 @@ export async function requireDayLimit(tx: Tx, orgId: string, userId: string, dat
   if (others.reduce((sum, r) => sum + recordMinutes(r), minutes) > DAY) throw new ApiError(DAY_TEXT);
 }
 
+const startMinute = (date: string, from: string) => Date.parse(date + "T00:00:00Z") / 60000 + minuteOfDay(from);
+const span = (date: string, from: string, to: string) => ({ start: startMinute(date, from), end: startMinute(date, from) + rangeMinutes(from, to) });
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
 /** Dieselbe Person kann nicht zweimal gleichzeitig arbeiten; doppelte Einträge ließen sich später nicht mehr löschen. */
 export async function requireFreeTime(tx: Tx, orgId: string, userId: string, record: { date: string; timeFrom: string | null; timeTo: string | null }, exceptId?: string) {
   if (!record.timeFrom || !record.timeTo) return;
-  const span = (date: string, from: string, to: string) => {
-    const start = Date.parse(date + "T00:00:00Z") / 60000 + minuteOfDay(from);
-    return { start, end: start + rangeMinutes(from, to) };
-  };
   const own = span(record.date, record.timeFrom, record.timeTo);
   const others = await tx.timeRecord.findMany({
     where: { organizationId: orgId, userId, id: { not: exceptId }, timeFrom: { not: null }, timeTo: { not: null }, date: { gte: new Date(addDate(record.date, -1)), lte: new Date(addDate(record.date, 1)) } },
     select: { date: true, timeFrom: true, timeTo: true },
   });
-  const clash = others.find((o) => o.timeFrom !== o.timeTo && overlaps(own, span(o.date.toISOString().slice(0, 10), o.timeFrom!, o.timeTo!)));
+  const clash = others.find((o) => o.timeFrom !== o.timeTo && overlaps(own, span(isoDay(o.date), o.timeFrom!, o.timeTo!)));
   if (clash) throw new ApiError(`Für diese Zeit gibt es schon einen Eintrag (${clash.timeFrom}–${clash.timeTo} Uhr).`, 409);
+  const running = await tx.timeRecord.findFirst({ where: { organizationId: orgId, userId, id: { not: exceptId }, type: "WATCH", timeTo: null } });
+  if (running?.timeFrom && own.end > startMinute(isoDay(running.date), running.timeFrom)) throw new ApiError(`Die Stempeluhr läuft seit ${germanDay(running.date)}, ${running.timeFrom} Uhr. Bitte zuerst ausstempeln.`, 409);
+}
+
+/** Eingestempelt wird nicht in eine Zeit, die schon eingetragen ist. */
+export async function requireFreeNow(tx: Tx, orgId: string, userId: string, now: Date) {
+  const date = berlinDate(now), minute = startMinute(date, berlinTime(now));
+  const others = await tx.timeRecord.findMany({ where: { organizationId: orgId, userId, timeFrom: { not: null }, timeTo: { not: null }, date: { gte: new Date(addDate(date, -1)), lte: new Date(date) } }, select: { date: true, timeFrom: true, timeTo: true } });
+  const clash = others.find((o) => { const s = span(isoDay(o.date), o.timeFrom!, o.timeTo!); return s.start <= minute && minute < s.end; });
+  if (clash) throw new ApiError(`Für diese Zeit gibt es schon einen Eintrag (${clash.timeFrom}–${clash.timeTo} Uhr).`, 409);
+}
+
+/** Knapp unter 24 Stunden, damit Beginn und Ende verschiedene Uhrzeiten haben. */
+const LONGEST_CLOCK = DAY - 1;
+/**
+ * Ende einer Stempelung. Eine vergessene Uhr zaehlt hoechstens bis zum naechsten
+ * Eintrag und nur so lange, dass der Tag insgesamt nicht ueber 24 Stunden kommt.
+ */
+export async function clockEnd(tx: Tx, record: TimeRecord, now: Date): Promise<{ endedAt: Date; breakSeconds: number; shortened: boolean }> {
+  const { organizationId, userId } = record, started = record.startedAt!.getTime(), date = isoDay(record.date), start = startMinute(date, record.timeFrom!);
+  const others = await tx.timeRecord.findMany({ where: { organizationId, userId, id: { not: record.id }, date: { gte: record.date, lte: new Date(addDate(date, 1)) } } });
+  const next = others.filter((o) => o.timeFrom && o.timeTo && o.timeFrom !== o.timeTo).map((o) => startMinute(isoDay(o.date), o.timeFrom!)).filter((s) => s >= start);
+  let end = Math.min(now.getTime(), started + Math.min(LONGEST_CLOCK, ...next.map((s) => s - start)) * 60_000);
+  const breakAt = (at: number) => record.breakSeconds + (record.pauseStartedAt ? Math.max(0, Math.round((at - record.pauseStartedAt.getTime()) / 1000)) : 0);
+  const left = DAY - others.filter((o) => isoDay(o.date) === date).reduce((sum, o) => sum + recordMinutes(o), 0);
+  const over = (end - started) / 60_000 - breakAt(end) / 60 - Math.max(0, left);
+  if (over > 0) end = Math.max(started, end - over * 60_000);
+  return { endedAt: new Date(end), breakSeconds: Math.min(breakAt(end), Math.round((end - started) / 1000)), shortened: end < now.getTime() };
 }
 
 /**

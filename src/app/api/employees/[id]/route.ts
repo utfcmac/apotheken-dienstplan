@@ -48,7 +48,7 @@ export async function GET(_request: Request, context: Context) {
         editPersonnel: canStaff(a, "EDIT_PROFILE", employee.userId),
         notes: canStaff(a, "EDIT_PROFILE", employee.userId),
         admin: !self && canManageAccount(a, employee),
-        invite: !self && a.isAdmin && employee.role !== "OWNER" && (!employee.isActivated || (canManageAccount(a, employee) && !shared)),
+        invite: !self && a.isAdmin && canManageAccount(a, employee) && (!employee.isActivated || !shared),
         manageAccess: a.isAdmin && (employee.role === "MANAGER" || employee.role === "EMPLOYEE"),
       },
     };

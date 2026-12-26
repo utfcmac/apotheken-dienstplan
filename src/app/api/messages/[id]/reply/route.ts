@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { canSee, requireAccess, visiblePeople } from "@/lib/access";
 import { involving } from "@/lib/messages";
 import { emitToUsers } from "@/lib/emit";
+import { requirePace } from "@/lib/login-throttle";
 
 /**
  * Antwort: an den Absender und - wer selbst Absender war - an alle
@@ -25,6 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     candidates.delete(a.userId);
     const active = await db.organizationMember.findMany({ where: { organizationId: a.orgId, isActive: true, userId: { in: [...candidates] } }, select: { userId: true } });
     if (!active.length) throw new ApiError("Keine erreichbaren Empfänger.", 400);
+    requirePace("nachricht", a.userId);
     const reply = await db.message.create({
       data: {
         organizationId: a.orgId, senderId: a.userId, parentId: id,

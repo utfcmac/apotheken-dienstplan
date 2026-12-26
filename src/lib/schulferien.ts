@@ -41,7 +41,7 @@ const antwort = z.array(z.object({
   name: z.array(z.object({ language: z.string(), text: z.string().trim().min(1) })).min(1),
   groups: z.array(z.object({ code: z.string() })).nullish(),
   tags: z.array(z.string()).nullish(),
-}).refine((e) => e.startDate <= e.endDate));
+}).refine((e) => e.startDate <= e.endDate)).max(500);
 
 /**
  * Antwort von OpenHolidays lesen. Zwei Sonderfaelle gehoeren nicht in den Plan:
