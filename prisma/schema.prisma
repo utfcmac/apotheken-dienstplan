@@ -213,7 +213,7 @@ enum BranchRight {
   REQUEST_SHIFTS
 }
 
-/// Ausdrueckliche Zuordnung von Mitarbeitenden zu einem Manager. Rechte auf
+/// Ausdrueckliche Zuordnung von Mitarbeitern zu einem Manager. Rechte auf
 /// Personaldaten entstehen nur hierueber, nie ueber eine Standortfreigabe.
 model StaffAssignment {
   id               String       @id @default(cuid())

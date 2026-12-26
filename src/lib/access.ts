@@ -163,7 +163,7 @@ export function canSeeTime(a: Access, record: { userId: string; branchId: string
  * - sich selbst sowie Inhaber und Administration (Ansprechpartner)
  * - Manager: zugeordnete Personen und alle, die in Plaenen ihrer
  *   Standorte mit "Dienstplan ansehen" eingeteilt sind (auch Entwuerfe)
- * - Mitarbeitende: ihre Personalverantwortlichen, die Planung ihrer eigenen
+ * - Mitarbeiter: ihre Personalverantwortlichen, die Planung ihrer eigenen
  *   Einsatzorte und - nur mit Freigabe "Dienstplan ansehen" - die in
  *   veroeffentlichten Plaenen dieses Standorts Eingeteilten
  */

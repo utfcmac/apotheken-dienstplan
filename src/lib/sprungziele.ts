@@ -18,7 +18,7 @@ export const sprungziel = {
   eigeneStunden: (id: string) => "/time#stunden-" + id,
   einspringen: "/dashboard#einspringen",
   offeneSchichten: "/dashboard#offene-schichten",
-  /** Wochenplan aus Sicht der Mitarbeitenden. */
+  /** Wochenplan aus Sicht der Mitarbeiter. */
   woche: (woche: Woche, datum?: string) => planPfad("employee", wocheText(woche), { tag: datum }),
   /** Planung des Standorts, in der die Schicht liegt. */
   planung: (s: SchichtOrt) => planPfad("flexible", wocheText(s.schedule), { standort: s.schedule.branchId ?? "ohne" }) + "#schicht-" + s.id,
