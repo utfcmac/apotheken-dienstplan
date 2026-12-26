@@ -47,6 +47,11 @@ export const whatsappHref = (number: string, text: string) => `https://wa.me/${n
 /** "?&body=" verstehen Android und iPhone. */
 export const smsHref = (number: string, text: string) => `sms:+${number}?&body=${encodeURIComponent(text)}`;
 
+const shiftLines = (shifts: string[]) => shifts.join("\n").replaceAll("–", "-").replaceAll(" · ", ", ");
+const closing = (sender: string) => `Viele Grüße${sender ? ", " + sender : ""}`;
 /** Anfrage zum Einspringen. Nennt nie, wer ausfaellt oder warum. Ohne "–" und "·", sonst braucht der Text als SMS mehr als doppelt so viele Teile. */
 export const stepInText = (firstName: string, shifts: string[], sender: string) =>
-  `Hallo ${firstName}, kannst du einspringen?\n\n${shifts.join("\n").replaceAll("–", "-").replaceAll(" · ", ", ")}\n\nBitte gib mir kurz Bescheid. Viele Grüße${sender ? ", " + sender : ""}`;
+  `Hallo ${firstName}, kannst du einspringen?\n\n${shiftLines(shifts)}\n\nBitte gib mir kurz Bescheid. ${closing(sender)}`;
+/** Fuer Personen, die zur selben Zeit schon arbeiten: fragt nach einem Tausch, nicht nach einer Zusage. */
+export const swapText = (firstName: string, shift: string, sender: string) =>
+  `Hallo ${firstName}, wir suchen noch jemanden für diese Schicht:\n\n${shiftLines([shift])}\n\nDu bist zu der Zeit schon eingeteilt. Könnten wir etwas tauschen? Melde dich gern kurz. ${closing(sender)}`;

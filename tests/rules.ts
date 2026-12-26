@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /** Rechenregeln ohne Datenbank: Besetzung, Arbeitszeit, Konten, automatische Planung. */
-import { internationalNumber, messageNumber, smsHref, stepInText, telHref, whatsappHref } from "../src/lib/contacts";
+import { internationalNumber, messageNumber, smsHref, stepInText, swapText, telHref, whatsappHref } from "../src/lib/contacts";
 import assert from "node:assert/strict";
 import { creditedMinutes, netMinutes, shiftMinutes, shiftRange, isoWeek, weekDays, weekdayOf } from "../src/lib/berlin";
 import { formatDateShort } from "../src/lib/utils/calendar";
@@ -48,6 +48,7 @@ export async function ruleTests() {
   ok(reach(null, "040 123456") === null && reach(null, "0151 23456789") === "4915123456789" && reach("0170 1234567", "0151 23456789") === "491701234567", "messages go to mobile numbers only");
   const text = stepInText("Mara", ["Di., 29.12., 08:00–16:30 · Hauptapotheke"], "Ina Beispiel");
   ok(text === "Hallo Mara, kannst du einspringen?\n\nDi., 29.12., 08:00-16:30, Hauptapotheke\n\nBitte gib mir kurz Bescheid. Viele Grüße, Ina Beispiel", "the message names only the shift");
+  ok(/schon eingeteilt\. Könnten wir etwas tauschen\?/.test(swapText("Mara", "Di., 29.12.", "Ina Beispiel")) && !swapText("Mara", "Di., 29.12.", "").includes("einspringen"), "people who already work are asked for a swap");
   ok(new URL(whatsappHref("491701234567", text)).searchParams.get("text") === text && whatsappHref("491701234567", "a&b #1").endsWith("/491701234567?text=a%26b%20%231") && smsHref("491701234567", "a&b").endsWith("sms:+491701234567?&body=a%26b"), "message links carry the whole text");
 
   // --- Kalendertage ---

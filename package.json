@@ -22,7 +22,8 @@
     "test": "tsx tests/workflows.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "db:testdaten": "tsx prisma/testdaten.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

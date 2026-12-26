@@ -17,6 +17,19 @@ scripts/lokal-server.sh
 - Danach **http://localhost:17114** öffnen und als `ina@example.org` (Leitung) oder `tom@example.org` (Mitarbeiter) anmelden. Das gemeinsame Passwort steht als `DEMO_PASSWORD` in der Datei `.env`, die beim ersten Start entsteht.
 - Der Server ist nur auf diesem Rechner erreichbar. Beenden mit Strg+C, die Datenbank läuft weiter und behält ihre Daten: `docker stop dienstplan-lokal-db` hält auch sie an.
 
+**Mehr Testdaten:** weitere erfundene Personen, Dienstpläne für acht Wochen zurück und acht voraus, Urlaub, Krankheit, Anträge, Arbeitszeiten und Nachrichten.
+```
+npm run db:testdaten                      # zeigt nur, was dazukäme
+npm run db:testdaten -- --einspielen      # spielt es ein
+```
+- Vorhandene Einträge bleiben, wie sie sind. Ausgefüllt werden nur leere Felder: Handynummer und Beginn des Stundenkontos.
+- Wochen, für die es schon einen Plan gibt, lässt der Befehl aus. Nur in den nächsten zehn Tagen kommen dort bis zu vier Schichten dazu, damit sich die Ersatzsuche mit Anrufen und WhatsApp ausprobieren lässt. Die Rufnummern sind für Film und Fernsehen reserviert und gehören niemandem.
+- Er läuft einmal. Ein zweiter Aufruf ändert nichts.
+- Es gehen keine E-Mails und keine Benachrichtigungen hinaus.
+- Er läuft nur mit der Beispielapotheke auf diesem Rechner. In jedem anderen Betrieb bricht er ab.
+- Rückgängig machen geht nur mit einer Sicherung, also vorher eine ziehen.
+- Die neuen Personen melden sich mit demselben Passwort an, zum Beispiel `clara@example.org` als Managerin.
+
 **Android-App im Emulator:**
 ```
 scripts/lokal-app.sh
@@ -60,7 +73,7 @@ Bei mehreren Schichten fragt **Ersatz für alle suchen** in einem Schritt: Jede 
 
 Für offene Plätze geht dasselbe im Wochenplan über **Wer kann?**.
 
-**Anrufen oder schreiben:** Ist im Personalprofil eine Handy- oder Telefonnummer eingetragen, steht sie bei der Person. Ein Klick ruft an. **WhatsApp** und **SMS** öffnen die jeweilige App mit einem fertigen Text zur Schicht; abgeschickt wird dort von Hand. Der Text nennt weder die ausfallende Person noch einen Grund. Eine Zusage trägst du danach selbst ein, mit **Einteilen** oder **Hat zugesagt**. Nummern sieht nur, wer das Personalprofil der Person ansehen darf. Beim Klick auf WhatsApp gehen Nummer und Text an WhatsApp.
+**Anrufen oder schreiben:** Ist im Personalprofil eine Handy- oder Telefonnummer eingetragen, steht sie bei der Person. Ein Klick ruft an. **WhatsApp** und **SMS** öffnen die jeweilige App mit einem fertigen Text zur Schicht; abgeschickt wird dort von Hand. Der Text nennt weder die ausfallende Person noch einen Grund. Eine Zusage trägst du danach selbst ein, mit **Einteilen** oder **Hat zugesagt**. Unter **Nicht möglich** geht das auch bei Personen, die fachlich passen und nur zur selben Zeit schon arbeiten; der Text fragt dann nach einem Tausch. Nummern sieht nur, wer das Personalprofil der Person ansehen darf. Beim Klick auf WhatsApp gehen Nummer und Text an WhatsApp.
 
 **Wenn jemand einspringt, der eigentlich nicht da ist:** Wer für die Zeit als „nicht verfügbar“ oder nur für andere Uhrzeiten eingetragen ist, steht unten unter **Eigentlich nicht da**, mit Grund. Du kannst diese Personen fragen; in der Anfrage steht dann ihre eigene Angabe als Erinnerung. Eingeteilt werden sie erst, wenn sie zusagen, oder wenn du nach einem Telefonat **Hat zugesagt** wählst. Dann bekommt die Person eine Nachricht, im Plan steht „springt ein“, und das Protokoll hält fest, wer die Zusage eingetragen hat. „Automatisch besetzen“ teilt diese Personen nie ein. Unter **Nicht möglich** steht, wer auch mit Zusage nicht geht, zum Beispiel wegen Krankheit, Urlaub oder fehlender Qualifikation. Will jemand aus dem Urlaub einspringen, kürze zuerst den Urlaub.
 

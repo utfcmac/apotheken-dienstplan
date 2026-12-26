@@ -78,6 +78,9 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
     where: { organizationId: a.orgId, isActive: true, isActivated: true, ...(allowed ? { userId: { in: allowed } } : {}) },
     include: { ...contractInclude, user: { select: { ...publicUser, mobile: true, phone: true } } },
   });
+  // Nummern sieht nur, wer auch das Personalprofil sieht. Weitere Angaben (Notfallkontakte) gehoeren nie hierher.
+  const contactOf = (m: (typeof members)[number]): CallContact | null => m.userId !== a.userId && canStaff(a, "VIEW_PROFILE", m.userId)
+    ? { firstName: m.user.firstName, mobile: m.user.mobile, phone: m.user.phone } : null;
   const known = await loadAssignmentData(db, a.orgId, shifts, members.map((m) => m.userId));
   const checkedMembers = new Map(shifts.map((s) => [s.id, members.filter((m) => !s.bookings.some((b) => b.userId === m.userId)).map((m) => ({ m, obstacles: assignmentObstacles(known, s, m.userId) }))]));
   const fits = new Map([...checkedMembers].map(([id, list]) => [id, list.filter((x) => !isBlocked(x.obstacles))]));
@@ -105,8 +108,7 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
         balanceMinutes: konten.get(m.userId)?.balance ?? null,
         offer: offers.find((o) => o.shiftId === shift.id && o.userId === m.userId)?.state ?? null,
         away: reasons(obstacles.map((o) => o.short)) || null,
-        // Nummern sieht nur, wer auch das Personalprofil sieht. Weitere Angaben (Notfallkontakte) gehoeren nie hierher.
-        contact: m.userId !== a.userId && canStaff(a, "VIEW_PROFILE", m.userId) ? { firstName: m.user.firstName, mobile: m.user.mobile, phone: m.user.phone } : null,
+        contact: contactOf(m),
       };
     });
     const blocked = checkedMembers.get(shift.id)!.filter((x) => isBlocked(x.obstacles)).map(({ m, obstacles }) => {
@@ -115,6 +117,9 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
         userId: m.userId, name: m.user.firstName + " " + m.user.lastName, position: m.position,
         reason: reasons(hard.map((o) => (o.category && mayAbsence ? o.short + " (" + o.category + ")" : o.short))),
         kinds: hard.map((o) => o.kind),
+        // Wer nur zur selben Zeit arbeitet, kann vielleicht tauschen. Abwesende und fachlich Unpassende spricht man nicht an.
+        reachable: hard.every((o) => o.kind === "busy"),
+        contact: hard.every((o) => o.kind === "busy") ? contactOf(m) : null,
       };
     });
     return [shift.id, { able, blocked }];
@@ -132,9 +137,9 @@ export async function candidates(a: Access, shiftId: string) {
   people.sort((x, y) => rank(x) - rank(y) || (x.balanceMinutes ?? 0) - (y.balanceMinutes ?? 0) || x.plannedMinutes - y.plannedMinutes || x.name.localeCompare(y.name, "de"));
   return { isPublic: shift.schedule.isPublic, open: !!await freePlace(db, a.orgId, shift), text: shiftText(shift),
     candidates: people.filter((p) => !p.away), away: people.filter((p) => p.away),
-    // Wer fachlich passt, aber verhindert ist, zuerst.
+    // Wer vielleicht tauschen kann, zuerst, dann wer fachlich passt, aber abwesend ist.
     blocked: blocked.map(({ kinds, ...p }) => ({ ...p, absent: kinds.includes("absent"), unfit: kinds.includes("person") }))
-      .sort((x, y) => Number(x.unfit) - Number(y.unfit) || x.name.localeCompare(y.name, "de")).map(({ unfit: _unfit, ...p }) => { void _unfit; return p; }),
+      .sort((x, y) => Number(y.reachable) - Number(x.reachable) || Number(x.unfit) - Number(y.unfit) || x.name.localeCompare(y.name, "de")).map(({ unfit: _unfit, reachable: _reachable, ...p }) => { void _unfit; void _reachable; return p; }),
   };
 }
 
