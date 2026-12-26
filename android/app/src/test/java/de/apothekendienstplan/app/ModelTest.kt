@@ -368,6 +368,35 @@ class ModelTest {
         assertEquals("Überstunden genehmigt\n+1:15 Std. am 02.01.2099", model.await<UiState.SignedIn> { it.news != null }.news)
     }
 
+    @Test fun tappedNotificationEndsTheWaitingHint() = runBlocking {
+        news = ""","news":[]"""
+        val model = everyday()
+        news = ""","news":[${item("n2", 20, "Überstunden genehmigt")},${item("n1", 10, "Schichtantrag genehmigt")}]"""
+        look(model)
+        model.await<UiState.SignedIn> { it.news != null }
+        model.alreadyRead("Überstunden genehmigt", "+1:15 Std. am 02.01.2099")
+        assertEquals("Schichtantrag genehmigt\n+1:15 Std. am 02.01.2099", (model.state.value as UiState.SignedIn).news)
+        model.alreadyRead("Schichtantrag genehmigt", "+1:15 Std. am 02.01.2099")
+        assertNull((model.state.value as UiState.SignedIn).news)
+        // Auch das naechste Laden holt sie nicht zurueck.
+        look(model)
+        look(model)
+        assertNull((model.state.value as UiState.SignedIn).news)
+    }
+
+    @Test fun nextPersonSeesNoHintsOfThePrevious() = runBlocking {
+        news = ""","news":[]"""
+        val model = everyday()
+        news = ""","news":[${item("n2", 20, "Überstunden genehmigt")}]"""
+        look(model)
+        model.await<UiState.SignedIn> { it.news != null }
+        model.logout()
+        model.await<UiState.SignedOut> { !it.busy }
+        news = ""","news":[]"""
+        model.login(web.url("/").toString(), "eva@example.org", "pw")
+        assertNull(model.await<UiState.SignedIn> { it.start != null && !it.loading }.news)
+    }
+
     @Test fun lookingForNewsIsQuiet() = runBlocking {
         val model = everyday()
         model.show(Tab.ABSENCES)

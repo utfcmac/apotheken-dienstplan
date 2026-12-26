@@ -59,10 +59,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) follow(intent)
-        lifecycleScope.launch { (application as DienstplanApp).news.collect { model.refresh() } }
-        // Solange die App zu sehen ist: Entscheidungen der Leitung sollen auch ohne Push von selbst erscheinen.
+        // Nur solange die App zu sehen ist, sonst laege beim Antippen der Benachrichtigung schon derselbe Hinweis bereit.
+        // Entscheidungen der Leitung sollen auch ohne Push von selbst erscheinen.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { (application as DienstplanApp).news.collect { model.refresh() } }
                 while (true) {
                     delay(LOOK_FOR_NEWS_MS)
                     model.lookForNews()
