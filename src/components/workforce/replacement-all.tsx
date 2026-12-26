@@ -20,6 +20,12 @@ const askable = (f: Fit) => f.offer !== "OPEN" && f.offer !== "DECLINED";
 const shifts = (n: number) => `${n} ${n === 1 ? "Schicht" : "Schichten"}`;
 const label = "flex items-start gap-3 px-3 py-2.5";
 
+/** Angaben in einer Zeile; Absagen am Ende dezent rot. */
+export function Details({ parts, declined }: { parts: (string | number | false)[]; declined: number }) {
+  const text = parts.filter(Boolean).join(" · ");
+  return <>{text}{declined > 0 && <>{text && " · "}<span className="text-destructive">{declined} abgesagt</span></>}</>;
+}
+
 /** Ersatz fuer alle Schichten eines laengeren Ausfalls: einmal auswaehlen, einmal fragen. */
 export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: string[]; name: string; onClose: () => void }) {
   // Auswahl beim Oeffnen festhalten: vergebene Schichten verschwinden sonst mitten im Vorgang.
@@ -115,7 +121,7 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
                             <span className="min-w-0">
                               <span className="block text-[14px] font-medium">{p.name}{p.position && <span className="font-normal text-muted-foreground"> · {p.position}</span>}</span>
                               <span className="block text-[12.5px] text-muted-foreground">
-                                {[p.fits.length === picked.length ? (picked.length === 1 ? `${verb} diese Schicht` : `${verb} alle ${picked.length} Schichten`) : `${verb} ${p.fits.length} von ${picked.length}${part(p.fits)}`, p.balanceMinutes !== null && "Konto " + signedHours(p.balanceMinutes), waiting && `${waiting} schon gefragt`, no && `${no} abgesagt`].filter(Boolean).join(" · ")}
+                                <Details declined={no} parts={[p.fits.length === picked.length ? (picked.length === 1 ? `${verb} diese Schicht` : `${verb} alle ${picked.length} Schichten`) : `${verb} ${p.fits.length} von ${picked.length}${part(p.fits)}`, p.balanceMinutes !== null && "Konto " + signedHours(p.balanceMinutes), waiting && `${waiting} schon gefragt`]} />
                               </span>
                               {p.fits.some((f) => f.away) && <span className="block text-[12.5px] font-medium text-warn">Eigentlich nicht da: {p.fits.filter((f) => f.away).map((f) => `${day(f.shiftId)} ${f.away}`).join("; ")}</span>}
                               {p.fits.some((f) => f.dayOff) && <span className="block text-[12.5px] text-muted-foreground">Hat sonst frei: {p.fits.filter((f) => f.dayOff).map((f) => day(f.shiftId)).join("; ")}</span>}
