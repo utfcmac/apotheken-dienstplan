@@ -13,6 +13,7 @@ import {
   Check,
   X,
   Trash2,
+  UserX,
   Loader2,
   StickyNote,
   Send,
@@ -50,6 +51,7 @@ import {
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { Personnel } from "@/components/workforce/personnel";
 import { AccessEditor } from "./access-editor";
+import { EraseAccountDialog } from "./erase-account";
 import { ContactEntries, ContactValue, type ContactEntry } from "./contact-entries";
 
 type EmployeeDetail = {
@@ -214,6 +216,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
   const queryClient = useQueryClient();
   const { data: me } = useCurrentMember();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [eraseOpen, setEraseOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   /** Neue eigene Adresse, die noch mit dem Passwort bestaetigt werden muss. */
   const [newEmail, setNewEmail] = useState<string | null>(null);
@@ -391,18 +394,24 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
                   variant="destructive"
                   onClick={() => setDeleteOpen(true)}
                 >
-                  <Trash2 className="size-4" />
+                  <UserX className="size-4" />
                   Deaktivieren
                 </DropdownMenuItem>
               )}
               {canDelete && !employee.isActive && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    updateMutation.mutate({ isActive: true });
-                  }}
-                >
-                  Reaktivieren
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      updateMutation.mutate({ isActive: true });
+                    }}
+                  >
+                    Reaktivieren
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => setEraseOpen(true)}>
+                    <Trash2 className="size-4" />
+                    Endgültig löschen
+                  </DropdownMenuItem>
+                </>
               )}
               {canChangeRole && (
                 <>
@@ -665,6 +674,7 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
           </form>
         </DialogContent>
       </Dialog>
+      <EraseAccountDialog memberId={employee.id} name={`${employee.user.firstName} ${employee.user.lastName}`} open={eraseOpen} onOpenChange={setEraseOpen} />
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>
@@ -672,8 +682,9 @@ export function EmployeeDetail({ memberId }: { memberId: string }) {
             <DialogTitle>Mitarbeiter deaktivieren?</DialogTitle>
             <DialogDescription>
               {employee.user.firstName} {employee.user.lastName} wird
-              deaktiviert und kann sich nicht mehr anmelden. Diese
-              Aktion kann rückgängig gemacht werden.
+              deaktiviert und kann sich nicht mehr anmelden. Das lässt sich
+              rückgängig machen. Erst danach kannst du das Konto auch endgültig
+              löschen.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

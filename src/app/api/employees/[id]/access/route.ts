@@ -18,7 +18,7 @@ import { refreshRealtime } from "@/lib/emit";
 type Context = { params: Promise<{ id: string }> };
 
 async function targetFor(orgId: string, id: string) {
-  const target = await db.organizationMember.findFirst({ where: { id, organizationId: orgId }, include: { user: { select: { firstName: true, lastName: true } } } });
+  const target = await db.organizationMember.findFirst({ where: { id, organizationId: orgId, deletedAt: null }, include: { user: { select: { id: true, firstName: true, lastName: true } } } });
   if (!target) throw new ApiError("Nicht gefunden.", 404);
   return target;
 }
@@ -88,7 +88,7 @@ export async function PUT(request: Request, context: Context) {
         return { rights };
       }
       if (target.role !== "MANAGER") throw new ApiError("Mitarbeiter können nur Managern zugeordnet werden.", 400);
-      const employee = await tx.organizationMember.findFirst({ where: { id: data.memberId, organizationId: a.orgId }, select: { id: true, role: true, user: { select: { firstName: true, lastName: true } } } });
+      const employee = await tx.organizationMember.findFirst({ where: { id: data.memberId, organizationId: a.orgId, deletedAt: null }, select: { id: true, role: true, user: { select: { firstName: true, lastName: true } } } });
       if (!employee) throw new ApiError("Person nicht gefunden.", 404);
       if (employee.id === target.id) throw new ApiError("Eine Person kann sich nicht selbst zugeordnet werden.", 400);
       if (employee.role !== "EMPLOYEE" && employee.role !== "MANAGER") throw new ApiError("Administration und Inhaber werden nicht zugeordnet.", 400);

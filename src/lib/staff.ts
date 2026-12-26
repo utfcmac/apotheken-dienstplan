@@ -10,7 +10,7 @@ import type { StaffRightKey } from "./access-shared";
  * verborgen, ob es die Person gibt.
  */
 export async function staffMember(a: Access, memberId: string, right: StaffRightKey, allowSelf = false) {
-  const target = await db.organizationMember.findFirst({ where: { id: memberId, organizationId: a.orgId } });
+  const target = await db.organizationMember.findFirst({ where: { id: memberId, organizationId: a.orgId, deletedAt: null } });
   if (!target) throw new ApiError("Nicht gefunden.", 404);
   if (allowSelf && target.userId === a.userId) return target;
   if (!canStaff(a, right, target.userId)) throw new ApiError("Nicht gefunden.", 404);

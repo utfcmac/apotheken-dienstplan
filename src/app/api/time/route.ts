@@ -4,6 +4,7 @@ import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { recordMinutes, berlinDate, validDate } from "@/lib/berlin";
 import { emitChange } from "@/lib/emit";
+import { GHOST_LIST_NAME } from "@/lib/erase";
 import { branchIds, can, canStaff, requireAccess, staffIds, timeScope } from "@/lib/access";
 import { branchForTime, requireDayLimit, requireFreeTime, requirePast } from "@/lib/time-service";
 
@@ -40,8 +41,9 @@ export async function GET(request: NextRequest) {
     });
     const grouped = new Map<string, { userId: string; firstName: string; lastName: string; profileImage: string | null; totalHours: number; records: unknown[] }>();
     for (const p of people) grouped.set(p.userId, { userId: p.userId, firstName: p.user.firstName, lastName: p.user.lastName, profileImage: p.user.profileImage, totalHours: 0, records: [] });
+    const ghosts = new Set((await db.organizationMember.findMany({ where: { organizationId: a.orgId, deletedAt: { not: null } }, select: { userId: true } })).map((m) => m.userId));
     for (const { user, ...record } of records) {
-      if (!grouped.has(record.userId)) grouped.set(record.userId, { userId: user.id, firstName: user.firstName, lastName: user.lastName, profileImage: user.profileImage, totalHours: 0, records: [] });
+      if (!grouped.has(record.userId)) grouped.set(record.userId, { userId: user.id, ...(ghosts.has(user.id) ? GHOST_LIST_NAME : { firstName: user.firstName, lastName: user.lastName }), profileImage: user.profileImage, totalHours: 0, records: [] });
       const group = grouped.get(record.userId)!;
       group.records.push(record);
       group.totalHours += recordMinutes(record) / 60;

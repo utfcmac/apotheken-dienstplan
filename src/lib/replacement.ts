@@ -2,7 +2,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { ApiError } from "./errors";
-import { addDate, berlinDate, berlinTime, creditedMinutes, isoWeek, minuteOfDay, shiftMinutes, shiftRange, weekDays, weekdayOf } from "./berlin";
+import { addDate, berlinDate, creditedMinutes, isoWeek, localMinutes, minuteOfDay, shiftMinutes, shiftRange, weekDays, weekdayOf } from "./berlin";
 import { branchIds, canStaff, type Access } from "./access";
 import type { CallContact } from "./contacts";
 import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
@@ -13,7 +13,7 @@ import { sprungziel } from "./sprungziele";
 
 type Tx = Prisma.TransactionClient;
 
-export const nowMinutes = () => Date.parse(berlinDate()) / 60000 + minuteOfDay(berlinTime());
+export const nowMinutes = () => localMinutes();
 
 /**
  * Schichten der naechsten vier Wochen, deren eingeteilte Person ausfaellt. Reicht

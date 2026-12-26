@@ -385,7 +385,7 @@ export function HoursTable({ month, year }: HoursTableProps) {
                 {filteredEmployees.map((emp) => (
                   <TableRow key={emp.userId}>
                     <TableCell className="font-medium">
-                      {emp.lastName}, {emp.firstName}
+                      {[emp.lastName, emp.firstName].filter(Boolean).join(", ")}
                     </TableCell>
                     {kwHeaders.map((kw) => {
                       const minutes = getKWMinutes(emp, kw.weekNumber);

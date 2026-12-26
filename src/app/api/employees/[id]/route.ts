@@ -14,7 +14,7 @@ type Context = { params: Promise<{ id: string }> };
 
 /** Mit der Mitgliedschaft enden alle Zugaenge, ausser jemand arbeitet noch in einem anderen Betrieb auf diesem Server. */
 async function deactivate(tx: Prisma.TransactionClient, id: string, userId: string) {
-  await tx.organizationMember.update({ where: { id }, data: { isActive: false, activationToken: null, activationExpiresAt: null } });
+  await tx.organizationMember.update({ where: { id }, data: { isActive: false, deactivatedAt: new Date(), activationToken: null, activationExpiresAt: null } });
   if (!await tx.organizationMember.count({ where: { userId, isActive: true } })) await endAllAccess(tx, userId);
 }
 
@@ -73,7 +73,7 @@ export async function PATCH(request: Request, context: Context) {
     const a = await requireAccess();
     const { id } = await context.params;
     const data = await body(request, updateEmployeeSchema);
-    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId }, include: { user: { select: { firstName: true, lastName: true, email: true } } } });
+    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId, deletedAt: null }, include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } } });
     const self = target?.userId === a.userId;
     if (!target || (!a.isAdmin && !self && !canStaff(a, "VIEW_PROFILE", target.userId))) throw new ApiError("Nicht gefunden.", 404);
     const { position, employmentType, qualifications, isActive } = data;
@@ -94,9 +94,11 @@ export async function PATCH(request: Request, context: Context) {
     if (newEmail && await db.user.findFirst({ where: { email, NOT: { id: target.userId } } })) throw new ApiError("Diese E-Mail-Adresse wird bereits verwendet.", 409);
     const updated = await db.$transaction(async (tx) => {
       if (personnel) await tx.organizationMember.update({ where: { id }, data: { position, employmentType, qualifications } });
-      if (isActive === false) await deactivate(tx, id, target.userId);
-      else if (isActive) await tx.organizationMember.update({ where: { id }, data: { isActive } });
+      if (isActive === false && target.isActive) await deactivate(tx, id, target.userId);
+      else if (isActive) await tx.organizationMember.update({ where: { id }, data: { isActive, deactivatedAt: null } });
       if (isActive !== undefined && isActive !== target.isActive) await audit(tx, a, isActive ? "Konto reaktiviert" : "Konto deaktiviert", target.user);
+      // Mit dem bisherigen Namen: So findet das Loeschen eines Kontos auch fruehere Namen in Texten.
+      if ((data.firstName ?? target.user.firstName) !== target.user.firstName || (data.lastName ?? target.user.lastName) !== target.user.lastName) await audit(tx, a, "Name geändert", target.user);
       if (newEmail) {
         await audit(tx, a, "Anmeldeadresse geändert", target.user);
         await notify(tx, a.orgId, a.userId, [target.userId], "Deine Anmeldeadresse wurde geändert", "Melde dich ab jetzt mit der neuen E-Mail-Adresse an.");
@@ -126,13 +128,14 @@ export async function DELETE(_request: Request, context: Context) {
     const a = await requireAccess();
     requireAdmin(a);
     const { id } = await context.params;
-    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId }, include: { user: { select: { firstName: true, lastName: true } } } });
+    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId, deletedAt: null }, include: { user: { select: { id: true, firstName: true, lastName: true } } } });
     if (!target) throw new ApiError("Nicht gefunden.", 404);
     if (target.userId === a.userId || target.role === "OWNER") throw new ApiError("Eigenes Konto und Inhaber können nicht deaktiviert werden.");
     requireManageAccount(a, target);
     await db.$transaction(async (tx) => {
+      if (!target.isActive) return;
       await deactivate(tx, id, target.userId);
-      if (target.isActive) await audit(tx, a, "Konto deaktiviert", target.user);
+      await audit(tx, a, "Konto deaktiviert", target.user);
     });
     await refreshRealtime([target.userId]);
     emitChange(a.orgId);

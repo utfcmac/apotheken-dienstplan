@@ -137,6 +137,10 @@ model OrganizationMember {
   balanceStartMinutes Int            @default(0)
   availabilities      Availability[]
   joinedAt            DateTime       @default(now())
+  /// Beim Deaktivieren gesetzt: Schichten davor bleiben im Plan gueltig. Leer bei aelteren Konten ohne Protokolleintrag.
+  deactivatedAt       DateTime?
+  /// Platzhalter eines geloeschten Kontos: haelt vergangene Schichten und Zeiten zusammen, ohne Personaldaten (src/lib/erase.ts).
+  deletedAt           DateTime?
 
   organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -815,7 +819,9 @@ model AuditEntry {
   id             String   @id @default(cuid())
   organizationId String
   actor          String
+  actorId        String?
   subject        String?
+  subjectId      String?
   action         String
   createdAt      DateTime @default(now())
 

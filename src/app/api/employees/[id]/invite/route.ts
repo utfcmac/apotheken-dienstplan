@@ -13,7 +13,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const a = await requireAccess();
     requireAdmin(a);
     const { id } = await context.params;
-    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId, isActive: true }, include: { user: { select: { firstName: true, lastName: true } } } });
+    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId, isActive: true }, include: { user: { select: { id: true, firstName: true, lastName: true } } } });
     if (!target) throw new ApiError("Konto ist nicht aktiv.", 409);
     if (target.isActivated && target.userId === a.userId) throw new ApiError("Dein eigenes Passwort änderst du im Benutzermenü.", 409);
     requireManageAccount(a, target);

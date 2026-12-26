@@ -62,7 +62,7 @@ export async function planIssues(tx: Tx, a: Access, plan: WeekPlan & { id: strin
   const issues = coverageIssues(need, local.map((s) => toCheckShift(s, ineffectiveLocal)), new Map(members.map((m) => [m.userId, m.qualifications])));
   for (const m of members) {
     if (!userIds.includes(m.userId)) continue;
-    const contract = a.isAdmin || canStaff(a, "EDIT_PROFILE", m.userId);
+    const contract = !m.deletedAt && (a.isAdmin || canStaff(a, "EDIT_PROFILE", m.userId));
     issues.push(...personIssues({ userId: m.userId, name: m.user.firstName + " " + m.user.lastName, weeklyMinutes: contract ? contractAt(contractsOf(m), dates[0]).hoursPerWeek * 60 : null }, checked, dates));
   }
   const order = { error: 0, warn: 1, info: 2 };

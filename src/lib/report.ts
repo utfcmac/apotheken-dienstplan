@@ -5,6 +5,7 @@ import { berlinDate, creditedMinutes, recordMinutes, weekDate, isoWeek, addDate 
 import { accounts, contractInclude, type Account } from "./balance";
 import { planCounts } from "./balance-entries";
 import { branchIds, can, staffIds, type Access } from "./access";
+import { GHOST_LIST_NAME } from "./erase";
 import { absentBookings, planner, withoutHours } from "./planning";
 
 /**
@@ -15,7 +16,8 @@ import { absentBookings, planner, withoutHours } from "./planning";
  * Mit branchId wird auf einen Standort eingeschraenkt.
  * Schichten, in denen die Person ausfaellt, gelten nicht als geplant - ausser
  * fuer Betrachtende, die den Ausfall auch im Plan nicht sehen. Wer
- * ausgeschieden ist, behaelt seine frueheren Schichten.
+ * ausgeschieden ist, behaelt seine frueheren Schichten. Geloeschte Konten
+ * erscheinen nur in Monaten, in denen sie gearbeitet haben, ohne Soll und Konto.
  */
 export async function monthlyReport(a: Access, month: number, year: number, options: { branchId?: string | null; selfOnly?: boolean } = {}) {
   const first = year + "-" + String(month).padStart(2, "0") + "-01";
@@ -54,17 +56,18 @@ export async function monthlyReport(a: Access, month: number, year: number, opti
     const week = isoWeek(d);
     weeks.set(week.weekNumber, { weekNumber: week.weekNumber, label: "KW " + week.weekNumber });
   }
-  const konten = branch ? new Map<string, Account>() : await accounts(a.orgId, people.filter((p) => a.isAdmin || p.userId === a.userId), first, last);
-  const employees = people.map((p) => {
+  const konten = branch ? new Map<string, Account>() : await accounts(a.orgId, people.filter((p) => !p.deletedAt && (a.isAdmin || p.userId === a.userId)), first, last);
+  const employees = people.flatMap((p) => {
     const own = records.filter((t) => t.userId === p.userId);
     const shifts = bookings.filter((b) => b.userId === p.userId);
+    if (p.deletedAt && !own.length && !shifts.length) return [];
     const totalMinutes = own.reduce((sum, r) => sum + recordMinutes(r), 0);
     const plannedMinutes = shifts.reduce((sum, b) => sum + creditedMinutes(b.shift), 0);
     const showTarget = !branch && (a.isAdmin || p.userId === a.userId);
     const account = showTarget ? konten.get(p.userId) : undefined;
     const targetMinutes = account?.target ?? null, balanceMinutes = account?.balance ?? null;
     return {
-      userId: p.userId, ...p.user, totalMinutes, plannedMinutes, targetMinutes, balanceMinutes, deviationMinutes: totalMinutes - plannedMinutes, shiftCount: shifts.length,
+      userId: p.userId, ...p.user, ...(p.deletedAt ? GHOST_LIST_NAME : {}), totalMinutes, plannedMinutes, targetMinutes, balanceMinutes, deviationMinutes: totalMinutes - plannedMinutes, shiftCount: shifts.length,
       kwBreakdown: [...weeks.values()].map((w) => ({ weekNumber: w.weekNumber, totalMinutes: own.filter((r) => isoWeek(r.date.toISOString().slice(0, 10)).weekNumber === w.weekNumber).reduce((sum, r) => sum + recordMinutes(r), 0), shiftCount: shifts.filter((b) => b.shift.schedule.weekNumber === w.weekNumber).length })),
     };
   });

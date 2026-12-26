@@ -1,6 +1,6 @@
 import type { Prisma, Shift, Schedule } from "@prisma/client";
 import { ApiError } from "./errors";
-import { addDate, isoWeek, minuteOfDay, overlaps, rangeMinutes, shiftMinutes, shiftRange } from "./berlin";
+import { addDate, isoWeek, localMinutes, minuteOfDay, overlaps, rangeMinutes, shiftMinutes, shiftRange } from "./berlin";
 import { clock, norm, satisfies } from "./checks";
 import { can, type Access } from "./access";
 import { audit, fullName } from "./audit";
@@ -202,16 +202,20 @@ export async function absentBookings(tx: Tx, orgId: string, bookings: { id: stri
   return result;
 }
 
-/** Buchungen, die nicht wirksam sind: Konto nicht mehr aktiv oder Abwesenheit. */
+/**
+ * Buchungen, die nicht wirksam sind: Konto nicht mehr aktiv oder Abwesenheit.
+ * Wer ausgeschieden ist, behaelt seine Schichten bis zum Deaktivieren. Bei
+ * geloeschten Konten sind nur noch diese uebrig.
+ */
 export async function ineffectiveBookings(tx: Tx, orgId: string, shifts: ShiftWithRelations[]): Promise<Ineffective> {
   const bookings = shifts.flatMap(shift => shift.bookings.map(b => ({ id: b.id, userId: b.userId, shift })));
   if (!bookings.length) return new Map();
   const [inactive, result] = await Promise.all([
-    tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: [...new Set(bookings.map(b => b.userId))] }, isActive: false }, select: { userId: true } }),
+    tx.organizationMember.findMany({ where: { organizationId: orgId, userId: { in: [...new Set(bookings.map(b => b.userId))] }, isActive: false, deletedAt: null }, select: { userId: true, deactivatedAt: true } }),
     absentBookings(tx, orgId, bookings),
   ]);
-  const gone = new Set(inactive.map(m => m.userId));
-  for (const b of bookings) if (gone.has(b.userId)) result.set(b.id, { hours: false });
+  const goneSince = new Map(inactive.map(m => [m.userId, m.deactivatedAt ? localMinutes(m.deactivatedAt) : -Infinity]));
+  for (const b of bookings) if (shiftRange(b.shift).start >= (goneSince.get(b.userId) ?? Infinity)) result.set(b.id, { hours: false });
   return result;
 }
 

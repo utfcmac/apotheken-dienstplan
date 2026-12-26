@@ -8,7 +8,7 @@ import { io, type Socket } from "socket.io-client";
 import { addDate, berlinDate, isoWeek } from "../src/lib/berlin";
 
 export type TestPerson = { id: string; email: string; memberId: string; firstName: string; lastName: string };
-type SessionLike = { request(path: string, method?: string, data?: unknown, expected?: number): Promise<any>; login(email: string): Promise<void>; cookie(): string };
+type SessionLike = { request(path: string, method?: string, data?: unknown, expected?: number): Promise<any>; login(email: string): Promise<void>; cookie(): string; loginFails(email: string, message: string): Promise<void> };
 export type TestContext = {
   base: string;
   users: Record<string, TestPerson>;
@@ -19,6 +19,8 @@ export type TestContext = {
   counter: () => number;
   /** Zahl der Nachrichten direkt in der Datenbank. */
   countMessages: (ids: string[]) => Promise<number>;
+  /** Abfrage direkt an die Datenbank, am Programm vorbei. */
+  query: (sql: string, params?: unknown[]) => Promise<Record<string, any>[]>;
 };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

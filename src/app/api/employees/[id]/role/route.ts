@@ -18,7 +18,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     requireAdmin(a);
     const { id } = await context.params;
     const { role } = await body(request, z.object({ role: z.enum(["ADMIN", "MANAGER", "EMPLOYEE"]) }));
-    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId }, include: { user: { select: { firstName: true, lastName: true } } } });
+    const target = await db.organizationMember.findFirst({ where: { id, organizationId: a.orgId, deletedAt: null }, include: { user: { select: { id: true, firstName: true, lastName: true } } } });
     if (!target) throw new ApiError("Nicht gefunden.", 404);
     if (target.role === "OWNER") throw new ApiError("Die Rolle des Inhabers lässt sich nicht ändern.");
     if (target.userId === a.userId) throw new ApiError("Die eigene Rolle lässt sich nicht ändern.");

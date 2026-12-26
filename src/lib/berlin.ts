@@ -6,6 +6,8 @@ export function berlinDate(now = new Date()): string {
 export function berlinTime(now = new Date()): string {
   return new Intl.DateTimeFormat("de-DE", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
 }
+/** Ortszeit in Minuten, vergleichbar mit shiftRange. */
+export const localMinutes = (now = new Date()) => Date.parse(berlinDate(now)) / 60000 + minuteOfDay(berlinTime(now));
 export function addDate(date: string, days: number): string {
   const value = new Date(date + "T12:00:00Z");
   value.setUTCDate(value.getUTCDate() + days);

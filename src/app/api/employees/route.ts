@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status") || "";
     const staff = a.isAdmin ? null : [...a.staff.keys()];
 
-    const where: Record<string, unknown> = { organizationId: a.orgId, ...(staff ? { userId: { in: staff } } : {}) };
+    const where: Record<string, unknown> = { organizationId: a.orgId, deletedAt: null, ...(staff ? { userId: { in: staff } } : {}) };
     if (status === "inactive") where.isActive = false;
     else if (status === "not_activated") { where.isActive = true; where.isActivated = false; }
     else if (status !== "all") where.isActive = true;
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       include: { user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true, _count: { select: { memberships: true } } } } },
       orderBy: [{ user: { lastName: "asc" } }, { user: { firstName: "asc" } }],
     });
-    const all = await db.organizationMember.findMany({ where: { organizationId: a.orgId, ...(staff ? { userId: { in: staff } } : {}) }, select: { role: true, isActive: true, isActivated: true } });
+    const all = await db.organizationMember.findMany({ where: { organizationId: a.orgId, deletedAt: null, ...(staff ? { userId: { in: staff } } : {}) }, select: { role: true, isActive: true, isActivated: true } });
     const counts = {
       all: all.filter((m) => m.isActive).length,
       admin: all.filter((m) => m.isActive && m.role === "ADMIN").length,
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
           data: { organizationId: a.orgId, userId: user.id, role: emp.role, isActivated: false, activationToken: linkHash(crypto.randomUUID()), activationExpiresAt: new Date(Date.now() + 7 * 86400000) },
           include: { user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true } } },
         }));
-        await audit(tx, a, `Konto angelegt (${emp.role === "ADMIN" ? "Administration" : emp.role === "MANAGER" ? "Manager" : "Mitarbeiter"})`, emp);
+        await audit(tx, a, `Konto angelegt (${emp.role === "ADMIN" ? "Administration" : emp.role === "MANAGER" ? "Manager" : "Mitarbeiter"})`, user);
       }
       await grantOwnBranch(tx, a.orgId, results.map((m) => m.userId));
       return results;

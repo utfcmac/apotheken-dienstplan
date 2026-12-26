@@ -17,6 +17,6 @@ export async function grantOwnBranch(tx: Tx, organizationId: string, userIds?: s
     if (active.length !== 1) return;
     branchId = active[0].id;
   }
-  const members = await tx.organizationMember.findMany({ where: { organizationId, role: "EMPLOYEE", branchAccess: { none: {} }, ...(userIds ? { userId: { in: userIds } } : {}) }, select: { id: true } });
+  const members = await tx.organizationMember.findMany({ where: { organizationId, role: "EMPLOYEE", deletedAt: null, branchAccess: { none: {} }, ...(userIds ? { userId: { in: userIds } } : {}) }, select: { id: true } });
   if (members.length) await tx.branchAccess.createMany({ data: members.map((m) => ({ organizationId, memberId: m.id, branchId, rights: ["REQUEST_SHIFTS" as const] })), skipDuplicates: true });
 }

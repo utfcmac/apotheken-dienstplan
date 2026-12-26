@@ -152,9 +152,22 @@ Die Administration erstellt auf der Seite der Person einen Link zum Zurücksetze
 
 Ein neues Passwort beendet alle Zugänge der Person: Browser, App, Kalender-Link und Benachrichtigungen. Kalender und Benachrichtigungen richtet sie danach neu ein.
 
+## Mitarbeiter verlassen den Betrieb
+1. **Mitarbeiter → Person → Aktionen → Deaktivieren:** Die Person kann sich nicht mehr anmelden. Ihre Schichten bis dahin bleiben im Plan, für die späteren suchst du Ersatz. Das lässt sich rückgängig machen.
+2. **Endgültig löschen** steht danach an derselben Stelle. Das lässt sich nicht rückgängig machen. Die Rückfrage zeigt, was verschwindet und was bleibt.
+   - **Es verschwinden** Name, Anmeldung, Kontaktdaten und Notfallkontakte, Abwesenheiten mit Gründen, Urlaubs- und Stundenkonto, Notizen, Anträge und empfangene Nachrichten. Künftige Schichten sind wieder offen.
+   - **Es bleiben** vergangene Schichten, Arbeitszeiten und Nachrichten an andere. Statt des Namens steht dort „Gelöschtes Konto“, auch im Protokoll. War die Person an einem Tag abwesend und niemand eingesprungen, ist der Platz danach unbesetzt.
+   - **Freitexte:** Der volle Name, die E-Mail-Adresse und die Handynummer werden in Notizen, Nachrichten und Schichttexten ersetzt. Vornamen, Abkürzungen und Spitznamen erkennt das Programm nicht. Trägt noch jemand denselben vollen Namen, bleibt er in Texten stehen.
+
+Konten der Administration löscht nur der Inhaber. Das eigene Konto und das Inhaberkonto lassen sich nicht löschen.
+
+**Aufbewahrungsfristen:** Nachweise über Arbeitszeiten müssen meist mindestens zwei Jahre aufbewahrt werden ([§ 16 Arbeitszeitgesetz](https://www.gesetze-im-internet.de/arbzg/__16.html), [§ 17 Mindestlohngesetz](https://www.gesetze-im-internet.de/milog/__17.html)), Lohnkonten sechs Jahre ([§ 41 Einkommensteuergesetz](https://www.gesetze-im-internet.de/estg/__41.html)). Lade vor dem Löschen die Arbeitszeiten herunter und bewahre die Datei geschützt auf, denn danach lassen sie sich niemandem mehr zuordnen. Das ist ein Hinweis und keine Rechtsberatung, im Zweifel frag dein Steuerbüro.
+
+**Backups** enthalten die gelöschten Daten weiter. Lösche alte Backups nach einer festen Zeit. Spielst du ein älteres zurück, ist das Konto wieder da und muss noch einmal gelöscht werden.
+
 ## Sicherheit
 - **Protokoll:** Unter **Einstellungen → Protokoll** steht, wer Konten, Rollen und Rechte geändert hat.
-- **Konten der Administration** ändert, deaktiviert und setzt nur der Inhaber zurück. Auch den Einladungslink für ein neues Konto der Administration erstellt nur er. Die eigene E-Mail-Adresse ändert jede Person nur mit ihrem Passwort.
+- **Konten der Administration** ändert, deaktiviert, löscht und setzt nur der Inhaber zurück. Auch den Einladungslink für ein neues Konto der Administration erstellt nur er. Die eigene E-Mail-Adresse ändert jede Person nur mit ihrem Passwort.
 - **Zu viele falsche Passwörter:** Nach fünf Versuchen ist die Anmeldung von diesem Anschluss 15 Minuten gesperrt.
 - **Sehr viele Nachrichten oder Anträge:** Je Person sind höchstens 60 Nachrichten und 60 Anträge oder Meldungen in einer Stunde möglich, denn jede geht auch per E-Mail und Push hinaus.
 - **Eigener Reverse Proxy statt Caddy:** Er muss den Kopf `Host` oder `X-Forwarded-Host` mit der echten Adresse weitergeben, oder `APP_URL` muss stimmen. Sonst lehnt der Server Änderungen als „Ungültige Anfrage“ ab.
