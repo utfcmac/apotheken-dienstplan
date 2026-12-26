@@ -71,7 +71,7 @@ Jede eigene kommende Schicht lässt sich auf der Startseite oder in der Android-
 - **Abwesenheiten → Monat, Quartal und Jahr** zeigen das Team mit Feiertagen, Schulferien, Urlaubssperren und Resturlaub, im Monat mit einer Spalte je Tag. Mitarbeitende sehen dort nur sich selbst.
 - In Monat und Quartal öffnet ein Klick auf einen freien Tag das Formular mit Person und Datum. Ein Klick auf einen Balken öffnet den Eintrag.
 - Urlaubssperren stehen unter **Einstellungen → Abwesenheiten**.
-- **Schulferien** erscheinen je Bundesland als Zeile (zum Beispiel HH, SH, NI) unter Abwesenheiten (Monat, Quartal, Jahr), nicht im Dienstplan. Zum Bundesland der Feiertage lassen sich bis zu vier weitere wählen. Feiertage und Sollstunden richten sich nur nach dem Hauptland.
+- **Schulferien** erscheinen je Bundesland als Zeile (zum Beispiel HH, SH, NI) unter Abwesenheiten (Monat, Quartal, Jahr), nicht im Dienstplan. Das Bundesland der Feiertage ist immer dabei, bis zu vier weitere lassen sich dazu wählen. Feiertage und Sollstunden richten sich nur nach dem Bundesland der Feiertage.
   - Der Server lädt die Termine einmal pro Woche von [OpenHolidays](https://www.openholidaysapi.org/) (offene Daten, Lizenz [ODbL](https://opendatacommons.org/licenses/odbl/)). Er braucht dafür Zugang zu `openholidaysapi.org` und überträgt nur Bundesland und Zeitraum. Fällt der Dienst aus, bleiben die letzten Termine stehen. Das Laden lässt sich abschalten.
   - Ältere Einträge ohne Bundesland, die sich mit geladenen Ferien decken, zeigt die Einstellungsseite als Liste und entfernt sie auf Klick gesammelt.
   - Als Ersatz geht weiterhin eine Kalenderdatei (`.ics`) je Bundesland.

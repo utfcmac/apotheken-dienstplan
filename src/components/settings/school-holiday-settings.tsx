@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, RefreshCw, Upload } from "lucide-react";
+import { Loader2, Lock, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -38,6 +38,7 @@ export function SchoolHolidaySettings() {
   // Der Haken folgt sofort; gespeichert ist er, sobald der Server antwortet.
   const [pending, setPending] = useState<{ states: string[]; auto: boolean } | null>(null);
   const shown = pending ?? d;
+  const immerDabei = d?.main ? landName(d.main) + " ist unter Feiertage gewählt und deshalb immer dabei." : null;
   const warn = (result: unknown) => {
     const { failed } = result as { failed: string[] };
     if (failed.length) toast.warning("Termine für " + failed.map(landName).join(", ") + " konnten nicht geladen werden. Vorhandene Termine bleiben sichtbar.");
@@ -50,21 +51,22 @@ export function SchoolHolidaySettings() {
     <Card className="space-y-4 p-6">
       <div className="max-w-xl">
         <h3 className="font-semibold">Schulferien</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Erscheinen je Bundesland als eigene Zeile unter Abwesenheiten. Feiertage und Sollstunden richten sich weiter nur nach dem Hauptland.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Erscheinen je Bundesland als eigene Zeile unter Abwesenheiten. Feiertage und Sollstunden richten sich nur nach dem Bundesland, das unter Feiertage gewählt ist.</p>
       </div>
       <ErrorMessage error={query.error} />
       {d && shown && (
         <>
-          <p className="text-sm">Hauptland: <strong className="font-semibold">{landName(d.main) ?? "noch nicht gewählt"}</strong><span className="text-muted-foreground"> · einstellbar unter Feiertage</span></p>
           <fieldset disabled={action.isPending}>
-            <legend className="text-sm font-medium">Weitere Bundesländer <span className="font-normal text-muted-foreground">(höchstens {MAX_WEITERE})</span></legend>
+            <legend className="text-sm font-medium">Angezeigte Bundesländer</legend>
+            <p className="mt-1 text-[12.5px] text-muted-foreground">{immerDabei ? immerDabei + ` Dazu kommen höchstens ${MAX_WEITERE} weitere.` : `Höchstens ${MAX_WEITERE}. Das Bundesland der Feiertage kommt von selbst dazu, sobald es oben gewählt ist.`}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {BUNDESLAENDER.filter((b) => b.code !== d.main).map((b) => {
-                const on = shown.states.includes(b.code);
+              {BUNDESLAENDER.map((b) => {
+                // Das Land der Feiertage bleibt sichtbar an seinem Platz, laesst sich hier aber nicht abwaehlen.
+                const fest = b.code === d.main, on = fest || shown.states.includes(b.code);
                 return (
-                  <button key={b.code} type="button" aria-pressed={on} disabled={!on && shown.states.length >= MAX_WEITERE} onClick={() => save({ auto: shown.auto, states: on ? shown.states.filter((s) => s !== b.code) : [...shown.states, b.code] })}
-                    className={cn("min-h-9 rounded-[var(--radius)] border px-3 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50", on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}>
-                    {b.name}
+                  <button key={b.code} type="button" aria-pressed={on} aria-disabled={fest} title={fest ? immerDabei! : undefined} disabled={!on && shown.states.length >= MAX_WEITERE} onClick={() => fest ? toast.info(immerDabei) : save({ auto: shown.auto, states: on ? shown.states.filter((s) => s !== b.code) : [...shown.states, b.code] })}
+                    className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius)] border px-3 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50", on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}>
+                    {b.name}{fest && <span className="inline-flex items-center gap-1 text-primary-foreground/75"><Lock className="size-3" />Feiertage</span>}
                   </button>
                 );
               })}
