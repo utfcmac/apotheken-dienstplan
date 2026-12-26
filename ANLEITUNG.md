@@ -23,7 +23,7 @@ npm run db:testdaten                      # zeigt nur, was dazukäme
 npm run db:testdaten -- --einspielen      # spielt es ein
 ```
 - Vorhandene Einträge bleiben, wie sie sind. Ausgefüllt werden nur leere Felder: Handynummer und Beginn des Stundenkontos.
-- Wochen, in denen schon Schichten stehen, lässt der Befehl aus. Leere Wochenpläne füllt er. Nur in den nächsten zehn Tagen kommen dort bis zu vier Schichten dazu, damit sich die Ersatzsuche mit Anrufen und WhatsApp ausprobieren lässt. Die Rufnummern sind für Film und Fernsehen reserviert und gehören niemandem.
+- Wochen, in denen schon Schichten stehen, lässt der Befehl aus. Leere Wochenpläne füllt er und veröffentlicht sie bis zur laufenden Woche, ohne Nachricht an jemanden. Pläne mit einer Notiz bleiben im Entwurf. Nur in den nächsten zehn Tagen kommen dort bis zu vier Schichten dazu, damit sich die Ersatzsuche mit Anrufen und WhatsApp ausprobieren lässt. Die Rufnummern sind für Film und Fernsehen reserviert und gehören niemandem.
 - Er läuft einmal. Ein zweiter Aufruf ändert nichts.
 - Eine frühere Fassung ließ auch leere Wochenpläne aus, dadurch standen Stundenkonten weit im Minus. Wer sie eingespielt hat, startet beide Befehle noch einmal: Leere vergangene Wochen bekommen Schichten und Arbeitszeiten. Fehlen dann noch Stunden, beginnt das Konto später.
 - Es gehen keine E-Mails und keine Benachrichtigungen hinaus.
