@@ -27,6 +27,7 @@ npm run db:testdaten -- --einspielen      # spielt es ein
 - Er läuft einmal. Ein zweiter Aufruf ändert nichts.
 - Eine frühere Fassung ließ auch leere Wochenpläne aus, dadurch standen Stundenkonten weit im Minus. Wer sie eingespielt hat, startet beide Befehle noch einmal: Leere vergangene Wochen bekommen Schichten und Arbeitszeiten. Fehlen dann noch Stunden, beginnt das Konto später.
 - Es gehen keine E-Mails und keine Benachrichtigungen hinaus.
+- Neuer Urlaub geht nur bis zum Jahresanspruch. Schon eingetragener Urlaub und offene Anträge zählen mit.
 - Er läuft nur mit der Beispielapotheke auf diesem Rechner. In jedem anderen Betrieb bricht er ab.
 - Rückgängig machen geht nur mit einer Sicherung, also vorher eine ziehen.
 - Die neuen Personen melden sich mit demselben Passwort an, zum Beispiel `clara@example.org` mit der Rolle Manager.

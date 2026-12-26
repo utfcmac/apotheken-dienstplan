@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { contractInclude, contractsOf, vacationDays } from "../src/lib/balance";
 import { addDate, isoWeek, shiftRange } from "../src/lib/berlin";
 import { messageNumber } from "../src/lib/contacts";
 import { assignmentObstacles, loadAssignmentData } from "../src/lib/planning";
@@ -49,6 +50,7 @@ export async function testdatenTests(migrations: string[]) {
     // Einen leeren Plan fuellt schon der erste Lauf.
     const leererPlan = await db.schedule.create({ data: { organizationId: org.id, branchId: org.branches[0].id, ...isoWeek(addDate(heute, -14)) } });
     await db.absence.create({ data: { userId: lea.id, categoryId: org.absenceCategories.find((c) => c.name === "Urlaub")!.id, dateFrom: new Date(eigenerTag), dateTo: new Date(addDate(eigenerTag, 9)), note: "Eigener Urlaub" } });
+    await db.absence.create({ data: { userId: tom.id, categoryId: org.absenceCategories.find((c) => c.name === "Urlaub")!.id, dateFrom: new Date("2026-05-18"), dateTo: new Date("2026-05-20"), status: "APPROVED" } });
     await db.timeRecord.create({ data: { userId: tom.id, organizationId: org.id, date: new Date(addDate(heute, -3)), type: "MANUAL", timeFrom: "08:00", timeTo: "12:00" } });
     await db.timeSettings.create({ data: { organizationId: org.id, balanceSource: "PLANNED" } });
     await db.organizationMember.updateMany({ where: { userId: lea.id }, data: { balanceStart: new Date("2026-12-01"), balanceStartMinutes: 300 } });
@@ -74,6 +76,12 @@ export async function testdatenTests(migrations: string[]) {
     const leaNow = await db.user.findUniqueOrThrow({ where: { id: lea.id }, include: { memberships: true } });
     ok([...new Set(filled)].sort().join() === "balanceStart,isPublic,mobile" && leaNow.mobile === "0171 3920099" && leaNow.memberships[0].balanceStartMinutes === 300, "existing entries stay exactly as they were, only empty numbers and account starts are filled and the empty past plan is published");
     ok(await db.shift.count({ where: { scheduleId: leererPlan.id } }) > 20 && (await db.schedule.findUniqueOrThrow({ where: { id: leererPlan.id } })).isPublic, "a past plan without a single shift is filled and published");
+    const members = await db.organizationMember.findMany({ include: { ...contractInclude, vacationYears: true, user: { include: { absences: { where: { status: { not: "DECLINED" } }, include: { category: true } } } } } });
+    const holidays = new Set((await db.holiday.findMany()).map((h) => h.date.toISOString().slice(0, 10)));
+    // Offene Antraege zaehlen mit, als waeren sie genehmigt.
+    const left = (m: (typeof members)[number], y: number) => { const special = m.vacationYears.find((v) => v.year === y); return (special?.days ?? m.vacationDays!) + (special?.carryOver ?? 0) - vacationDays(contractsOf(m), m.user.absences.map((x) => ({ from: x.dateFrom.toISOString().slice(0, 10), to: x.dateTo.toISOString().slice(0, 10), usesBalance: x.category.usesBalance, isVacation: x.category.isVacation, approved: x.category.isVacation || x.status === "APPROVED" })), holidays, y, true); };
+    const rest = members.map((m) => [m.user.firstName, left(m, 2026), left(m, 2027)] as const);
+    ok(rest.every(([, a, b]) => a >= 0 && b >= 0) && rest.find(([name]) => name === "Tom")![1] === 0, "nobody gets more vacation than they are entitled to, own entries included");
     const inWoche = await db.shift.findMany({ where: { schedule: woche } });
     ok(inWoche.length === 5 && inWoche.filter((s) => !s.id.startsWith("testdaten-")).length === 1, "a week that already has a plan only gets a few extra shifts");
     assert.deepEqual((await testdaten(db, { schreiben: true, passwort: "x", heute: HEUTE })).neu, false);

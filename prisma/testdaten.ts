@@ -20,7 +20,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { BRANCH_RIGHTS, STAFF_RIGHTS } from "../src/lib/access-shared";
 import { addDate, berlinDate, creditedMinutes, isoWeek, minuteOfDay, recordMinutes, weekDate, weekdayOf } from "../src/lib/berlin";
-import { contractAt, contractInclude, contractsOf, dailyTarget } from "../src/lib/balance";
+import { contractAt, contractInclude, contractsOf, dailyTarget, vacationDays } from "../src/lib/balance";
 import { clock, satisfies, type OpeningHours } from "../src/lib/checks";
 import { computeHolidays } from "../src/lib/holidays";
 import { shiftText } from "../src/lib/planning";
@@ -63,6 +63,7 @@ type Schicht = { id: string; scheduleId: string; date: string; year: number; wee
 type Zeitraum = { userId: string; from: string; to: string; status: AbsenceStatus; categoryId: string };
 type Fehlzeit = { id: string; userId: string; categoryId: string; from: string; to: string; status: AbsenceStatus; note: string | null; createdAt: Date };
 
+const urlaubstage = (p: { art: string }) => p.art === "Minijob" ? 18 : 30;
 /** Immer dieselbe Zufallsfolge, damit Tests und Bilder wiederholbar sind. */
 function zufall(seed: number) {
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -305,7 +306,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     db.division.findMany({ where: { organizationId, isSystem: false, deletedAt: null } }),
     db.absenceCategory.findMany({ where: { organizationId } }),
     db.holiday.findMany({ where: { organizationId }, select: { date: true } }),
-    db.organizationMember.findMany({ where: { organizationId, user: { email: { in: BEISPIEL } } }, include: { user: true, contracts: { orderBy: { validFrom: "desc" }, take: 1 } } }),
+    db.organizationMember.findMany({ where: { organizationId, user: { email: { in: BEISPIEL } } }, include: { user: true, vacationYears: true, ...contractInclude } }),
     db.user.findMany({ where: { email: { in: NEUE.map((p) => adresse(p.vorname)) } }, select: { email: true } }),
     db.timeSettings.findUnique({ where: { organizationId }, select: { balanceSource: true } }),
   ]);
@@ -320,7 +321,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
   const personen: Person[] = [
     ...mitglieder.filter((m) => m.isActive).sort((a, b) => BEISPIEL.indexOf(a.user.email) - BEISPIEL.indexOf(b.user.email)).map((m) => ({
       userId: m.userId, memberId: m.id, name: m.user.firstName + " " + m.user.lastName, vorname: m.user.firstName, email: m.user.email, beruf: m.position ?? m.qualifications[0] ?? "PTA", quals: m.qualifications,
-      stunden: m.contracts[0]?.hoursPerWeek ?? m.targetHoursPerWeek, tage: m.contracts[0]?.workDays ?? m.workDays, leitung: m.role !== "EMPLOYEE", neu: false,
+      stunden: m.contracts.at(-1)?.hoursPerWeek ?? m.targetHoursPerWeek, tage: m.contracts.at(-1)?.workDays ?? m.workDays, leitung: m.role !== "EMPLOYEE", neu: false,
     })),
     ...neue.map((p) => ({ userId: p.userId, memberId: p.memberId, name: p.vorname + " " + p.nachname, vorname: p.vorname, email: adresse(p.vorname), beruf: p.beruf, quals: [p.beruf], stunden: p.stunden, tage: p.tage, leitung: !!p.rolle, neu: true })),
   ];
@@ -358,10 +359,29 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     if (status !== "DECLINED") fehlt.push(x);
     return x;
   }
-  /** Urlaub in ganzen Wochen, vom Montag bis zum letzten Arbeitstag. */
+  const eigeneFeiertage = new Set(feiertage.map((h) => iso(h.date)));
+  /**
+   * Reicht der Urlaub noch fuer diesen Zeitraum? Vorhandene Eintraege zaehlen mit,
+   * auch offene Antraege: Genehmigt sie die Leitung, soll niemand ins Minus kommen.
+   */
+  function urlaubReicht(p: Person, from: string, to: string) {
+    const m = mitglieder.find((x) => x.userId === p.userId), neu = neue.find((x) => x.userId === p.userId);
+    const vertraege = m ? contractsOf(m) : [{ validFrom: "1970-01-01", hoursPerWeek: p.stunden, workDays: p.tage }];
+    const eintraege = [...fehlt.filter((x) => x.userId === p.userId), { categoryId: urlaub!.id, from, to, status: "APPROVED" as const }].map((x) => {
+      const k = kategorien.find((y) => y.id === x.categoryId);
+      return { from: x.from, to: x.to, usesBalance: !!k?.usesBalance, isVacation: !!k?.isVacation, approved: !!k?.isVacation || x.status === "APPROVED" };
+    });
+    return [...new Set([from, to].map((d) => Number(d.slice(0, 4))))].every((y) => {
+      const abweichend = m?.vacationYears.find((x) => x.year === y), tage = m ? abweichend?.days ?? m.vacationDays : urlaubstage(neu!);
+      return tage === null || vacationDays(vertraege, eintraege, eigeneFeiertage, y, true) <= tage + (abweichend?.carryOver ?? 0);
+    });
+  }
+  /** Urlaub in ganzen Wochen, vom Montag bis zum letzten Arbeitstag. Reicht der Anspruch nicht, wird er kuerzer. */
   function urlaubswoche(p: Person | undefined, y: number, kw: number, wochen: number, status: AbsenceStatus) {
     if (!p) return;
-    const from = weekDate(y, kw, Math.min(...p.tage)), to = weekDate(y, kw + wochen - 1, Math.max(...p.tage));
+    const from = weekDate(y, kw, Math.min(...p.tage));
+    let to = weekDate(y, kw + wochen - 1, Math.max(...p.tage));
+    while (urlaub && to >= from && (!p.tage.includes(weekdayOf(to)) || !urlaubReicht(p, from, to))) to = addDate(to, -1);
     fehlzeit(p, urlaub, from, to, to < heute ? "APPROVED" : status);
   }
   // Je Beruf der Reihe nach, damit nicht alle aus einem Beruf gleichzeitig fehlen.
@@ -587,7 +607,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     await tx.serverSetting.create({ data: { key: MERKER_NACHTRAG, value: "gleich enthalten" } });
     await tx.serverSetting.create({ data: { key: MERKER, value: "am " + datum(heute) } });
     await tx.user.createMany({ data: neue.map((p) => ({ id: p.userId, email: adresse(p.vorname), firstName: p.vorname, lastName: p.nachname, mobile: p.mobil, phone: p.telefon, passwordHash, createdAt: vor(400) })) });
-    await tx.organizationMember.createMany({ data: neue.map((p, i) => ({ id: p.memberId, organizationId, userId: p.userId, role: p.rolle ?? "EMPLOYEE", isActivated: true, position: p.beruf, qualifications: [p.beruf], employmentType: p.art, targetHoursPerWeek: p.stunden, workDays: p.tage, vacationDays: p.art === "Minijob" ? 18 : 30, joinedAt: vor(700 + i * 90), balanceStart: tag(kontoAb.get(p.memberId)!), balanceStartMinutes: ANFANGSSTAND[adresse(p.vorname)] ?? 0 })) });
+    await tx.organizationMember.createMany({ data: neue.map((p, i) => ({ id: p.memberId, organizationId, userId: p.userId, role: p.rolle ?? "EMPLOYEE", isActivated: true, position: p.beruf, qualifications: [p.beruf], employmentType: p.art, targetHoursPerWeek: p.stunden, workDays: p.tage, vacationDays: urlaubstage(p), joinedAt: vor(700 + i * 90), balanceStart: tag(kontoAb.get(p.memberId)!), balanceStartMinutes: ANFANGSSTAND[adresse(p.vorname)] ?? 0 })) });
     await tx.vacationYear.createMany({ data: neue.filter((p) => p.uebertrag).map((p) => ({ id: id("resturlaub"), memberId: p.memberId, year: jahr + 1, carryOver: p.uebertrag! })) });
     await tx.branchAccess.createMany({ data: neue.map((p) => ({ id: id("freigabe"), organizationId, memberId: p.memberId, branchId: branch.id, rights: p.rolle === "MANAGER" ? BRANCH_RIGHTS.map((r) => r.key) : ["REQUEST_SHIFTS" as const] })) });
     if (leitung2?.neu) await tx.staffAssignment.createMany({ data: personen.filter((p) => !p.leitung).map((p) => ({ id: id("zuordnung"), organizationId, managerMemberId: leitung2.memberId, employeeMemberId: p.memberId, rights: STAFF_RIGHTS.map((r) => r.key) })) });
