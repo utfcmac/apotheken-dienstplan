@@ -31,6 +31,15 @@ export async function steppingInTests(t: TestContext) {
   check(reason("apoB") === "nicht verfügbar (07:00–20:00)" && reason("apoC") === "nur 08:00–12:00 verfügbar" && !JSON.stringify(found).includes("Privater Hinweis"), "the list tells why, without private notes");
   const no = (name: string) => found.blocked.find((p: any) => p.userId === users[name].id)?.reason;
   check(no("apoA") === "abwesend (Krankheit)" && no("pkaD") === "Qualifikation fehlt: Apotheker", "blocked people are shown with the reason");
+  // Kontakt unter "Nicht moeglich": nur wer fachlich passt und bloss zur selben Zeit arbeitet
+  for (const name of ["apoA", "apoB", "pkaD"]) await admin.request("/api/employees/" + users[name].memberId, "PATCH", { mobile: "0170 1000001" });
+  const clash = await make(5), other = await make(5, { requiredQualifications: [] });
+  await admin.request("/api/bookings", "POST", { shiftId: other.id, userId: users.apoB.id });
+  const contactOf = (list: any[], name: string) => list.find((p: any) => p.userId === users[name].id)?.contact;
+  const clashing = (await search(clash.id)).blocked;
+  check(clashing[0].userId === users.apoB.id && clashing[0].reason === "hat zur selben Zeit eine andere Schicht" && clashing[0].contact.mobile === "0170 1000001", "someone who only works at the same time can be contacted");
+  check(contactOf(clashing, "pkaD") === null && contactOf(found.blocked, "apoA") === null && contactOf((await search(mon.id)).blocked, "apoA") === null, "absent or unqualified people are not offered for contact");
+  for (const s of [clash, other]) await admin.request("/api/shifts/" + s.id, "DELETE");
   const picker = (await admin.request("/api/shifts/" + mon.id + "/candidates")).members;
   check(picker.length === 2 && picker.every((m: any) => m.away), "the picker marks them, too");
 

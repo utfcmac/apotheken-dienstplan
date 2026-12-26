@@ -9,7 +9,7 @@ import { stepInText, type CallContact } from "@/lib/contacts";
 import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { signedHours } from "./account";
 import { dateLabel, ErrorMessage, json } from "./client";
-import { ContactLinks, NoNumberHint } from "./contact-links";
+import { ContactLinks } from "./contact-links";
 
 type ShiftRow = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; branch: string | null; isPublic: boolean; open: boolean };
 type Fit = { shiftId: string; dayOff: boolean; warnings: string[]; offer: "OPEN" | "ACCEPTED" | "DECLINED" | "CLOSED" | null; away: string | null };
@@ -122,13 +122,12 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
                               {care.length > 0 && <span className="block text-[12.5px] text-warn">{care.length === 1 ? `${day(care[0].shiftId)}: ${care[0].warnings.join(" · ")}` : `Bei ${care.length} Schichten gibt es Hinweise zu Ruhe- oder Arbeitszeit (${care.map((f) => day(f.shiftId)).join("; ")})`}</span>}
                             </span>
                           </label>
-                          {p.fits.some((f) => f.offer !== "DECLINED") && <div className="px-3 pb-2.5 empty:hidden"><ContactLinks name={p.name} contact={p.contact} text={message(p)} /></div>}
+                          {p.fits.some((f) => f.offer !== "DECLINED") && <div className="px-3 pb-2.5 empty:hidden"><ContactLinks name={p.name} contact={p.contact} text={message(p)} className="pl-7" /></div>}
                         </li>
                       );
                     })}
                   </ul>
                 ) : <p className="text-sm text-muted-foreground">Niemand mit passender Qualifikation ist zu diesen Zeiten frei.</p>}
-                {people.length > 0 && <NoNumberHint people={people} ownId={me?.id} />}
                 {people.length > 0 && uncovered.length > 0 && <p className="text-[12.5px] text-warn">Für {uncovered.map((s) => dateLabel(s.date)).join("; ")} ist niemand Passendes frei.</p>}
               </fieldset>
             )}
