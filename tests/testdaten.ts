@@ -46,6 +46,8 @@ export async function testdatenTests(migrations: string[]) {
     await db.user.update({ where: { id: lea.id }, data: { mobile: "0171 3920099" } });
     const woche = isoWeek(addDate(heute, 7)), eigenerTag = addDate(heute, 20);
     await db.schedule.create({ data: { organizationId: org.id, branchId: org.branches[0].id, ...woche, isPublic: true, shifts: { create: { requiredQualifications: ["Apotheker"], dayOfWeek: 1, shiftFrom: "09:00", shiftTo: "12:00", title: "Eigene Schicht", bookings: { create: { userId: tom.id } } } } } });
+    // Einen leeren Plan fuellt schon der erste Lauf.
+    const leererPlan = await db.schedule.create({ data: { organizationId: org.id, branchId: org.branches[0].id, ...isoWeek(addDate(heute, -14)) } });
     await db.absence.create({ data: { userId: lea.id, categoryId: org.absenceCategories.find((c) => c.name === "Urlaub")!.id, dateFrom: new Date(eigenerTag), dateTo: new Date(addDate(eigenerTag, 9)), note: "Eigener Urlaub" } });
     await db.timeRecord.create({ data: { userId: tom.id, organizationId: org.id, date: new Date(addDate(heute, -3)), type: "MANUAL", timeFrom: "08:00", timeTo: "12:00" } });
     await db.timeSettings.create({ data: { organizationId: org.id, balanceSource: "PLANNED" } });
@@ -71,6 +73,7 @@ export async function testdatenTests(migrations: string[]) {
     }
     const leaNow = await db.user.findUniqueOrThrow({ where: { id: lea.id }, include: { memberships: true } });
     ok([...new Set(filled)].sort().join() === "balanceStart,mobile" && leaNow.mobile === "0171 3920099" && leaNow.memberships[0].balanceStartMinutes === 300, "existing entries stay exactly as they were, only empty numbers and account starts are filled");
+    ok(await db.shift.count({ where: { scheduleId: leererPlan.id } }) > 20, "a plan without a single shift is filled");
     const inWoche = await db.shift.findMany({ where: { schedule: woche } });
     ok(inWoche.length === 5 && inWoche.filter((s) => !s.id.startsWith("testdaten-")).length === 1, "a week that already has a plan only gets a few extra shifts");
     assert.deepEqual((await testdaten(db, { schreiben: true, passwort: "x", heute: HEUTE })).neu, false);
@@ -103,6 +106,28 @@ export async function testdatenTests(migrations: string[]) {
     const own = shifts.find((s) => s.title === "Eigene Schicht")!;
     ok(gaps.length >= 4 && gaps.every((s) => reach(s).length > 0) && reach(own).length > 0, "for every gap in the next days someone suitable can be called or messaged");
     ok(await db.shiftOffer.count({ where: { state: "OPEN" } }) > 0 && await db.modRequest.count({ where: { state: "OPEN" } }) > 3 && await db.absence.count({ where: { status: "PENDING" } }) > 4, "there are open requests to decide");
+
+    // Stand der ersten Fassung: Wochenplaene ohne Schichten blieben leer, das Soll lief trotzdem weiter.
+    const leer = [-7, -14, -21, -42, -49].map((d) => isoWeek(addDate(heute, d)));
+    const wochen = await db.schedule.findMany({ where: { OR: leer } }), tage = new Set(shifts.filter((s) => wochen.some((w) => w.id === s.scheduleId)).map((s) => shiftRange(s).date));
+    await db.shift.deleteMany({ where: { scheduleId: { in: wochen.map((w) => w.id) } } });
+    const zeiten = { id: { startsWith: "testdaten-" }, date: { in: [...tage].map((d) => new Date(d)) } };
+    await db.timeCorrection.deleteMany({ where: { record: zeiten } });
+    await db.timeRecord.deleteMany({ where: zeiten });
+    await db.serverSetting.delete({ where: { key: "testdaten-nachtrag" } });
+    await db.timeSettings.deleteMany({});
+    const konten = await db.organizationMember.updateMany({ where: { balanceStart: { not: null }, userId: { not: lea.id } }, data: { balanceStart: new Date("2026-10-26") } });
+    const old = await all(), look = await testdaten(db, { schreiben: false, passwort: "x", heute: HEUTE });
+    assert.deepEqual(await all(), old);
+    const fill = await testdaten(db, { schreiben: true, passwort: "x", heute: HEUTE }), filled2 = await all();
+    assert.deepEqual(fill, look);
+    ok(fill.neu && wochen.length === 5 && (await Promise.all(wochen.map((w) => db.shift.count({ where: { scheduleId: w.id, bookings: { some: {} } } })))).every((c) => c > 20), "empty past weeks are filled afterwards, with a preview");
+    ok(tables.every((t) => { const now = new Set(filled2[t]); return old[t].every((row) => now.has(row)); }), "filling them changes no existing entry");
+    const grenzen = fill.bericht.join().match(/zwischen ([−+])([\d,]+) Std\. und ([−+])([\d,]+) Std\./)!;
+    ok(await db.organizationMember.count({ where: { balanceStart: new Date("2026-10-26") } }) === konten.count && [grenzen[2], grenzen[4]].every((x) => Number(x.replace(",", ".")) <= 25), "the accounts are plausible again without a later start");
+    assert.equal((await testdaten(db, { schreiben: true, passwort: "x", heute: HEUTE })).neu, false);
+    assert.deepEqual(await all(), filled2);
+    ok(true, "filling them twice changes nothing");
     console.log(`PASS: Testdaten (${n} checks)`);
   } finally {
     await db.$disconnect();
