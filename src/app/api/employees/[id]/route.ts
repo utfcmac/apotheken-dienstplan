@@ -7,13 +7,10 @@ import { endAllAccess } from "@/lib/access-end";
 import { audit } from "@/lib/audit";
 import { confirmPassword } from "@/lib/login";
 import { notify } from "@/lib/planning";
-import { staffMember } from "@/lib/staff";
+import { contactSelect, inOtherOrgs, requireContactEdit, staffMember } from "@/lib/staff";
 import { emitChange, refreshRealtime } from "@/lib/emit";
 
 type Context = { params: Promise<{ id: string }> };
-
-/** Gehoert die Person auch zu einem anderen Betrieb, sind ihre Kontaktdaten ihre eigene Sache. */
-const elsewhere = (orgId: string, userId: string) => db.organizationMember.count({ where: { userId, organizationId: { not: orgId } } });
 
 /** Mit der Mitgliedschaft enden alle Zugaenge, ausser jemand arbeitet noch in einem anderen Betrieb auf diesem Server. */
 async function deactivate(tx: Prisma.TransactionClient, id: string, userId: string) {
@@ -28,11 +25,11 @@ export async function GET(_request: Request, context: Context) {
     const target = await staffMember(a, (await context.params).id, "VIEW_PROFILE", true);
     const employee = await db.organizationMember.findUniqueOrThrow({
       where: { id: target.id },
-      include: { user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true, createdAt: true } } },
+      include: { user: { select: { id: true, firstName: true, lastName: true, email: true, mobile: true, phone: true, nickname: true, profileImage: true, createdAt: true, contacts: { select: contactSelect, orderBy: { createdAt: "asc" } } } } },
     });
-    const self = employee.userId === a.userId, shared = !self && !!await elsewhere(a.orgId, employee.userId);
-    // Vor der Zusage an diesen Betrieb bleibt die Telefonnummer aus dem anderen Betrieb verborgen.
-    if (shared && !employee.isActivated) employee.user.phone = null;
+    const self = employee.userId === a.userId, shared = !self && !!await inOtherOrgs(a.orgId, employee.userId);
+    // Vor der Zusage an diesen Betrieb bleiben Nummern und weitere Angaben aus dem anderen Betrieb verborgen.
+    if (shared && !employee.isActivated) Object.assign(employee.user, { mobile: null, phone: null, contacts: [] });
     // "Personalprofil ansehen": Kontakt, Taetigkeit, Qualifikationen. Vertragsdaten
     // (Beschaeftigungsart, Sollstunden) nur mit "Stammdaten bearbeiten".
     const contract = a.isAdmin || self || canStaff(a, "EDIT_PROFILE", employee.userId);
@@ -63,7 +60,8 @@ const updateEmployeeSchema = z.strictObject({
   firstName: z.string().trim().min(1).max(100).optional(),
   lastName: z.string().trim().min(1).max(100).optional(),
   email: z.string().max(254).email().optional(),
-  phone: z.string().max(50).optional(),
+  mobile: z.string().trim().max(50).optional(),
+  phone: z.string().trim().max(50).optional(),
   nickname: z.string().max(100).optional(),
   /** Aktuelles Passwort, noetig fuer eine neue eigene E-Mail-Adresse. */
   password: z.string().max(128).optional(),
@@ -80,11 +78,10 @@ export async function PATCH(request: Request, context: Context) {
     if (!target || (!a.isAdmin && !self && !canStaff(a, "VIEW_PROFILE", target.userId))) throw new ApiError("Nicht gefunden.", 404);
     const { position, employmentType, qualifications, isActive } = data;
     const personnel = [position, employmentType, qualifications].some((v) => v !== undefined);
-    const contact = [data.firstName, data.lastName, data.email, data.phone, data.nickname].some((v) => v !== undefined);
+    const contact = [data.firstName, data.lastName, data.email, data.mobile, data.phone, data.nickname].some((v) => v !== undefined);
     if (personnel && !canStaff(a, "EDIT_PROFILE", target.userId)) throw new ApiError("Stammdaten darf nur ändern, wer dafür freigegeben ist.", 403);
-    if (contact && !a.isAdmin && !self) throw new ApiError("Kontaktdaten ändern nur die Person selbst oder die Administration.", 403);
-    if ((contact || isActive !== undefined) && a.isAdmin && !self) requireManageAccount(a, target);
-    if (contact && !self && await elsewhere(a.orgId, target.userId)) throw new ApiError("Diese Person gehört zu mehreren Betrieben und ändert ihre Kontaktdaten selbst.", 403);
+    if (contact) await requireContactEdit(a, target);
+    if (isActive !== undefined && a.isAdmin && !self) requireManageAccount(a, target);
     if (isActive !== undefined) {
       if (!a.isAdmin) throw new ApiError("Nur die Administration aktiviert oder deaktiviert Konten.", 403);
       if (isActive === false && (self || target.role === "OWNER")) throw new ApiError("Eigenes Konto und Inhaber können nicht deaktiviert werden.", 400);
@@ -110,10 +107,11 @@ export async function PATCH(request: Request, context: Context) {
           ...(data.firstName !== undefined && { firstName: data.firstName }),
           ...(data.lastName !== undefined && { lastName: data.lastName }),
           ...(email !== undefined && { email }),
+          ...(data.mobile !== undefined && { mobile: data.mobile || null }),
           ...(data.phone !== undefined && { phone: data.phone || null }),
           ...(data.nickname !== undefined && { nickname: data.nickname || null }),
         },
-        select: { id: true, firstName: true, lastName: true, email: true, phone: true, nickname: true, profileImage: true },
+        select: { id: true, firstName: true, lastName: true, email: true, mobile: true, phone: true, nickname: true, profileImage: true },
       });
     });
     if (isActive === false) await refreshRealtime([target.userId]);

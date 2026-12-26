@@ -1,6 +1,6 @@
 import { ApiError } from "./errors";
 import { db } from "./db";
-import { canStaff, type Access } from "./access";
+import { canStaff, requireManageAccount, type Access } from "./access";
 import type { StaffRightKey } from "./access-shared";
 
 /**
@@ -14,5 +14,25 @@ export async function staffMember(a: Access, memberId: string, right: StaffRight
   if (!target) throw new ApiError("Nicht gefunden.", 404);
   if (allowSelf && target.userId === a.userId) return target;
   if (!canStaff(a, right, target.userId)) throw new ApiError("Nicht gefunden.", 404);
+  return target;
+}
+
+export const contactSelect = { id: true, label: true, value: true, note: true } as const;
+
+/** Gehoert die Person auch zu einem anderen Betrieb, sind ihre Kontaktdaten ihre eigene Sache. */
+export const inOtherOrgs = (orgId: string, userId: string) => db.organizationMember.count({ where: { userId, organizationId: { not: orgId } } });
+
+/** Kontaktdaten aendert die Person selbst oder die Administration, wenn sie dieses Konto verwalten darf. */
+export async function requireContactEdit(a: Access, target: { userId: string; role: string }) {
+  if (target.userId === a.userId) return;
+  if (!a.isAdmin) throw new ApiError("Kontaktdaten ändern nur die Person selbst oder die Administration.", 403);
+  requireManageAccount(a, target);
+  if (await inOtherOrgs(a.orgId, target.userId)) throw new ApiError("Diese Person gehört zu mehreren Betrieben und ändert ihre Kontaktdaten selbst.", 403);
+}
+
+/** Person, deren weitere Kontaktangaben die angemeldete Person aendern darf. */
+export async function contactOwner(a: Access, memberId: string) {
+  const target = await staffMember(a, memberId, "VIEW_PROFILE", true);
+  await requireContactEdit(a, target);
   return target;
 }
