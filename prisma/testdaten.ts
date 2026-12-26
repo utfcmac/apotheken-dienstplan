@@ -19,18 +19,21 @@ import { PrismaClient, type AbsenceStatus, type OrgRole, type Prisma } from "@pr
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { BRANCH_RIGHTS, STAFF_RIGHTS } from "../src/lib/access-shared";
-import { addDate, berlinDate, isoWeek, minuteOfDay, weekDate, weekdayOf } from "../src/lib/berlin";
+import { addDate, berlinDate, creditedMinutes, isoWeek, minuteOfDay, recordMinutes, weekDate, weekdayOf } from "../src/lib/berlin";
+import { contractAt, contractInclude, contractsOf, dailyTarget } from "../src/lib/balance";
 import { clock, satisfies, type OpeningHours } from "../src/lib/checks";
 import { computeHolidays } from "../src/lib/holidays";
 import { shiftText } from "../src/lib/planning";
 import { sprungziel } from "../src/lib/sprungziele";
 import { snapshot } from "../src/lib/time-service";
 
-const MERKER = "testdaten";
+const MERKER = "testdaten", MERKER_NACHTRAG = "testdaten-nachtrag";
 const WOCHEN_ZURUECK = 8, WOCHEN_VEROEFFENTLICHT = 5, WOCHEN_VORAUS = 8;
 
 /** Fuer vorhandene Plaene: So weit voraus kommen einzelne Schichten dazu. */
 const TAGE_ZUSATZ = 10;
+/** Mehr Plus oder Minus wirkt bei erfundenen Konten wie ein Fehler. */
+const KONTO_GRENZE = 25 * 60;
 
 /** Die acht Personen aus seed.ts. */
 const BEISPIEL = ["ina", "tom", "lea", "max", "eva", "jan", "mia", "ben"].map((n) => n + "@example.org");
@@ -46,6 +49,8 @@ const NEUE: { vorname: string; nachname: string; beruf: string; stunden: number;
   { vorname: "Finn", nachname: "Modell", beruf: "Auszubildende", stunden: 32, tage: [1, 2, 3, 5], art: "Vollzeit", mobil: handy(6) },
   { vorname: "Kurt", nachname: "Kulisse", beruf: "Bote", stunden: 10, tage: [1, 3, 5], art: "Minijob", mobil: handy(7) },
 ];
+/** Mitgebrachte Minuten auf dem Stundenkonto der neuen Personen. */
+const ANFANGSSTAND: Record<string, number> = { "clara@example.org": 240, "nils@example.org": -90, "paul@example.org": 480, "sofia@example.org": 135, "finn@example.org": -45 };
 const adresse = (vorname: string) => vorname.toLowerCase() + "@example.org";
 
 const BEREICHE: Record<string, { title: string; color: string }> = {
@@ -55,6 +60,7 @@ const BEREICHE: Record<string, { title: string; color: string }> = {
 
 type Person = { userId: string; memberId: string; name: string; vorname: string; email: string; beruf: string; quals: string[]; stunden: number; tage: number[]; leitung: boolean; neu: boolean };
 type Schicht = { id: string; scheduleId: string; date: string; year: number; weekNumber: number; rel: number; isPublic: boolean; from: string; to: string; beruf: string; platz: number; pause: number; credit: number | null; nacht: boolean; divisionId: string | null; title: string | null; wer: { userId: string; stepsIn?: boolean; offen?: boolean }[] };
+type Zeitraum = { userId: string; from: string; to: string; status: AbsenceStatus; categoryId: string };
 type Fehlzeit = { id: string; userId: string; categoryId: string; from: string; to: string; status: AbsenceStatus; note: string | null; createdAt: Date };
 
 /** Immer dieselbe Zufallsfolge, damit Tests und Bilder wiederholbar sind. */
@@ -79,10 +85,197 @@ async function beispielbetrieb(db: PrismaClient) {
   return orgs[0];
 }
 
+type Woche = { rel: number; montag: string; year: number; weekNumber: number; scheduleId: string; isPublic: boolean; vorhanden: boolean };
+type Helfer = { id: (art: string) => string; rnd: () => number };
+const pauseFuer = (n: number) => (n > 540 ? 45 : n > 360 ? 30 : 0);
+
+/** Besetzt ganze Wochen nach Vertragszeit, abwechselnd frueh und spaet. */
+function planer({ offen, zu, einplanbar, inhaberin, frei, bereich, id, rnd }: Helfer & { offen: OpeningHours; zu: Set<string>; einplanbar: Person[]; inhaberin: string; frei: (p: Person, d: string) => boolean; bereich: (schluessel: string) => string | null }) {
+  const spanne = (d: string) => { const z = offen[String(weekdayOf(d))] ?? []; return zu.has(d) || !z.length ? null : { von: Math.min(...z.map((x) => minuteOfDay(x[0]))), bis: Math.max(...z.map((x) => minuteOfDay(x[1]))) }; };
+  const netto = (p: Person, d: string) => {
+    const s = spanne(d)!, kurz = (x: number) => { const z = offen[String(x)]?.[0]; return z ? minuteOfDay(z[1]) - minuteOfDay(z[0]) <= 360 : false; };
+    if (kurz(weekdayOf(d))) return s.bis - s.von;
+    const kurze = p.tage.filter(kurz), lange = p.tage.filter((x) => !kurz(x) && offen[String(x)]?.length);
+    const rest = p.stunden * 60 - kurze.reduce((sum, x) => sum + minuteOfDay(offen[String(x)][0][1]) - minuteOfDay(offen[String(x)][0][0]), 0);
+    return Math.min(viertel(rest / Math.max(1, lange.length)), 600);
+  };
+
+  function wochenFuellen(wochen: Woche[]) {
+    // Notdienst alle zwei Wochen: dafuer entfallen der Tagdienst davor und danach.
+    const approbierte = einplanbar.filter((p) => satisfies("Apotheker", p.quals) && p.userId !== inhaberin);
+    const notdienstfrei = new Set<string>(), schichten: Schicht[] = [];
+    for (const [i, w] of wochen.filter((x) => x.weekNumber % 2 === 0).entries()) {
+      const d = addDate(w.montag, (w.weekNumber * 3) % 7), danach = addDate(d, 1);
+      const genug = (x: string) => !spanne(x) || einplanbar.filter((p) => satisfies("Apotheker", p.quals) && p.tage.includes(weekdayOf(x)) && frei(p, x)).length >= 2;
+      const p = approbierte.map((_, k) => approbierte[(i + k) % approbierte.length]).find((x) => frei(x, d) && frei(x, danach));
+      if (!p || !genug(d) || !genug(danach)) continue;
+      const s = spanne(d), minuten = [d, danach].reduce((sum, x) => sum + (spanne(x) && p.tage.includes(weekdayOf(x)) ? netto(p, x) : 0), 0);
+      schichten.push({ id: id("schicht"), scheduleId: w.scheduleId, date: d, year: w.year, weekNumber: w.weekNumber, rel: w.rel, isPublic: w.isPublic, from: s ? clock(s.bis) : "08:30", to: "08:30", beruf: "Apotheker", platz: 1, pause: 0, credit: minuten || 480, nacht: true, divisionId: null, title: "Notdienst", wer: [{ userId: p.userId }] });
+      notdienstfrei.add(p.userId + d).add(p.userId + danach);
+    }
+
+    for (const w of wochen) for (let t = 0; t < 7; t++) {
+      const d = addDate(w.montag, t), s = spanne(d);
+      if (!s) continue;
+      const da = einplanbar.filter((p) => p.tage.includes(t + 1) && frei(p, d) && !notdienstfrei.has(p.userId + d));
+      const gruppen = new Map<string, Schicht>();
+      for (const beruf of [...new Set(da.map((p) => p.beruf))]) {
+        const team = da.filter((p) => p.beruf === beruf);
+        for (const [i, p] of team.entries()) {
+          const laenge = s.bis - s.von;
+          let n = netto(p, d);
+          // Allein im Beruf: Der Apotheker deckt den ganzen Tag ab, soweit zehn Stunden reichen.
+          if (beruf === "Apotheker" && team.length === 1) n = Math.min(laenge > 540 ? laenge - 45 : laenge, 600);
+          const brutto = Math.min(n + pauseFuer(n), laenge), frueh = beruf !== "Bote" && (i + w.weekNumber + t) % 2 === 0;
+          const von = frueh ? s.von : s.bis - brutto, rezeptur = beruf === "PTA" && i === 2 && t % 2 === 1;
+          const divisionId = bereich(rezeptur ? "Rezeptur" : beruf), key = [beruf, von, brutto, divisionId].join("|");
+          let g = gruppen.get(key);
+          if (!g) {
+            g = { id: id("schicht"), scheduleId: w.scheduleId, date: d, year: w.year, weekNumber: w.weekNumber, rel: w.rel, isPublic: w.isPublic, from: clock(von), to: clock(von + brutto), beruf, platz: 0, pause: pauseFuer(n), credit: null, nacht: false, divisionId, title: divisionId ? null : beruf === "Bote" ? "Botendienst" : null, wer: [] };
+            gruppen.set(key, g);
+          }
+          g.platz++;
+          // Kommende Entwuerfe sind erst zum Teil besetzt.
+          if (w.isPublic || w.rel <= 0 || rnd() > 0.3) g.wer.push({ userId: p.userId });
+        }
+      }
+      schichten.push(...gruppen.values());
+    }
+    return { schichten, notdienstfrei };
+  }
+  return { spanne, wochenFuellen };
+}
+
+/** Erfasste Zeiten zu vergangenen Schichten, mal etwas kuerzer, mal etwas laenger als geplant. */
+function arbeitszeiten(schichten: Schicht[], { heute, organizationId, branchId, gestempelt, abwesend, id, rnd }: Helfer & { heute: string; organizationId: string; branchId: string; gestempelt: Set<string>; abwesend: (userId: string, d: string) => boolean }) {
+  const zeiten: Prisma.TimeRecordCreateManyInput[] = [];
+  for (const s of schichten) if (s.date < heute) for (const b of s.wer) {
+    if (gestempelt.has(b.userId + s.date) || abwesend(b.userId, s.date) || rnd() < 0.01) continue;
+    const basis = { id: id("zeit"), organizationId, branchId, userId: b.userId, date: tag(s.date), createdAt: tag(addDate(s.date, 1)), updatedAt: tag(addDate(s.date, 1)) };
+    if (s.nacht) { zeiten.push({ ...basis, type: "MANUAL_DURATION", durationHours: Math.floor(s.credit! / 60), durationMinutes: s.credit! % 60, comment: "Notdienst" }); continue; }
+    const spaeter = rnd() < 0.12 ? 20 + Math.floor(rnd() * 40) : Math.floor(rnd() * 14) - 5;
+    zeiten.push({ ...basis, type: "MANUAL", timeFrom: clock(minuteOfDay(s.from) - 5 + Math.floor(rnd() * 11)), timeTo: clock(minuteOfDay(s.to) + spaeter), breakSeconds: s.pause * 60 });
+  }
+  return zeiten;
+}
+
+const schichtDaten = (s: Schicht): Prisma.ShiftCreateManyInput => ({ id: s.id, scheduleId: s.scheduleId, divisionId: s.divisionId, requiredQualifications: [s.beruf], dayOfWeek: weekdayOf(s.date), shiftFrom: s.from, shiftTo: s.to, kind: s.nacht ? "NIGHT_DUTY" : "REGULAR", creditMinutes: s.credit, maxEmployees: s.platz, pauseOption: "PER_SHIFT", pauseValue: s.pause, title: s.title });
+
+/**
+ * Beginn des Stundenkontos: moeglichst frueh, aber so, dass der Stand glaubwuerdig
+ * bleibt. In Wochen ohne Eintraege liefe sonst nur das Soll auf.
+ */
+function kontoBeginn(beginn: string, heute: string, minuten: number, soll: (d: string) => number, geleistet: (d: string) => number) {
+  let stand = minuten, wahl = { start: heute, stand: minuten };
+  for (let d = addDate(heute, -1); d >= beginn; d = addDate(d, -1)) {
+    stand += geleistet(d) - soll(d);
+    // Muss das Konto spaeter beginnen, dann mit deutlichem Abstand zur Grenze.
+    if (Math.abs(stand) <= (d === beginn ? KONTO_GRENZE : KONTO_GRENZE / 2)) wahl = { start: d, stand };
+  }
+  return { start: wahl.start, stand: Math.round(wahl.stand) };
+}
+/** Was je Person und Tag auf das Konto zaehlt: der veroeffentlichte Plan oder die erfassten Zeiten. */
+function leistung(planZaehlt: boolean, schichten: Schicht[], zeiten: Prisma.TimeRecordCreateManyInput[], abwesend: (userId: string, d: string) => boolean) {
+  const summe = new Map<string, number>(), plus = (userId: string, d: string, minuten: number) => { summe.set(userId + d, (summe.get(userId + d) ?? 0) + minuten); };
+  if (planZaehlt) for (const x of schichten) for (const b of x.isPublic ? x.wer : []) { if (!abwesend(b.userId, x.date)) plus(b.userId, x.date, creditedMinutes({ shiftFrom: x.from, shiftTo: x.to, pauseOption: "PER_SHIFT", pauseValue: x.pause, creditMinutes: x.credit })); }
+  else for (const z of zeiten) plus(z.userId, iso(z.date as Date), recordMinutes({ type: z.type, timeFrom: z.timeFrom ?? null, timeTo: z.timeTo ?? null, durationHours: z.durationHours ?? null, durationMinutes: z.durationMinutes ?? null, breakSeconds: z.breakSeconds, startedAt: z.startedAt, endedAt: z.endedAt }));
+  return { plus, am: (userId: string, d: string) => summe.get(userId + d) ?? 0 };
+}
+const datum = (d: string) => d.split("-").reverse().join(".");
+const stundenText = (m: number) => (m < 0 ? "−" : "+") + (Math.abs(m) / 60).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Std.";
+const zahl = (n: number, ein: string, viele: string) => `${n} ${n === 1 ? ein : viele}`;
+
+/**
+ * Nachtrag fuer Datenbanken, in denen die Testdaten schon stehen: Die erste
+ * Fassung liess auch Wochenplaene ohne eine einzige Schicht aus, das Soll lief
+ * dort trotzdem weiter. Fuellt diese Wochen bis heute; was danach noch
+ * unglaubwuerdig waere, loest ein spaeterer Beginn des Kontos.
+ */
+async function nachtrag(db: PrismaClient, organizationId: string, eingespielt: string, schreiben: boolean, heute: string): Promise<{ neu: boolean; bericht: string[] }> {
+  const fertig = { neu: false, bericht: [`Die Testdaten sind schon eingespielt (${eingespielt}). Es wurde nichts geändert.`] };
+  const damals = /(\d\d)\.(\d\d)\.(\d{4})/.exec(eingespielt);
+  if (!damals || await db.serverSetting.findUnique({ where: { key: MERKER_NACHTRAG } })) return fertig;
+  const tagDamals = `${damals[3]}-${damals[2]}-${damals[1]}`, beginn = addDate(tagDamals, 1 - weekdayOf(tagDamals) - 7 * WOCHEN_ZURUECK);
+  const rnd = zufall(20261227), jetzt = new Date(), jahr = Number(heute.slice(0, 4)), gestern = addDate(heute, -1);
+  let nummer = 0;
+  const id = (art: string) => `testdaten-nachtrag-${art}-${++nummer}`;
+
+  const adressen = [...BEISPIEL, ...NEUE.map((p) => adresse(p.vorname))];
+  const [branch, bereiche, feiertage, einstellung, alleMitglieder] = await Promise.all([
+    db.branch.findFirst({ where: { organizationId, isActive: true }, orderBy: { createdAt: "asc" } }),
+    db.division.findMany({ where: { organizationId, isSystem: false, deletedAt: null } }),
+    db.holiday.findMany({ where: { organizationId }, select: { date: true } }),
+    db.timeSettings.findUnique({ where: { organizationId }, select: { balanceSource: true } }),
+    db.organizationMember.findMany({ where: { organizationId, isActive: true, user: { email: { in: adressen } } }, include: { user: true, ...contractInclude } }),
+  ]);
+  if (!branch) return fertig;
+  // Wer schon vor den Testdaten unter einer der neuen Adressen da war, gehoert nicht dazu.
+  const mitglieder = alleMitglieder.filter((m) => BEISPIEL.includes(m.user.email) || m.userId.startsWith("testdaten-")).sort((a, b) => adressen.indexOf(a.user.email) - adressen.indexOf(b.user.email));
+  const alle = mitglieder.map((m) => m.userId), inhaberin = mitglieder.find((m) => m.user.email === BEISPIEL[0])!.userId;
+  const [buchungen, fehlt, zeitenAlt, angaben, plaene, stunden] = await Promise.all([
+    db.booking.findMany({ where: { userId: { in: alle }, shift: { deletedAt: null, schedule: { deletedAt: null, organizationId } } }, include: { shift: { include: { schedule: true } } } }),
+    db.absence.findMany({ where: { userId: { in: alle }, status: "APPROVED", category: { organizationId } }, include: { category: true } }),
+    db.timeRecord.findMany({ where: { organizationId, userId: { in: alle } } }),
+    db.availability.findMany({ where: { userId: { in: alle }, date: { lte: tag(heute) } } }),
+    db.schedule.findMany({ where: { organizationId, branchId: branch.id, deletedAt: null }, include: { _count: { select: { shifts: { where: { deletedAt: null } } } } } }),
+    db.balanceEntry.findMany({ where: { organizationId, userId: { in: alle }, status: "APPROVED" } }),
+  ]);
+  const zu = new Set([...feiertage.map((h) => iso(h.date)), ...[jahr - 1, jahr, jahr + 1].flatMap((y) => computeHolidays("DE", null, y).map((h) => h.date))]);
+  const am = (b: (typeof buchungen)[number]) => weekDate(b.shift.schedule.year, b.shift.schedule.weekNumber, b.shift.dayOfWeek);
+  const belegt = new Set(buchungen.flatMap((b) => [b.userId + am(b), ...(b.shift.shiftTo <= b.shift.shiftFrom ? [b.userId + addDate(am(b), 1)] : [])]));
+  const eingetragen = new Set(angaben.map((v) => v.userId + iso(v.date))), gestempelt = new Set(zeitenAlt.map((z) => z.userId + iso(z.date)));
+  const abwesenheiten = new Map(alle.map((userId) => [userId, fehlt.filter((x) => x.userId === userId).map((x) => ({ from: iso(x.dateFrom), to: iso(x.dateTo), usesBalance: x.category.usesBalance, isVacation: x.category.isVacation, approved: true }))]));
+  const abwesend = (userId: string, d: string) => abwesenheiten.get(userId)!.some((x) => x.from <= d && x.to >= d);
+  const einplanbar: Person[] = mitglieder.map((m) => {
+    const vertrag = contractAt(contractsOf(m), gestern);
+    return { userId: m.userId, memberId: m.id, name: m.user.firstName + " " + m.user.lastName, vorname: m.user.firstName, email: m.user.email, beruf: m.position ?? m.qualifications[0] ?? "PTA", quals: m.qualifications, stunden: vertrag.hoursPerWeek, tage: vertrag.workDays, leitung: m.role !== "EMPLOYEE", neu: false };
+  }).filter((p) => p.quals.length && (!branch.positions.length || branch.positions.includes(p.beruf)));
+
+  const wochen: Woche[] = [];
+  for (let montag = beginn; montag <= heute; montag = addDate(montag, 7)) {
+    const w = isoWeek(montag), plan = plaene.find((x) => x.year === w.year && x.weekNumber === w.weekNumber);
+    if (plan && !plan._count.shifts) wochen.push({ rel: Math.round((Date.parse(montag) - Date.parse(addDate(heute, 1 - weekdayOf(heute)))) / (7 * 86_400_000)), montag, ...w, scheduleId: plan.id, isPublic: plan.isPublic, vorhanden: true });
+  }
+  const frei = (p: Person, d: string) => !abwesend(p.userId, d) && !belegt.has(p.userId + d) && !eingetragen.has(p.userId + d);
+  const bereich = (schluessel: string) => bereiche.find((b) => b.title === BEREICHE[schluessel]?.title)?.id ?? null;
+  const { schichten } = planer({ offen: branch.openingHours as OpeningHours, zu, einplanbar, inhaberin, frei, bereich, id, rnd }).wochenFuellen(wochen);
+  const zeiten = arbeitszeiten(schichten, { heute, organizationId, branchId: branch.id, gestempelt, abwesend, id, rnd });
+
+  // Konten: nur solche, deren Beginn und Anfangsstand noch so sind, wie die Testdaten sie gesetzt haben.
+  const geleistet = leistung(einstellung?.balanceSource === "PLANNED", schichten, [...zeitenAlt, ...zeiten], abwesend);
+  if (einstellung?.balanceSource === "PLANNED") {
+    for (const b of buchungen) if (b.shift.schedule.isPublic && !abwesend(b.userId, am(b))) geleistet.plus(b.userId, am(b), creditedMinutes(b.shift));
+    for (const e of stunden) geleistet.plus(e.userId, iso(e.date), e.minutes);
+  }
+  const konten = mitglieder.filter((m) => m.balanceStart && iso(m.balanceStart) === beginn && m.balanceStartMinutes === (ANFANGSSTAND[m.user.email] ?? 0)).map((m) => {
+    const vertraege = contractsOf(m), weg = abwesenheiten.get(m.userId)!;
+    return { memberId: m.id, name: m.user.firstName + " " + m.user.lastName, ...kontoBeginn(beginn, heute, m.balanceStartMinutes, (d) => dailyTarget(vertraege, weg, zu, d), (d) => geleistet.am(m.userId, d)) };
+  });
+  const spaeter = konten.filter((k) => k.start !== beginn);
+  if (!schichten.length && !spaeter.length) return fertig;
+
+  const staende = konten.map((k) => k.stand).sort((a, b) => a - b), einteilungen = schichten.reduce((sum, x) => sum + x.wer.length, 0);
+  const bericht = [
+    wochen.length ? `${zahl(schichten.length, "Schicht", "Schichten")} mit ${einteilungen} Einteilungen und ${zeiten.length} Arbeitszeiten in leeren Wochenplänen: KW ${wochen.map((w) => w.weekNumber).join(", ")}` : "Keine leeren Wochenpläne",
+    ...(staende.length ? [`${zahl(staende.length, "Stundenkonto steht", "Stundenkonten stehen")} danach zwischen ${stundenText(staende[0])} und ${stundenText(staende[staende.length - 1])}`] : []),
+    ...spaeter.map((k) => `Stundenkonto von ${k.name} beginnt erst am ${datum(k.start)}, vorher fehlen Einträge`),
+  ];
+  if (!schreiben) return { neu: true, bericht };
+  await db.$transaction(async (tx) => {
+    await tx.serverSetting.create({ data: { key: MERKER_NACHTRAG, value: "am " + datum(heute) } });
+    await tx.shift.createMany({ data: schichten.map(schichtDaten) });
+    await tx.booking.createMany({ data: schichten.flatMap((x) => x.wer.map((b) => ({ id: id("einteilung"), shiftId: x.id, userId: b.userId, bookedBy: inhaberin, confirmedAt: jetzt }))) });
+    await tx.timeRecord.createMany({ data: zeiten });
+    for (const k of spaeter) await tx.organizationMember.update({ where: { id: k.memberId }, data: { balanceStart: tag(k.start) } });
+    await tx.auditEntry.create({ data: { organizationId, actor: "Testdaten", action: `Erfundene Testdaten ergänzt (${zahl(wochen.length, "leere Woche", "leere Wochen")}, ${spaeter.length} Stundenkonten mit späterem Beginn)` } });
+  }, { timeout: 120_000, maxWait: 20_000 });
+  return { neu: true, bericht };
+}
+
 export async function testdaten(db: PrismaClient, { schreiben, passwort, heute = berlinDate() }: { schreiben: boolean; passwort: string; heute?: string }): Promise<{ neu: boolean; bericht: string[] }> {
   const org = await beispielbetrieb(db), organizationId = org.id;
   const merker = await db.serverSetting.findUnique({ where: { key: MERKER } });
-  if (merker) return { neu: false, bericht: [`Die Testdaten sind schon eingespielt (${merker.value}). Es wurde nichts geändert.`] };
+  if (merker) return nachtrag(db, organizationId, merker.value, schreiben, heute);
 
   const rnd = zufall(20261226), jetzt = new Date(), jahr = Number(heute.slice(0, 4));
   let nummer = 0;
@@ -91,13 +284,14 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
   const bericht: string[] = [];
 
   // --- Bestand -------------------------------------------------------------
-  const [branch, bereiche, kategorien, feiertage, mitglieder, vorhandeneKonten] = await Promise.all([
+  const [branch, bereiche, kategorien, feiertage, mitglieder, vorhandeneKonten, einstellung] = await Promise.all([
     db.branch.findFirst({ where: { organizationId, isActive: true }, orderBy: { createdAt: "asc" } }),
     db.division.findMany({ where: { organizationId, isSystem: false, deletedAt: null } }),
     db.absenceCategory.findMany({ where: { organizationId } }),
     db.holiday.findMany({ where: { organizationId }, select: { date: true } }),
     db.organizationMember.findMany({ where: { organizationId, user: { email: { in: BEISPIEL } } }, include: { user: true, contracts: { orderBy: { validFrom: "desc" }, take: 1 } } }),
     db.user.findMany({ where: { email: { in: NEUE.map((p) => adresse(p.vorname)) } }, select: { email: true } }),
+    db.timeSettings.findUnique({ where: { organizationId }, select: { balanceSource: true } }),
   ]);
   if (!branch) throw new Error("Es gibt keinen aktiven Standort.");
   const zu = new Set([...feiertage.map((h) => iso(h.date)), ...[jahr - 1, jahr, jahr + 1].flatMap((y) => computeHolidays("DE", null, y).map((h) => h.date))]);
@@ -124,13 +318,13 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     db.absence.findMany({ where: { userId: { in: alle }, status: { not: "DECLINED" } } }),
     db.timeRecord.findMany({ where: { userId: { in: alle } }, select: { userId: true, date: true } }),
     db.availability.findMany({ where: { userId: { in: alle } }, select: { userId: true, date: true } }),
-    db.schedule.findMany({ where: { organizationId, branchId: branch.id }, include: { _count: { select: { shifts: true } } } }),
+    db.schedule.findMany({ where: { organizationId, branchId: branch.id }, include: { _count: { select: { shifts: { where: { deletedAt: null } } } } } }),
     db.balanceEntry.findMany({ where: { userId: { in: alle } }, select: { userId: true } }),
   ]);
   /** Tage, an denen eine Person schon eigene Eintraege hat - dort kommt nichts dazu. */
   const belegt = new Set(alteBuchungen.flatMap((b) => { const d = weekDate(b.shift.schedule.year, b.shift.schedule.weekNumber, b.shift.dayOfWeek); return [b.userId + d, ...(b.shift.shiftTo <= b.shift.shiftFrom ? [b.userId + addDate(d, 1)] : [])]; }));
   const eingetragen = new Set(alteVerfuegbarkeit.map((v) => v.userId + iso(v.date))), gestempelt = new Set(alteZeiten.map((r) => r.userId + iso(r.date)));
-  const fehlt = alteFehlzeiten.map((x) => ({ userId: x.userId, from: iso(x.dateFrom), to: iso(x.dateTo), status: x.status }));
+  const fehlt: Zeitraum[] = alteFehlzeiten.map((x) => ({ userId: x.userId, categoryId: x.categoryId, from: iso(x.dateFrom), to: iso(x.dateTo), status: x.status }));
   const abwesend = (userId: string, d: string) => fehlt.some((x) => x.userId === userId && x.status === "APPROVED" && x.from <= d && x.to >= d);
 
   // --- Abwesenheiten -------------------------------------------------------
@@ -194,67 +388,17 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
   const bereich = (schluessel: string) => neueBereiche.find((b) => b.title === BEREICHE[schluessel]?.title)?.id ?? null;
 
   // --- Wochenplaene --------------------------------------------------------
-  const offen = branch.openingHours as OpeningHours;
-  const spanne = (d: string) => { const z = offen[String(weekdayOf(d))] ?? []; return zu.has(d) || !z.length ? null : { von: Math.min(...z.map((x) => minuteOfDay(x[0]))), bis: Math.max(...z.map((x) => minuteOfDay(x[1]))) }; };
-  const wochen: { rel: number; montag: string; year: number; weekNumber: number; scheduleId: string; isPublic: boolean }[] = [];
+  const wochen: Woche[] = [];
   let uebersprungen = 0;
   for (let rel = -WOCHEN_ZURUECK; rel <= WOCHEN_VORAUS; rel++) {
     const montag = addDate(montag0, rel * 7), w = isoWeek(montag), plan = plaene.find((x) => x.year === w.year && x.weekNumber === w.weekNumber);
-    // Plaene, die schon jemand angelegt hat, bleiben unberuehrt.
-    if (plan) { uebersprungen++; continue; }
-    wochen.push({ rel, montag, ...w, scheduleId: id("plan"), isPublic: rel <= WOCHEN_VEROEFFENTLICHT });
+    // Plaene, in denen schon Schichten stehen, bleiben unberuehrt. Leere werden gefuellt.
+    if (plan && (plan.deletedAt || plan._count.shifts)) { uebersprungen++; continue; }
+    wochen.push({ rel, montag, ...w, scheduleId: plan?.id ?? id("plan"), isPublic: plan?.isPublic ?? rel <= WOCHEN_VEROEFFENTLICHT, vorhanden: !!plan });
   }
   const frei = (p: Person, d: string) => !abwesend(p.userId, d) && !belegt.has(p.userId + d) && !unpassend(p.userId, d);
-  const schichten: Schicht[] = [];
-  const netto = (p: Person, d: string) => {
-    const s = spanne(d)!, kurz = (x: number) => { const z = offen[String(x)]?.[0]; return z ? minuteOfDay(z[1]) - minuteOfDay(z[0]) <= 360 : false; };
-    if (kurz(weekdayOf(d))) return s.bis - s.von;
-    const kurze = p.tage.filter(kurz), lange = p.tage.filter((x) => !kurz(x) && offen[String(x)]?.length);
-    const rest = p.stunden * 60 - kurze.reduce((sum, x) => sum + minuteOfDay(offen[String(x)][0][1]) - minuteOfDay(offen[String(x)][0][0]), 0);
-    return Math.min(viertel(rest / Math.max(1, lange.length)), 600);
-  };
-  const pauseFuer = (n: number) => (n > 540 ? 45 : n > 360 ? 30 : 0);
-
-  // Notdienst alle zwei Wochen: dafuer entfallen der Tagdienst davor und danach.
-  const approbierte = einplanbar.filter((p) => satisfies("Apotheker", p.quals) && p.userId !== inhaberin);
-  const notdienstfrei = new Set<string>();
-  for (const [i, w] of wochen.filter((x) => x.weekNumber % 2 === 0).entries()) {
-    const d = addDate(w.montag, (w.weekNumber * 3) % 7), danach = addDate(d, 1);
-    const genug = (x: string) => !spanne(x) || einplanbar.filter((p) => satisfies("Apotheker", p.quals) && p.tage.includes(weekdayOf(x)) && frei(p, x)).length >= 2;
-    const p = approbierte.map((_, k) => approbierte[(i + k) % approbierte.length]).find((x) => frei(x, d) && frei(x, danach));
-    if (!p || !genug(d) || !genug(danach)) continue;
-    const s = spanne(d), minuten = [d, danach].reduce((sum, x) => sum + (spanne(x) && p.tage.includes(weekdayOf(x)) ? netto(p, x) : 0), 0);
-    schichten.push({ id: id("schicht"), scheduleId: w.scheduleId, date: d, year: w.year, weekNumber: w.weekNumber, rel: w.rel, isPublic: w.isPublic, from: s ? clock(s.bis) : "08:30", to: "08:30", beruf: "Apotheker", platz: 1, pause: 0, credit: minuten || 480, nacht: true, divisionId: null, title: "Notdienst", wer: [{ userId: p.userId }] });
-    notdienstfrei.add(p.userId + d).add(p.userId + danach);
-  }
-
-  for (const w of wochen) for (let t = 0; t < 7; t++) {
-    const d = addDate(w.montag, t), s = spanne(d);
-    if (!s) continue;
-    const da = einplanbar.filter((p) => p.tage.includes(t + 1) && frei(p, d) && !notdienstfrei.has(p.userId + d));
-    const gruppen = new Map<string, Schicht>();
-    for (const beruf of [...new Set(da.map((p) => p.beruf))]) {
-      const team = da.filter((p) => p.beruf === beruf);
-      for (const [i, p] of team.entries()) {
-        const laenge = s.bis - s.von;
-        let n = netto(p, d);
-        // Allein im Beruf: Der Apotheker deckt den ganzen Tag ab, soweit zehn Stunden reichen.
-        if (beruf === "Apotheker" && team.length === 1) n = Math.min(laenge > 540 ? laenge - 45 : laenge, 600);
-        const brutto = Math.min(n + pauseFuer(n), laenge), frueh = beruf !== "Bote" && (i + w.weekNumber + t) % 2 === 0;
-        const von = frueh ? s.von : s.bis - brutto, rezeptur = beruf === "PTA" && i === 2 && t % 2 === 1;
-        const divisionId = bereich(rezeptur ? "Rezeptur" : beruf), key = [beruf, von, brutto, divisionId].join("|");
-        let g = gruppen.get(key);
-        if (!g) {
-          g = { id: id("schicht"), scheduleId: w.scheduleId, date: d, year: w.year, weekNumber: w.weekNumber, rel: w.rel, isPublic: w.isPublic, from: clock(von), to: clock(von + brutto), beruf, platz: 0, pause: pauseFuer(n), credit: null, nacht: false, divisionId, title: divisionId ? null : beruf === "Bote" ? "Botendienst" : null, wer: [] };
-          gruppen.set(key, g);
-        }
-        g.platz++;
-        // Entwuerfe sind erst zum Teil besetzt.
-        if (w.isPublic || rnd() > 0.3) g.wer.push({ userId: p.userId });
-      }
-    }
-    schichten.push(...gruppen.values());
-  }
+  const { spanne, wochenFuellen } = planer({ offen: branch.openingHours as OpeningHours, zu, einplanbar, inhaberin, frei, bereich, id, rnd });
+  const { schichten, notdienstfrei } = wochenFuellen(wochen);
 
   // Offene Plaetze in den kommenden Wochen, fuer "Wer kann?" und Anfragen.
   const offeneSchichten: Schicht[] = [];
@@ -263,7 +407,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
   const ausfallend = einplanbar.find((p) => p.vorname === "Paul" && p.neu);
   let zusatz = 0;
   for (let i = 1; i <= TAGE_ZUSATZ && zusatz < 4; i++) {
-    const d = addDate(heute, i), s = spanne(d), w = isoWeek(d), plan = plaene.find((x) => !x.deletedAt && x.year === w.year && x.weekNumber === w.weekNumber);
+    const d = addDate(heute, i), s = spanne(d), w = isoWeek(d), plan = plaene.find((x) => !x.deletedAt && x._count.shifts && x.year === w.year && x.weekNumber === w.weekNumber);
     if (!s || !plan) continue;
     const beruf = zusatz === 1 ? "Apotheker" : "PTA", laenge = Math.min(510, s.bis - s.von), von = zusatz % 2 ? s.von : s.bis - laenge;
     const krankerDienst = zusatz % 2 === 0 && ausfallend && frei(ausfallend, d);
@@ -332,14 +476,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     anfragen.push({ id: id("anfrage"), shiftId: s.id, userId: p.userId, askedBy: inhaberin, state: i ? "DECLINED" : "OPEN", createdAt: vor(0, 7), answeredAt: i ? vor(0, 5) : null });
 
   // --- Arbeitszeiten bis gestern -------------------------------------------
-  const zeiten: Prisma.TimeRecordCreateManyInput[] = [];
-  for (const s of schichten) if (s.date < heute) for (const b of s.wer) {
-    if (gestempelt.has(b.userId + s.date) || abwesend(b.userId, s.date) || rnd() < 0.01) continue;
-    const basis = { id: id("zeit"), organizationId, branchId: branch.id, userId: b.userId, date: tag(s.date), createdAt: tag(addDate(s.date, 1)), updatedAt: tag(addDate(s.date, 1)) };
-    if (s.nacht) { zeiten.push({ ...basis, type: "MANUAL_DURATION", durationHours: Math.floor(s.credit! / 60), durationMinutes: s.credit! % 60, comment: "Notdienst" }); continue; }
-    const spaeter = rnd() < 0.12 ? 20 + Math.floor(rnd() * 40) : Math.floor(rnd() * 14) - 5;
-    zeiten.push({ ...basis, type: "MANUAL", timeFrom: clock(minuteOfDay(s.from) - 5 + Math.floor(rnd() * 11)), timeTo: clock(minuteOfDay(s.to) + spaeter), breakSeconds: s.pause * 60 });
-  }
+  const zeiten = arbeitszeiten(schichten, { heute, organizationId, branchId: branch.id, gestempelt, abwesend, id, rnd });
   const korrekturen: Prisma.TimeCorrectionCreateManyInput[] = [];
   const letzte = zeiten.filter((z) => z.type === "MANUAL" && z.userId !== inhaberin && z.userId !== leitung2?.userId).sort((x, y) => +(y.date as Date) - +(x.date as Date));
   for (const [i, status, grund, plus] of [[2, "PENDING", "Beim Ausstempeln vergessen, die Lieferung kam noch.", 30], [9, "PENDING", "Bin früher gegangen, war so abgesprochen.", -45], [40, "DECLINED", "Bitte prüfen, ich war länger da.", 60]] as const) {
@@ -402,10 +539,18 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
   // Stundenkonto ab Beginn der Plaene: nur, wo noch gar nichts eingetragen ist.
   const unberuehrt = mitglieder.filter((m) => m.isActive && !m.balanceStart && !m.balanceStartMinutes && !m.contracts.length && !alteZeiten.some((r) => r.userId === m.userId) && !konten.some((e) => e.userId === m.userId));
 
+  const planZaehlt = einstellung?.balanceSource === "PLANNED", geleistet = leistung(planZaehlt, schichten, zeiten, abwesend);
+  if (planZaehlt) for (const b of alteBuchungen) { const d = weekDate(b.shift.schedule.year, b.shift.schedule.weekNumber, b.shift.dayOfWeek); if (b.shift.schedule.isPublic && !abwesend(b.userId, d)) geleistet.plus(b.userId, d, creditedMinutes(b.shift)); }
+  if (planZaehlt) for (const e of stunden) if (e.status === "APPROVED") geleistet.plus(e.userId, iso(e.date as Date), e.minutes);
+  const kontoAb = new Map(personen.filter((p) => p.neu || unberuehrt.some((m) => m.userId === p.userId)).map((p) => {
+    const weg = fehlt.filter((x) => x.userId === p.userId).map((x) => { const k = kategorien.find((y) => y.id === x.categoryId); return { from: x.from, to: x.to, usesBalance: !!k?.usesBalance, isVacation: !!k?.isVacation, approved: x.status === "APPROVED" }; });
+    return [p.memberId, kontoBeginn(beginn, heute, p.neu ? ANFANGSSTAND[p.email] ?? 0 : 0, (d) => dailyTarget([{ validFrom: "1970-01-01", hoursPerWeek: p.stunden, workDays: p.tage }], weg, zu, d), (d) => geleistet.am(p.userId, d)).start];
+  }));
+  const spaeter = [...kontoAb.values()].filter((d) => d !== beginn).length;
+
   // Handynummer nur, wo weder Handy noch Telefon steht.
   const ohneNummer = mitglieder.filter((m) => !m.user.mobile?.trim() && !m.user.phone?.trim()).map((m) => ({ userId: m.userId, mobile: handy(11 + BEISPIEL.indexOf(m.user.email)) }));
 
-  const zahl = (n: number, ein: string, viele: string) => `${n} ${n === 1 ? ein : viele}`;
   const buchungen = schichten.reduce((sum, s) => sum + s.wer.length, 0), dienste = schichten.filter((s) => s.nacht).length;
   bericht.push(
     `${zahl(neue.length, "Person", "Personen")}: ${neue.map((p) => p.vorname + " " + p.nachname + " (" + p.beruf + ")").join(", ") || "keine, alle Adressen gibt es schon"}`,
@@ -414,7 +559,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     `${antraege.length} Schichtanträge, ${anfragen.length} Anfragen zum Einspringen, ${zahl(offeneSchichten.length, "offener Platz", "offene Plätze")}, ${verfuegbarkeit.length} Angaben zur Verfügbarkeit`,
     `${zeiten.length} Arbeitszeiten, ${korrekturen.length} Zeitkorrekturen, ${stunden.length} Stundenabweichungen`,
     `${nachrichten.length} Nachrichten, ${meldungen.length} Standortmeldungen, ${notizen.length} Notizen, ${neueBereiche.length} Arbeitsbereiche${sperre ? ", 1 Urlaubssperre" : ""}`,
-    `Stundenkonto beginnt am ${beginn.split("-").reverse().join(".")} für ${zahl(unberuehrt.length, "vorhandene Person", "vorhandene Personen")} ohne eigene Zeiten und Stunden`,
+    `Stundenkonto beginnt am ${datum(beginn)} für ${zahl(unberuehrt.length, "vorhandene Person", "vorhandene Personen")} ohne eigene Zeiten und Stunden${spaeter ? `; bei ${zahl(spaeter, "Person", "Personen")} später, weil davor Einträge fehlen` : ""}`,
     `Handynummer für ${zahl(ohneNummer.length, "vorhandene Person", "vorhandene Personen")} ohne Nummer`,
   );
   if (!schreiben) return { neu: true, bericht };
@@ -422,13 +567,14 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
   const passwordHash = await bcrypt.hash(passwort, 12);
   await db.$transaction(async (tx) => {
     // Zuerst der Merker: Laufen zwei Aufrufe gleichzeitig, scheitert einer hier und schreibt nichts.
-    await tx.serverSetting.create({ data: { key: MERKER, value: "am " + heute.split("-").reverse().join(".") } });
+    await tx.serverSetting.create({ data: { key: MERKER_NACHTRAG, value: "gleich enthalten" } });
+    await tx.serverSetting.create({ data: { key: MERKER, value: "am " + datum(heute) } });
     await tx.user.createMany({ data: neue.map((p) => ({ id: p.userId, email: adresse(p.vorname), firstName: p.vorname, lastName: p.nachname, mobile: p.mobil, phone: p.telefon, passwordHash, createdAt: vor(400) })) });
-    await tx.organizationMember.createMany({ data: neue.map((p, i) => ({ id: p.memberId, organizationId, userId: p.userId, role: p.rolle ?? "EMPLOYEE", isActivated: true, position: p.beruf, qualifications: [p.beruf], employmentType: p.art, targetHoursPerWeek: p.stunden, workDays: p.tage, vacationDays: p.art === "Minijob" ? 18 : 30, joinedAt: vor(700 + i * 90), balanceStart: tag(beginn), balanceStartMinutes: [240, -90, 480, 0, 135, -45, 0][i] ?? 0 })) });
+    await tx.organizationMember.createMany({ data: neue.map((p, i) => ({ id: p.memberId, organizationId, userId: p.userId, role: p.rolle ?? "EMPLOYEE", isActivated: true, position: p.beruf, qualifications: [p.beruf], employmentType: p.art, targetHoursPerWeek: p.stunden, workDays: p.tage, vacationDays: p.art === "Minijob" ? 18 : 30, joinedAt: vor(700 + i * 90), balanceStart: tag(kontoAb.get(p.memberId)!), balanceStartMinutes: ANFANGSSTAND[adresse(p.vorname)] ?? 0 })) });
     await tx.vacationYear.createMany({ data: neue.filter((p) => p.uebertrag).map((p) => ({ id: id("resturlaub"), memberId: p.memberId, year: jahr + 1, carryOver: p.uebertrag! })) });
     await tx.branchAccess.createMany({ data: neue.map((p) => ({ id: id("freigabe"), organizationId, memberId: p.memberId, branchId: branch.id, rights: p.rolle === "MANAGER" ? BRANCH_RIGHTS.map((r) => r.key) : ["REQUEST_SHIFTS" as const] })) });
     if (leitung2?.neu) await tx.staffAssignment.createMany({ data: personen.filter((p) => !p.leitung).map((p) => ({ id: id("zuordnung"), organizationId, managerMemberId: leitung2.memberId, employeeMemberId: p.memberId, rights: STAFF_RIGHTS.map((r) => r.key) })) });
-    await tx.organizationMember.updateMany({ where: { id: { in: unberuehrt.map((m) => m.id) } }, data: { balanceStart: tag(beginn) } });
+    for (const m of unberuehrt) await tx.organizationMember.update({ where: { id: m.id }, data: { balanceStart: tag(kontoAb.get(m.id)!) } });
     for (const x of ohneNummer) await tx.user.update({ where: { id: x.userId }, data: { mobile: x.mobile } });
     const finn = neue.find((p) => p.vorname === "Finn"), sofia2 = neue.find((p) => p.vorname === "Sofia");
     await tx.userContact.createMany({ data: [
@@ -436,9 +582,9 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
       ...(sofia2 ? [{ id: id("kontakt"), userId: sofia2.userId, label: "Privat", value: "040 66969202", note: "Nur abends" }] : []),
     ] });
     await tx.division.createMany({ data: neueBereiche });
-    await tx.schedule.createMany({ data: wochen.map((w) => ({ id: w.scheduleId, organizationId, branchId: branch.id, year: w.year, weekNumber: w.weekNumber, isPublic: w.isPublic })) });
-    await tx.shift.createMany({ data: schichten.map((s) => ({ id: s.id, scheduleId: s.scheduleId, divisionId: s.divisionId, requiredQualifications: [s.beruf], dayOfWeek: weekdayOf(s.date), shiftFrom: s.from, shiftTo: s.to, kind: s.nacht ? "NIGHT_DUTY" as const : "REGULAR" as const, creditMinutes: s.credit, maxEmployees: s.platz, pauseOption: "PER_SHIFT" as const, pauseValue: s.pause, title: s.title })) });
-    await tx.booking.createMany({ data: schichten.flatMap((s) => s.wer.map((b) => ({ id: id("einteilung"), shiftId: s.id, userId: b.userId, bookedBy: inhaberin, stepsIn: !!b.stepsIn, confirmedAt: !s.isPublic || b.offen || (s.rel > 0 && rnd() < 0.12 + s.rel * 0.12) ? null : vor(Math.max(0, -s.rel) * 7 + 2) }))) });
+    await tx.schedule.createMany({ data: wochen.filter((w) => !w.vorhanden).map((w) => ({ id: w.scheduleId, organizationId, branchId: branch.id, year: w.year, weekNumber: w.weekNumber, isPublic: w.isPublic })) });
+    await tx.shift.createMany({ data: schichten.map(schichtDaten) });
+    await tx.booking.createMany({ data: schichten.flatMap((s) => s.wer.map((b) => ({ id: id("einteilung"), shiftId: s.id, userId: b.userId, bookedBy: inhaberin, stepsIn: !!b.stepsIn, confirmedAt: (!s.isPublic && s.rel > 0) || b.offen || (s.rel > 0 && rnd() < 0.12 + s.rel * 0.12) ? null : vor(Math.max(0, -s.rel) * 7 + 2) }))) });
     await tx.absence.createMany({ data: fehlzeiten.map((x) => ({ id: x.id, userId: x.userId, categoryId: x.categoryId, dateFrom: tag(x.from), dateTo: tag(x.to), status: x.status, note: x.note, createdAt: x.createdAt, updatedAt: x.createdAt })) });
     await tx.availability.createMany({ data: verfuegbarkeit });
     await tx.modRequest.createMany({ data: antraege });
