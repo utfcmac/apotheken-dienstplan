@@ -101,8 +101,8 @@ export function VisibilityToggle({
             <p className="text-sm font-medium">Sichtbarkeit</p>
             <p className="text-xs text-muted-foreground">
               {isPublic
-                ? "Das Team sieht diesen Plan. Änderungen werden den Betroffenen gemeldet."
-                : "Noch ein Entwurf, den nur die Planung sieht. Beim Veröffentlichen bekommen alle Eingeteilten eine Nachricht."}
+                ? "Das Team sieht diesen Plan. Änderungen werden den betroffenen Mitarbeitern gemeldet."
+                : "Noch ein Entwurf, den nur die Planung sieht. Beim Veröffentlichen bekommen alle eingeteilten Mitarbeiter eine Nachricht."}
             </p>
           </div>
           {!isPublic && luecken > 0 && (

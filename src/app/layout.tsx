@@ -7,7 +7,11 @@ export const metadata: Metadata = {
   title: { default: APP_NAME, template: "%s | " + APP_NAME },
   description: "Dienstplan, Abwesenheiten und Zeiterfassung für Apotheken",
   metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
-  icons: { apple: "/apple-touch-icon.png" },
+  // Alle Icons hier nennen: Sobald "icons" gesetzt ist, verweist Next nicht mehr von selbst auf src/app/icon.svg.
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "16x16 32x32 48x48" }, { url: "/icon.svg", type: "image/svg+xml", sizes: "any" }],
+    apple: "/apple-touch-icon.png",
+  },
   appleWebApp: { capable: true, title: "Dienstplan", statusBarStyle: "default" },
   // Interne Anwendung: nicht in Suchmaschinen aufnehmen.
   robots: { index: false, follow: false },

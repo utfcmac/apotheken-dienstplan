@@ -132,7 +132,7 @@ export function EmployeeList() {
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await fetch(`/api/employees?${queryParams.toString()}`);
-      if (res.status === 403) throw new Error("Dir sind keine Mitarbeitenden zugeordnet. Zuordnungen vergibt die Administration.");
+      if (res.status === 403) throw new Error("Dir sind keine Mitarbeiter zugeordnet. Zuordnungen vergibt die Administration.");
       if (!res.ok) throw new Error("Fehler beim Laden der Mitarbeiter. Bitte versuche es erneut.");
       return res.json();
     },
@@ -146,7 +146,7 @@ export function EmployeeList() {
         <div>
           <h1 className="text-[22px] leading-none font-[560] tracking-[-0.03em]">Mitarbeiter</h1>
           <p className="text-sm text-muted-foreground">
-            {isAdmin ? "Verwalte dein Team und weise Rollen zu" : "Dir zugeordnete Mitarbeitende und deine Rechte"}
+            {isAdmin ? "Verwalte dein Team und weise Rollen zu" : "Dir zugeordnete Mitarbeiter und deine Rechte"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ export function EmployeeList() {
               ? "Versuche eine andere Suche."
               : isAdmin
                 ? "Lege deinen ersten Mitarbeiter an."
-                : "Dir sind noch keine Mitarbeitenden zugeordnet. Zuordnungen vergibt die Administration."}
+                : "Dir sind noch keine Mitarbeiter zugeordnet. Zuordnungen vergibt die Administration."}
           </p>
         </Card>
       )}

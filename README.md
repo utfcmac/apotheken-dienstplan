@@ -61,7 +61,7 @@ Alle Bilder zeigen eine erfundene Apotheke mit erfundenen Personen.
 
 ### Am Handy
 
-Hier im Browser des Handys. Die ersten drei Bilder zeigen, was die Leitung sieht, das vierte die Sicht einer Person aus dem Team.
+Hier im Browser des Handys. Die ersten drei Bilder zeigen, was die Leitung sieht, das vierte, was ein Mitarbeiter sieht.
 
 | Startseite | Wochenplan | Ersatz suchen | Einspringen |
 |:---:|:---:|:---:|:---:|
@@ -97,7 +97,7 @@ Das Skript legt eine erfundene Apotheke mit acht Personen an und startet den Die
 
 ## 📱 Android-App
 
-Mitarbeitende sehen in der App ihre Schichten auch ohne Netz, sagen beim Einspringen zu oder ab, melden Abwesenheiten und stempeln. Geplant und genehmigt wird im Browser.
+Mitarbeiter sehen in der App ihre Schichten auch ohne Netz, sagen beim Einspringen zu oder ab, melden Abwesenheiten und stempeln. Geplant und genehmigt wird im Browser.
 
 Der Code liegt in `android/` (Kotlin, Jetpack Compose, ab Android 8). Bauen mit Android Studio oder:
 

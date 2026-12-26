@@ -225,8 +225,10 @@ export async function securityTests(t: TestContext) {
   const upgrade = (origin: string) => raw(`GET /api/ws/?EIO=4&transport=websocket HTTP/1.1\r\nHost: ${hostname}:${port}\r\nOrigin: ${origin}\r\nCookie: ${manager.cookie()}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
   const [strange, known] = await Promise.all([upgrade("https://boese.example"), upgrade(t.base)]);
   check(!strange.includes(" 101 ") && known.includes(" 101 "), "live updates only for own pages");
-  const dotted = await send("/employees/a.b", "GET", manager.cookie()), icons = await Promise.all(["/sw.js", "/icon-192.png", "/icon.svg", "/manifest.webmanifest"].map((p) => send(p, "GET")));
+  const dotted = await send("/employees/a.b", "GET", manager.cookie()), icons = await Promise.all(["/sw.js", "/icon-192.png", "/icon.svg", "/favicon.ico", "/apple-touch-icon.png", "/manifest.webmanifest"].map((p) => send(p, "GET")));
   check(dotted.headers.get("content-security-policy")?.includes("nonce-") && icons.every((r) => r.status === 200), "pages with a dot carry the policy, icons need no login");
+  const loginPage = await (await send("/login", "GET")).text();
+  check(["/favicon.ico", "/icon.svg", "/apple-touch-icon.png"].every((p) => loginPage.includes(`href="${p}"`)), "pages name the icons for tab, bookmark and home screen");
 
   // --- Mengen und unsinnige Eingaben --------------------------------------
   await manager.request("/api/absences", "POST", { userId: users.secManager.id, categoryId, dateFrom: from, dateTo: from }, 201);

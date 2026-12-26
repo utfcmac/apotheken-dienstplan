@@ -316,7 +316,7 @@ export async function permissionTests(t: TestContext) {
   for (const id of trial) await admin.request("/api/shifts/" + id, "DELETE");
   await admin.request("/api/employees/" + joined.id, "PATCH", { isActive: false });
 
-  // --- Mitarbeitende ohne Freigabe ----------------------------------------
+  // --- Mitarbeiter ohne Freigabe ----------------------------------------
   for (const own of await grantsOf(users.loner.memberId)) await grant(users.loner.memberId, own.split(":")[0], []);
   check((await loner.request(weekPath)).schedule.shifts.length === 0, "employee without grant sees no foreign shifts");
   await loner.request(plan(b1), "GET", undefined, 404);
@@ -334,7 +334,7 @@ export async function permissionTests(t: TestContext) {
   const lonerHome = await loner.request("/api/dashboard");
   check(!lonerHome.manager && lonerHome.open.length === 0 && lonerHome.plans.length === 0, "employee home shows no open shifts or plans without grants");
 
-  // --- Freigabe und Entzug wirken sofort (Mitarbeitende) ------------------
+  // --- Freigabe und Entzug wirken sofort (Mitarbeiter) ------------------
   await grant(users.loner.memberId, b1.id, ["REQUEST_SHIFTS"]);
   const withGrant = await loner.request("/api/dashboard");
   check(withGrant.open.some((s: any) => s.id === shiftA.id) && withGrant.open.every((s: any) => s.bookings.length === 0), "open-shift grant shows open places without names");
