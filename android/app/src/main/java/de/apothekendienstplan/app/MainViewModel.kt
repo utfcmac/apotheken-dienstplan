@@ -96,6 +96,8 @@ class MainViewModel(
     private var checking: Job? = null
     /** Aus einer Benachrichtigung geoeffnet, bevor die Anmeldung geladen war. */
     private var wanted = Tab.SHIFTS
+    /** Titel und Text der angetippten Benachrichtigung, bis zum naechsten Laden. */
+    private var read: Pair<String, String>? = null
     /** Je App-Start einmal: Der Server kann die Kennung vergessen haben. */
     private var pushRenewed = false
 
@@ -182,7 +184,8 @@ class MainViewModel(
                 val start = server.start(active)
                 if (session !== active) return@launch
                 val now = clock()
-                signedIn { it.copy(start = start, loadedAt = now, loading = false, problem = null, news = announce(start.newsSince(it.start)) ?: it.news) }
+                signedIn { it.copy(start = start, loadedAt = now, loading = false, problem = null, news = announce(start.newsSince(it.start).without(read)) ?: it.news) }
+                read = null
                 withContext(io) { vault.write(Vault.PLAN, AppJson.encodeToString(Cached(start, now))) }
                 // Waehrenddessen abgemeldet: nichts zuruecklassen.
                 if (session !== active) withContext(io) { vault.clear() } else checkPush(active, start)
@@ -196,6 +199,15 @@ class MainViewModel(
     /** Auch bei eingeschaltetem Push: ob der ankommt, weiss die App nicht. */
     private fun announce(items: List<NewsItem>): String? = items.firstOrNull()?.let { latest ->
         latest.title + "\n" + latest.text + when (items.size) { 1 -> ""; 2 -> "\n\nUnd 1 weitere Neuigkeit"; else -> "\n\nUnd ${items.size - 1} weitere Neuigkeiten" }
+    }
+
+    /** Wer eine Benachrichtigung antippt, kennt sie schon und braucht den Hinweis dazu nicht mehr. */
+    fun alreadyRead(title: String, text: String) { read = title to text }
+
+    /** Nur eine: Kam dasselbe zweimal, ist die andere noch neu. */
+    private fun List<NewsItem>.without(read: Pair<String, String>?): List<NewsItem> {
+        val known = lastOrNull { it.title to it.text == read } ?: return this
+        return filter { it.id != known.id }
     }
 
     fun newsShown() = signedIn { it.copy(news = null) }

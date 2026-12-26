@@ -353,6 +353,21 @@ class ModelTest {
         assertEquals("Abwesenheitsantrag genehmigt\n+1:15 Std. am 02.01.2099\n\nUnd 1 weitere Neuigkeit", model().await<UiState.SignedIn> { it.news != null }.news)
     }
 
+    @Test fun tappedNotificationIsNotRepeated() = runBlocking {
+        news = ""","news":[]"""
+        val model = everyday()
+        news = ""","news":[${item("n2", 20, "Überstunden genehmigt")}]"""
+        model.alreadyRead("Überstunden genehmigt", "+1:15 Std. am 02.01.2099")
+        look(model)
+        model.await<UiState.SignedIn> { it.start!!.news!!.size == 1 }
+        assertNull((model.state.value as UiState.SignedIn).news)
+
+        // Das naechste Mal ist es wieder etwas Neues.
+        news = ""","news":[${item("n3", 30, "Überstunden genehmigt")},${item("n2", 20, "Überstunden genehmigt")}]"""
+        look(model)
+        assertEquals("Überstunden genehmigt\n+1:15 Std. am 02.01.2099", model.await<UiState.SignedIn> { it.news != null }.news)
+    }
+
     @Test fun lookingForNewsIsQuiet() = runBlocking {
         val model = everyday()
         model.show(Tab.ABSENCES)

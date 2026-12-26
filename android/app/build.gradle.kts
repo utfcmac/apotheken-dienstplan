@@ -14,8 +14,8 @@ android {
         applicationId = "de.apothekendienstplan.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.4.6"
+        versionCode = 14
+        versionName = "0.4.7"
     }
 
     buildTypes {

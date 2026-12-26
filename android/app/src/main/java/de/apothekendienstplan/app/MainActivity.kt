@@ -23,6 +23,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.apothekendienstplan.app.push.LINK
+import de.apothekendienstplan.app.push.TEXT
+import de.apothekendienstplan.app.push.TITLE
 import de.apothekendienstplan.app.push.clearSeenNews
 import de.apothekendienstplan.app.push.opensInApp
 import de.apothekendienstplan.app.ui.Actions
@@ -112,6 +114,7 @@ class MainActivity : ComponentActivity() {
     private fun follow(intent: Intent) {
         val link = intent.getStringExtra(LINK) ?: return
         intent.removeExtra(LINK)
+        model.alreadyRead(intent.getStringExtra(TITLE).orEmpty(), intent.getStringExtra(TEXT).orEmpty())
         when {
             link.startsWith("/employees/absences") -> model.show(Tab.ABSENCES)
             link.startsWith("/time") -> model.show(Tab.CLOCK)

@@ -46,6 +46,8 @@ class PushService : FirebaseMessagingService() {
 }
 
 const val LINK = "link"
+const val TITLE = "titel"
+const val TEXT = "text"
 private const val CHANNEL = "dienstplan"
 /** Kennzeichen der Benachrichtigungen, deren Inhalt die App selbst zeigt. */
 private const val IN_APP = "in-app"
@@ -76,7 +78,7 @@ fun showNews(context: Context, news: News) {
     if (!FirebaseGate(context).permitted) return
     val id = System.nanoTime().toInt()
     val open = PendingIntent.getActivity(
-        context, id, Intent(context, MainActivity::class.java).putExtra(LINK, news.link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        context, id, Intent(context, MainActivity::class.java).putExtra(LINK, news.link).putExtra(TITLE, news.title).putExtra(TEXT, news.text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE,
     )
     fun builder() = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_shifts).setColor(context.getColor(R.color.marke))
