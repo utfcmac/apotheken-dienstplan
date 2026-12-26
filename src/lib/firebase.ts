@@ -66,7 +66,11 @@ export async function sendToPhone(phone: PhoneTarget, notice: { title: string; t
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + await accessToken(active.account) },
       body: JSON.stringify({ message: { fid: phone.pushToken, data: { n: seal(notice, phone.pushKey) }, android: { priority: "HIGH", ttl: "21600s" } } }),
     });
-    if (res.ok) return true;
+    if (res.ok) {
+      // Mehr ist hier nicht zu erfahren: ob das Handy sie bekommt, meldet Google nicht.
+      console.log("Push an die App an Google übergeben");
+      return true;
+    }
     if (res.status === 401) access = null;
     const code = ((await res.json().catch(() => null)) as { error?: { details?: { errorCode?: string }[] } } | null)?.error?.details?.find((d) => d.errorCode)?.errorCode;
     // App entfernt oder Adresse aus einem anderen Firebase-Projekt: vergessen, die App meldet sich beim naechsten Oeffnen neu.

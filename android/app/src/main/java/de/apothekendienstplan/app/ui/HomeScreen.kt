@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -73,6 +74,7 @@ class Actions(
     val openPushSettings: () -> Unit = {},
     val logout: () -> Unit = {},
     val noticeShown: () -> Unit = {},
+    val newsShown: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,6 +85,13 @@ fun HomeScreen(state: UiState.SignedIn, actions: Actions, now: LocalDateTime = L
         state.notice?.let {
             snackbar.showSnackbar(it)
             actions.noticeShown()
+        }
+    }
+    // Wartet, bis ein Hinweis zur eigenen Aktion wieder weg ist.
+    LaunchedEffect(state.news) {
+        state.news?.let {
+            snackbar.showSnackbar(it, duration = SnackbarDuration.Long)
+            actions.newsShown()
         }
     }
     // Zurueck fuehrt erst aus dem Formular, dann zu den Schichten, dann aus der App.

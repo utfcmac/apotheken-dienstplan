@@ -6,6 +6,7 @@ import de.apothekendienstplan.app.data.Absences
 import de.apothekendienstplan.app.data.AppJson
 import de.apothekendienstplan.app.data.Cached
 import de.apothekendienstplan.app.data.Impact
+import de.apothekendienstplan.app.data.NewsItem
 import de.apothekendienstplan.app.data.Server
 import de.apothekendienstplan.app.data.ServerException
 import de.apothekendienstplan.app.data.Session
@@ -66,6 +67,8 @@ sealed interface UiState {
         val offerPush: Boolean = false,
         /** Einmaliger Hinweis am unteren Rand. */
         val notice: String? = null,
+        /** Einmaliger Hinweis auf eine neue Nachricht, z. B. eine Entscheidung der Leitung. */
+        val news: String? = null,
     ) : UiState
 
     companion object {
@@ -157,29 +160,45 @@ class MainViewModel(
 
     fun refresh() = load(again = false)
 
-    /** Mit [again] auch dann, wenn gerade geladen wird: diese Antwort koennte schon ueberholt sein. */
-    private fun load(again: Boolean) {
+    /** Im Hintergrund nach Neuem sehen, solange die App offen ist. Stoert weder Anzeige noch laufende Aktionen. */
+    fun lookForNews() {
+        val current = mutable.value as? UiState.SignedIn ?: return
+        if (current.busy.isEmpty() && loading?.isActive != true) load(again = false, quiet = true)
+    }
+
+    /**
+     * Mit [again] auch dann, wenn gerade geladen wird: diese Antwort koennte schon ueberholt sein.
+     * Mit [quiet] ohne Ladezeichen und ohne Fehlermeldung, der naechste Versuch kommt von selbst.
+     */
+    private fun load(again: Boolean, quiet: Boolean = false) {
         val active = session ?: return
         val current = mutable.value as? UiState.SignedIn ?: return
-        if (current.tab == Tab.ABSENCES) loadAbsences()
+        if (current.tab == Tab.ABSENCES && !(quiet && loadingAbsences?.isActive == true)) loadAbsences(quiet)
         if (current.loading && !again) return
         loading?.cancel()
-        signedIn { it.copy(loading = true) }
+        if (!quiet) signedIn { it.copy(loading = true) }
         loading = viewModelScope.launch {
             try {
                 val start = server.start(active)
                 if (session !== active) return@launch
                 val now = clock()
-                signedIn { it.copy(start = start, loadedAt = now, loading = false, problem = null) }
+                signedIn { it.copy(start = start, loadedAt = now, loading = false, problem = null, news = announce(start.newsSince(it.start)) ?: it.news) }
                 withContext(io) { vault.write(Vault.PLAN, AppJson.encodeToString(Cached(start, now))) }
                 // Waehrenddessen abgemeldet: nichts zuruecklassen.
                 if (session !== active) withContext(io) { vault.clear() } else checkPush(active, start)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                if (session === active && !expired(error)) signedIn { it.copy(loading = false, problem = explain(error)) }
+                if (session === active && !expired(error) && !quiet) signedIn { it.copy(loading = false, problem = explain(error)) }
             }
         }
     }
+
+    /** Auch bei eingeschaltetem Push: ob der ankommt, weiss die App nicht. */
+    private fun announce(items: List<NewsItem>): String? = items.firstOrNull()?.let { latest ->
+        latest.title + "\n" + latest.text + when (items.size) { 1 -> ""; 2 -> "\n\nUnd 1 weitere Neuigkeit"; else -> "\n\nUnd ${items.size - 1} weitere Neuigkeiten" }
+    }
+
+    fun newsShown() = signedIn { it.copy(news = null) }
 
     /**
      * Eine Aktion am Server mit Anzeige am betroffenen Knopf. Nach einem Fehler
@@ -190,6 +209,8 @@ class MainViewModel(
         val active = session ?: return
         val current = mutable.value as? UiState.SignedIn ?: return
         if (key in current.busy) return
+        // Eine Antwort von vor der Aktion wuerde deren Ergebnis wieder ueberschreiben.
+        if (!current.loading) loading?.cancel()
         signedIn { it.copy(busy = it.busy + key) }
         viewModelScope.launch {
             try {
@@ -256,7 +277,7 @@ class MainViewModel(
 
     // --- Urlaub und andere Abwesenheiten
 
-    private fun loadAbsences() {
+    private fun loadAbsences(quiet: Boolean = false) {
         val active = session ?: return
         loadingAbsences?.cancel()
         loadingAbsences = viewModelScope.launch {
@@ -265,7 +286,7 @@ class MainViewModel(
                 if (session === active) signedIn { it.copy(absences = absences, absencesProblem = null) }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                if (session === active && !expired(error)) signedIn { it.copy(absencesProblem = explain(error)) }
+                if (session === active && !expired(error) && !quiet) signedIn { it.copy(absencesProblem = explain(error)) }
             }
         }
     }
@@ -351,7 +372,7 @@ class MainViewModel(
     private suspend fun checkPush(active: Session, start: Start) {
         val (setup, later) = withContext(io) { vault.load<PushSetup>(Vault.PUSH) to (vault.read(Vault.PUSH_LATER) != null) }
         val status = when {
-            start.push == null -> PushStatus.UNAVAILABLE
+            start.push == null || !push.available -> PushStatus.UNAVAILABLE
             setup == null -> PushStatus.OFF
             push.permitted -> PushStatus.ON
             else -> PushStatus.BLOCKED

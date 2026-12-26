@@ -162,6 +162,9 @@ try {
   await employee.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" }, 403);
   await admin.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" });
   await admin.request("/api/mod-requests/" + request.id, "PATCH", { state: "ACCEPTED" }, 409);
+  const phone = (await employee.request("/api/app/login", "POST", { email: users.employee.email, password, device: "Tauschhandy" })).token;
+  const phoneNews = (await (await fetch(base + "/api/app/start", { headers: { Authorization: "Bearer " + phone } })).json()).news;
+  check(phoneNews.some((n: any) => n.title === "Schichtantrag genehmigt"), "decision on a swap reaches the open app");
   const swapped = (await admin.request(schedulePath)).schedule.shifts.find((s:any) => s.id === shift.id);
   check(swapped.bookings.length === 1 && swapped.bookings[0].userId === users.replacement.id, "swap replaces assignment atomically");
   // Wer selbst angefragt hat, bekommt eine Nachricht und muss nicht noch einmal bestaetigen.

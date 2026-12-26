@@ -37,7 +37,9 @@ fi
 if ! "$ADB" -s "$SERIAL" get-state >/dev/null 2>&1; then
     echo "Emulator startet ..."
     mkdir -p android/build
-    nohup "$EMULATOR" -avd "$AVD" -port "${SERIAL#emulator-}" -no-boot-anim -timezone Europe/Berlin >"android/build/$AVD.log" 2>&1 &
+    # Ohne Schnappschuss: Aus einem gesicherten Zustand halten die Google-Dienste ihre alte
+    # Verbindung fuer offen, und Push-Nachrichten kommen nicht oder erst viel spaeter an.
+    nohup "$EMULATOR" -avd "$AVD" -port "${SERIAL#emulator-}" -no-snapshot-load -no-boot-anim -timezone Europe/Berlin >"android/build/$AVD.log" 2>&1 &
 fi
 
 # Bauen, waehrend der Emulator hochfaehrt

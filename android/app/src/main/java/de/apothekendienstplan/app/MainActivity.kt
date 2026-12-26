@@ -15,9 +15,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.apothekendienstplan.app.push.LINK
@@ -27,6 +29,7 @@ import de.apothekendienstplan.app.ui.Actions
 import de.apothekendienstplan.app.ui.DienstplanTheme
 import de.apothekendienstplan.app.ui.HomeScreen
 import de.apothekendienstplan.app.ui.LoginScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -55,6 +58,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) follow(intent)
         lifecycleScope.launch { (application as DienstplanApp).news.collect { model.refresh() } }
+        // Solange die App zu sehen ist: Entscheidungen der Leitung sollen auch ohne Push von selbst erscheinen.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(LOOK_FOR_NEWS_MS)
+                    model.lookForNews()
+                }
+            }
+        }
         setContent {
             DienstplanTheme {
                 val state by model.state.collectAsStateWithLifecycle()
@@ -72,7 +84,7 @@ class MainActivity : ComponentActivity() {
                         enablePush = { if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else model.enablePush() },
                         disablePush = model::disablePush, postponePush = model::postponePush,
                         openPushSettings = { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) },
-                        logout = model::logout, noticeShown = model::noticeShown,
+                        logout = model::logout, noticeShown = model::noticeShown, newsShown = model::newsShown,
                     )
                 }
                 when (val current = state) {
@@ -123,5 +135,8 @@ class MainActivity : ComponentActivity() {
 
     private class Login(val server: String, val email: String, val password: String)
 
-    private companion object { const val ANDROID_17 = 37 }
+    private companion object {
+        const val ANDROID_17 = 37
+        const val LOOK_FOR_NEWS_MS = 15_000L
+    }
 }
