@@ -202,7 +202,7 @@ class ScreenTest {
         compose.onNodeWithText("−0:30 Std.").assertIsDisplayed()
         compose.onNodeWithText("Stunden").assertIsDisplayed()
         picture("stundenkonto")
-        compose.onNodeWithText("Überstunden melden").performClick()
+        compose.onNodeWithText("Stundenabweichung melden").performClick()
         assertEquals(1, opened)
         compose.onNodeWithText("Zurückziehen").performClick()
         assertEquals("", withdrawn)
