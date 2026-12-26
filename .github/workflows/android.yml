@@ -1,7 +1,7 @@
 # Baut und prueft die Android-App. Laeuft nur, wenn sich die App selbst aendert.
 name: Android-App
 on:
-  # Nur master: Auf dem eigenen Runner soll nicht jeder Zweig von selbst Code ausfuehren. Andere Zweige von Hand starten.
+  # Nur master baut von selbst. Andere Zweige von Hand starten.
   push:
     branches: [master]
     paths: ["android/**", ".github/workflows/android.yml"]
@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   app:
-    # Eigener Runner auf dem Proxmox. Android SDK und Gradle-Zwischenspeicher liegen dort dauerhaft.
-    runs-on: [self-hosted, proxmox, android]
+    # Bewusst kein eigener Runner: In einem oeffentlichen Repository koennte sonst fremder Code auf ihm laufen.
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
       run:
@@ -25,6 +25,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - name: Testen und bauen
         run: |
           set -o pipefail
