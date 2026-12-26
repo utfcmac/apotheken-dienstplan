@@ -5,6 +5,7 @@ import { emitChange } from "@/lib/emit";
 import { timeChange, snapshot, correctionTeaser, timeReviewers, validatedTimeChange } from "@/lib/time-service";
 import { notify } from "@/lib/planning";
 import { sprungziel } from "@/lib/sprungziele";
+import { requirePace } from "@/lib/login-throttle";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -14,6 +15,7 @@ export async function PATCH(request: Request, context: Context) {
     const a = await requireAccess();
     const { id } = await context.params;
     const { reason, ...data } = await body(request, timeChange.extend({ reason: z.string().trim().min(5, "Bitte eine Begründung mit mindestens fünf Zeichen angeben.").max(1000) }));
+    requirePace("antrag", a.userId);
     const result = await serial(async tx => {
       const record = await tx.timeRecord.findFirst({ where: { id, organizationId: a.orgId } });
       if (!record || !(record.userId === a.userId || canSeeTime(a, record, "edit"))) throw new ApiError("Zeitbuchung nicht gefunden.", 404);

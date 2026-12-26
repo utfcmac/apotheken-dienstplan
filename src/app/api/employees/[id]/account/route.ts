@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, body } from "@/lib/api";
+import { api, body, yearSchema } from "@/lib/api";
 import { db } from "@/lib/db";
 import { emitChange } from "@/lib/emit";
 import { berlinDate, validDate } from "@/lib/berlin";
@@ -29,7 +29,7 @@ async function load(a: Access, id: string, year: number) {
   };
 }
 
-const yearOf = (request: Request) => z.coerce.number().int().min(2000).max(2100).parse(new URL(request.url).searchParams.get("year") ?? berlinDate().slice(0, 4));
+const yearOf = (request: Request) => yearSchema.parse(new URL(request.url).searchParams.get("year") ?? berlinDate().slice(0, 4));
 
 /** Stunden- und Urlaubskonto: die Person selbst, Admins und Manager mit "Stammdaten bearbeiten". */
 export async function GET(request: Request, context: Context) {

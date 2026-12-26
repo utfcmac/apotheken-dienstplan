@@ -34,7 +34,7 @@ function page(req: NextRequest) {
 export const proxy = auth((req) => {
   const { pathname } = req.nextUrl;
 
-  const publicPaths = ["/login", "/register", "/activate", "/api/auth", "/api/health", "/api/app/login"];
+  const publicPaths = ["/login", "/register", "/activate", "/api/auth", "/api/health", "/api/app/login", "/api/calendar/"];
   const isPublic = publicPaths.some((p) => pathname.startsWith(p));
 
   // Die Handy-App hat keine Browser-Sitzung. Ihren Schluessel prueft jede
@@ -49,5 +49,6 @@ export const proxy = auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!_next|favicon.ico|.*\\..*).*)"],
+  // Nur echte Dateien aus public/ ausnehmen: Sonst liefe jede Adresse mit Punkt ohne diesen Schutz.
+  matcher: ["/((?!_next/|(?:favicon\\.ico|sw\\.js|apple-touch-icon\\.png|badge-96\\.png|icon-(?:maskable-)?\\d+\\.png|icon\\.svg|manifest\\.webmanifest)$).*)"],
 };

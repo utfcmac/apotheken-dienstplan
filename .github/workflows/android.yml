@@ -1,7 +1,9 @@
 # Baut und prueft die Android-App. Laeuft nur, wenn sich die App selbst aendert.
 name: Android-App
 on:
+  # Nur master: Auf dem eigenen Runner soll nicht jeder Zweig von selbst Code ausfuehren. Andere Zweige von Hand starten.
   push:
+    branches: [master]
     paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:

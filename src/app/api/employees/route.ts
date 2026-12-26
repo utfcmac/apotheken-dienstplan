@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { api, ApiError } from "@/lib/api";
+import { api, body, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { requireAccess, requireAdmin } from "@/lib/access";
 import { linkHash } from "@/lib/access-end";
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     if (status === "inactive") where.isActive = false;
     else if (status === "not_activated") { where.isActive = true; where.isActivated = false; }
     else if (status !== "all") where.isActive = true;
-    if (role && role !== "all") where.role = role.toUpperCase();
+    if (role && role !== "all") where.role = z.enum(["OWNER", "ADMIN", "MANAGER", "EMPLOYEE"]).parse(role.toUpperCase());
 
     const members = await db.organizationMember.findMany({
       where: {
@@ -76,9 +76,7 @@ export async function POST(request: NextRequest) {
   return api(async () => {
     const a = await requireAccess();
     requireAdmin(a);
-    let raw: unknown;
-    try { raw = await request.json(); } catch { throw new ApiError("Ungültige Anfrage."); }
-    const { employees } = createEmployeeSchema.parse(raw);
+    const { employees } = await body(request, createEmployeeSchema);
 
     const emails = employees.map((e) => e.email.toLowerCase());
     if (new Set(emails).size !== emails.length) throw new ApiError("E-Mail-Adressen sind doppelt angegeben.");
