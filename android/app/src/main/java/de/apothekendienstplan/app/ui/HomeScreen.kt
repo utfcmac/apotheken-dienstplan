@@ -106,7 +106,7 @@ fun HomeScreen(state: UiState.SignedIn, actions: Actions, now: LocalDateTime = L
         PullToRefreshBox(state.loading, actions.refresh, Modifier.fillMaxSize().padding(top = inner.calculateTopPadding())) {
             when (state.tab) {
                 Tab.SHIFTS -> ShiftsTab(state, actions, now, inner)
-                Tab.CLOCK -> if (state.hoursForm == null) ClockTab(state, actions, now.toLocalDate(), wallClock, inner) else HoursFormTab(state.hoursForm, actions, now.toLocalDate(), inner)
+                Tab.CLOCK -> if (state.hoursForm == null) ClockTab(state, actions, now.toLocalDate(), wallClock, inner) else HoursFormTab(state.hoursForm, actions, now.toLocalDate(), inner, state.start?.hours?.firstDay)
                 Tab.ABSENCES -> if (state.form == null) AbsencesTab(state, actions, now.toLocalDate(), inner) else AbsenceFormTab(state, state.form, actions, inner)
             }
         }

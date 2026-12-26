@@ -2,7 +2,7 @@
 import { db } from "./db";
 import { addDate, berlinDate, isoWeek, shiftRange, weekdayOf } from "./berlin";
 import { canStaff, type Access } from "./access";
-import { absencesOf, contractInclude, contractsOf, holidaySet, plainTarget, vacationDays } from "./balance";
+import { absencesOf, contractInclude, contractsOf, holidaySet, overlapNote, plainTarget, vacationDays } from "./balance";
 import { ApiError } from "./api";
 import { satisfies, type OpeningHours, type StaffingRuleInput } from "./checks";
 import { lastShiftDate } from "./planning";
@@ -82,14 +82,20 @@ export async function absenceImpact(a: Access, userId: string, from: string, to:
   const own = members.find((m) => m.userId === userId)!, contracts = contractsOf(own);
   const rows = await db.absence.findMany({
     where: { userId: { in: members.map((m) => m.userId) }, status: { in: ["APPROVED", "PENDING"] }, category: { organizationId: a.orgId }, dateFrom: { lte: new Date(to) }, dateTo: { gte: new Date(from) }, ...(excludeId ? { id: { not: excludeId } } : {}) },
-    select: { userId: true, dateFrom: true, dateTo: true, status: true },
+    select: { userId: true, dateFrom: true, dateTo: true, status: true, category: { select: { name: true, isVacation: true, usesBalance: true } } },
+    orderBy: { dateFrom: "asc" },
   });
   const blocked = periods.map((p) => ({ name: p.name, from: iso(p.dateFrom), to: iso(p.dateTo) }));
 
+  // Eigene Eintraege derselben Person, nur die gemeinsamen Tage.
+  const overlaps = rows.filter((r) => r.userId === userId).map((r) => ({
+    name: r.category.name, from: iso(r.dateFrom) < from ? from : iso(r.dateFrom), to: iso(r.dateTo) > to ? to : iso(r.dateTo), pending: r.status === "PENDING",
+    note: category && overlapNote(category, { ...r.category, approved: r.status === "APPROVED" }),
+  }));
+
   let vacation = null;
   if (!category || category.isVacation) {
-    const spans = ((await absencesOf(a.orgId, [userId])).get(userId) ?? []), excluded = excludeId ? await db.absence.findFirst({ where: { id: excludeId, userId } }) : null;
-    const others = excluded?.status === "APPROVED" ? spans.filter((s) => !(s.approved && s.from === iso(excluded.dateFrom) && s.to === iso(excluded.dateTo))) : spans;
+    const others = (await absencesOf(a.orgId, [userId], excludeId)).get(userId) ?? [];
     vacation = [...new Set([from, to].map((d) => Number(d.slice(0, 4))))].flatMap((year) => {
       const special = own.vacationYears.find((v) => v.year === year), entitled = special?.days ?? own.vacationDays;
       if (entitled === null) return [];
@@ -98,7 +104,7 @@ export async function absenceImpact(a: Access, userId: string, from: string, to:
       return [{ year, days: after - taken, before: total - taken, after: total - after }];
     });
   }
-  if (!decides) return { decides, blocked, vacation, shortages: [], others: [], shifts: [] };
+  if (!decides) return { decides, blocked, overlaps, vacation, shortages: [], others: [], shifts: [] };
 
   const [branches, shifts] = await Promise.all([
     db.branch.findMany({ where: { organizationId: a.orgId, isActive: true }, select: { openingHours: true, staffingRules: true } }),
@@ -108,7 +114,7 @@ export async function absenceImpact(a: Access, userId: string, from: string, to:
   const approved = rows.filter((r) => r.status === "APPROVED" && r.userId !== userId);
   const names = new Map(members.map((m) => [m.userId, m.user.firstName + " " + m.user.lastName]));
   return {
-    decides, blocked, vacation,
+    decides, blocked, overlaps, vacation,
     shortages: shortages(dates, userId, members.map((m) => ({ userId: m.userId, qualifications: m.qualifications, works: (d) => plainTarget(terms.get(m.userId)!, d) > 0 })), (u, d) => approved.some((r) => r.userId === u && iso(r.dateFrom) <= d && iso(r.dateTo) >= d), branches.map((b) => ({ opening: b.openingHours as OpeningHours, rules: b.staffingRules })), holidays),
     // Namen nur von Personen, deren Abwesenheiten man ohnehin sehen darf.
     others: rows.filter((r) => r.userId !== userId && canStaff(a, "MANAGE_ABSENCES", r.userId)).map((r) => ({ name: names.get(r.userId)!, from: iso(r.dateFrom), to: iso(r.dateTo), pending: r.status === "PENDING" })),

@@ -48,7 +48,7 @@ import java.time.ZoneOffset
 fun AbsencesTab(state: UiState.SignedIn, actions: Actions, today: LocalDate, inner: PaddingValues) {
     val data = state.absences
     TabList(inner) {
-        state.absencesProblem?.let { item("problem") { Problem(it, state.loading, onRefresh = actions.refresh) } }
+        state.absencesProblem?.let { item("problem") { Problem(it, state.loading, state.absencesLoadedAt.takeIf { data != null }, actions.refresh) } }
         if (data != null) {
             // Naechstes Jahr erst zeigen, wenn dort schon etwas geplant ist.
             items(data.vacation.filterIndexed { i, v -> i == 0 || v.taken + v.requested > 0 }, { "konto-" + it.year }) { Account(it) }
@@ -147,8 +147,11 @@ fun AbsenceFormTab(state: UiState.SignedIn, form: AbsenceForm, actions: Actions,
 
 @Composable
 private fun ImpactPanel(impact: Impact) {
-    if (impact.blocked.isEmpty() && impact.vacation.isNullOrEmpty()) return
+    if (impact.blocked.isEmpty() && impact.vacation.isNullOrEmpty() && impact.overlaps.isEmpty()) return
     Panel {
+        impact.overlaps.forEach {
+            Text("Überschneidet sich mit „${it.name}“ (${spanLabel(LocalDate.parse(it.from), LocalDate.parse(it.to))}, ${if (it.pending) "beantragt" else "genehmigt"})." + (it.note?.let { note -> " $note" } ?: ""))
+        }
         impact.vacation.orEmpty().forEach {
             Text("${days(it.days.toDouble())} Urlaub" + if (impact.vacation!!.size > 1) " in ${it.year}" else "")
             Text("Danach bleiben ${days(it.after)} für ${it.year}.", style = MaterialTheme.typography.bodyMedium, color = if (it.after < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { branchHolders, can, requireAccess } from "@/lib/access";
-import { assign, checkAssignment, notify, shiftInclude, shiftText } from "@/lib/planning";
+import { assign, checkAssignment, notify, shiftInclude, shiftText, SWAP_OFFERED } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
+import { shiftRange } from "@/lib/berlin";
+import { nowMinutes } from "@/lib/replacement";
 import { sprungziel } from "@/lib/sprungziele";
 
 type Context = { params: Promise<{ id: string }> };
@@ -64,10 +66,15 @@ export async function DELETE(_request: Request, context: Context) {
     const a = await requireAccess();
     const { id } = await context.params;
     const branchId = await serial(async tx => {
-      const r = await tx.modRequest.findFirst({ where: { id, shift: { schedule: { organizationId: a.orgId } } }, include: { shift: { include: { schedule: true } } } });
+      const r = await tx.modRequest.findFirst({ where: { id, shift: { schedule: { organizationId: a.orgId } } }, include: { shift: { include: shiftInclude } } });
       if (!r || (r.userId !== a.userId && !can(a, "HANDLE_REQUESTS", r.shift.schedule.branchId))) throw new ApiError("Antrag nicht gefunden.", 404);
       if (r.state !== "OPEN") throw new ApiError(r.kind === "SWAP" ? "Über dieses Angebot wurde schon entschieden." : "Über diese Anfrage wurde schon entschieden.", 409);
       await tx.modRequest.delete({ where: { id } });
+      if (r.kind === "SWAP" && !r.shift.deletedAt && shiftRange(r.shift).start > nowMinutes()) {
+        const told = await tx.messageRecipient.findMany({ where: { message: { organizationId: a.orgId, subject: SWAP_OFFERED, link: sprungziel.antrag(id) } }, select: { userId: true } });
+        const affected = [...told.map((t) => t.userId), ...(r.targetUserId ? [r.targetUserId] : [])];
+        await notify(tx, a.orgId, a.userId, affected, "Tauschangebot zurückgezogen", shiftText(r.shift) + " ist nicht mehr zu übernehmen.", r.shiftId, { link: sprungziel.woche(r.shift.schedule, shiftRange(r.shift).date) });
+      }
       return r.shift.schedule.branchId;
     });
     emitToBranch(a.orgId, branchId, "booking:changed", [a.userId]);

@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { api, body, serial, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { branchHolders, branchIds, can, requireAccess, type Access } from "@/lib/access";
-import { assignmentProblems, checkAssignment, loadAssignmentData, notify, shiftInclude, shiftText, shiftView, type ShiftWithRelations } from "@/lib/planning";
+import { assignmentProblems, checkAssignment, loadAssignmentData, notify, shiftInclude, shiftText, shiftView, SWAP_OFFERED, type ShiftWithRelations } from "@/lib/planning";
 import { emitToBranch } from "@/lib/emit";
 import { shiftRange } from "@/lib/berlin";
 import { nowMinutes } from "@/lib/replacement";
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
       await notify(tx, a.orgId, a.userId, deciders, "Neuer Schichtantrag", data.kind === "SWAP" ? "Zum Tausch angeboten: " + shiftText(shift) + "." : "Angefragt wurde die offene Schicht " + shiftText(shift) + ".", shift.id, out);
       if (data.kind !== "SWAP") return { record, branchId };
       const able = await swapTakers(tx, a, shift);
-      await notify(tx, a.orgId, a.userId, able.filter((id) => !deciders.includes(id)), "Schicht zu übernehmen", "Zum Tausch angeboten: " + shiftText(shift) + ". Wenn du sie übernehmen möchtest: im Browser auf der Startseite unter „Anträge und Schichttausch“.", shift.id, out);
+      await notify(tx, a.orgId, a.userId, able.filter((id) => !deciders.includes(id)), SWAP_OFFERED, "Zum Tausch angeboten: " + shiftText(shift) + ". Wenn du sie übernehmen möchtest: im Browser auf der Startseite unter „Anträge und Schichttausch“.", shift.id, out);
       return { record, branchId, informed: able.length };
     });
     emitToBranch(a.orgId, result.branchId, "booking:changed", [a.userId]);

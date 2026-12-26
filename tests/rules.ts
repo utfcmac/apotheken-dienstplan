@@ -77,6 +77,10 @@ export async function ruleTests() {
   ok(dailyTarget(base, [], newYear, "2027-01-01") === 0 && dailyTarget(base, [vacation], newYear, "2027-01-04") === 0, "holidays and vacation have no target hours");
   ok(dailyTarget(base, [{ ...vacation, isVacation: false, usesBalance: true }], newYear, "2027-01-04") === 480, "time off in lieu keeps the target and lowers the balance");
   ok(vacationDays(base, [vacation, vacation], newYear, 2027, true) === 2 && vacationDays(base, [vacation], newYear, 2026, true) === 2, "vacation counts working days once, split by year, without holidays");
+  const ill: AbsenceSpan = { ...vacation, from: "2027-01-04", to: "2027-01-04", isVacation: false };
+  ok(vacationDays(base, [vacation, ill], newYear, 2027, true) === 1 && vacationDays(base, [ill, vacation], newYear, 2026, true) === 2, "days already approved as sick do not use up vacation");
+  ok(vacationDays(base, [vacation, { ...ill, approved: false }], newYear, 2027, true) === 2 && vacationDays(base, [{ ...vacation, approved: false }, ill], newYear, 2027, false) === 1, "only approved sick days count, also against requested vacation");
+  ok(vacationDays(base, [vacation, { ...ill, usesBalance: true }], newYear, 2027, true) === 2, "time off in lieu does not make vacation free of charge");
 
   // --- Eingaben ---
   ok(!staffingRuleInput.safeParse({ qualification: null, minCount: 1, days: [1], timeFrom: "08:00" }).success, "rule with only a start time is rejected");

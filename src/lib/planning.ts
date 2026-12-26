@@ -141,6 +141,9 @@ export async function notify(tx: Tx, organizationId: string, senderId: string, r
   return ids;
 }
 
+/** Betreff an alle, die eine angebotene Schicht uebernehmen koennten; beim Zurueckziehen findet er sie wieder. */
+export const SWAP_OFFERED = "Schicht zu übernehmen";
+
 /** Wer beim Besetzen zur Auswahl steht: Admins alle, Manager nur zugeordnete Personen mit "Einplanen". */
 export function assignableUserIds(a: Access): string[] | null {
   if (a.isAdmin) return null;

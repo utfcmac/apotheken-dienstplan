@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { dateLabel, ErrorMessage, json, useAction } from "./client";
 
 type Entry = { id: string; date: string; minutes: number; reason: string; status: "PENDING" | "APPROVED" | "DECLINED" };
-type Own = { enabled: boolean; direct: boolean; entries: (Entry & { canDecide: boolean; canWithdraw: boolean })[] };
+type Own = { enabled: boolean; start: string; direct: boolean; entries: (Entry & { canDecide: boolean; canWithdraw: boolean })[] };
 type Pending = { enabled: boolean; entries: (Entry & { user: { firstName: string; lastName: string } })[] };
 
 const STATUS = { PENDING: "Wartet auf Genehmigung", APPROVED: "Genehmigt", DECLINED: "Abgelehnt" };
@@ -39,6 +39,7 @@ export function HourEntries({ memberId, className }: { memberId: string; classNa
     const f = new FormData(e.currentTarget), minutes = Number(f.get("hours") || 0) * 60 + Number(f.get("minutes") || 0);
     action.mutateAsync({ url: "/api/balance-entries", data: { memberId, date: f.get("date"), minutes: f.get("kind") === "minus" ? -minutes : minutes, reason: f.get("reason") }, message: data.direct ? "Stunden eingetragen" : "Meldung gesendet" }).then(() => setOpen(false)).catch(() => {});
   };
+  const early = data.start > berlinDate();
   const shown = all || data.entries.slice(5).some((e) => marke === "stunden-" + e.id) ? data.entries : data.entries.slice(0, 5);
   return (
     <div className={cn("space-y-3 p-4 text-sm", className)}>
@@ -46,13 +47,14 @@ export function HourEntries({ memberId, className }: { memberId: string; classNa
         <div><h3 className="text-[14px] font-semibold tracking-[-0.02em]">Über- und Minusstunden</h3><p className="text-[12.5px] text-muted-foreground">{data.direct ? "Einträge ändern das Stundenkonto sofort." : "Zählen für das Stundenkonto, sobald sie genehmigt sind."}</p></div>
         <Button size="sm" variant="outline" onClick={() => setOpen(!open)}>{open ? "Abbrechen" : data.direct ? "Stunden eintragen" : "Stundenabweichung melden"}</Button>
       </div>
-      {open && (
+      {open && early && <p>Das Stundenkonto beginnt erst am {fullDate(data.start)}.</p>}
+      {open && !early && (
         <Card className="p-4"><form className="grid gap-4 sm:grid-cols-2" onSubmit={save}>
           <fieldset className="flex flex-wrap gap-x-5 gap-y-2 sm:col-span-2"><legend className="sr-only">Art</legend>
             <label className="flex items-center gap-2"><input type="radio" name="kind" value="plus" defaultChecked />Länger gearbeitet</label>
             <label className="flex items-center gap-2"><input type="radio" name="kind" value="minus" />{data.direct ? "Kürzer gearbeitet oder ausgezahlt" : "Kürzer gearbeitet"}</label>
           </fieldset>
-          <label>Tag<Input name="date" type="date" defaultValue={berlinDate()} max={berlinDate()} required /></label>
+          <label>Tag<Input name="date" type="date" defaultValue={berlinDate()} min={data.start} max={berlinDate()} required /></label>
           <div className="grid grid-cols-2 gap-3"><label>Stunden<Input name="hours" type="number" inputMode="numeric" min={0} max={data.direct ? 1000 : 24} defaultValue={0} required /></label><label>Minuten<Input name="minutes" type="number" inputMode="numeric" min={0} max={59} defaultValue={0} required /></label></div>
           <label className="sm:col-span-2">Grund<Input name="reason" minLength={3} maxLength={500} placeholder="z. B. Lieferung kam später" required /></label>
           <div><Button disabled={action.isPending}>{data.direct ? "Eintragen" : "Zur Genehmigung senden"}</Button></div>

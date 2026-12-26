@@ -21,6 +21,7 @@ interface Vault {
     companion object {
         const val SESSION = "session"
         const val PLAN = "plan"
+        const val ABSENCES = "abwesenheiten"
         const val PUSH = "push"
         /** Die Frage nach Benachrichtigungen wurde weggetippt. */
         const val PUSH_LATER = "push-spaeter"

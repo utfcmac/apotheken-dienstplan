@@ -274,6 +274,22 @@ class ModelTest {
         assertTrue(seen.any { it.startsWith("DELETE /api/absences/a1") })
     }
 
+    @Test fun absencesStayReadableWithoutNetwork() = runBlocking {
+        val model = everyday()
+        model.show(Tab.ABSENCES)
+        model.await<UiState.SignedIn> { it.absences != null }
+        withTimeout(5000) { while (vault.data[Vault.ABSENCES] == null || vault.data[Vault.PLAN] == null) kotlinx.coroutines.delay(20) }
+        web.close()
+        val restarted = model()
+        restarted.show(Tab.ABSENCES)
+        val state = restarted.await<UiState.SignedIn> { it.absencesProblem != null }
+        assertEquals("a1", state.absences!!.absences.single().id)
+        assertTrue(state.absencesLoadedAt > 0)
+        restarted.logout()
+        restarted.await<UiState.SignedOut> { !it.busy }
+        assertTrue(vault.data.isEmpty())
+    }
+
     @Test fun notificationsOnAndOff() = runBlocking {
         push = """{"projectId":"p","appId":"1:2:android:3","apiKey":"k","senderId":"2"}"""
         val model = everyday()

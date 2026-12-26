@@ -70,7 +70,7 @@ export async function hoursTests(t: TestContext) {
   check(self.status === "PENDING", "managers never approve their own hours");
   await report({ date: berlinDate(), minutes: 45, reason: "Heute länger" });
   const phone = (await app()).hours;
-  check(phone.balanceMinutes === before + 30 && phone.entries.length === 4 && phone.entries[0].minutes === 45 && phone.entries[0].status === "PENDING", "app shows account and reports");
+  check(phone.start === start && phone.balanceMinutes === before + 30 && phone.entries.length === 4 && phone.entries[0].minutes === 45 && phone.entries[0].status === "PENDING", "app shows account and reports");
   check((await own.request("/api/messages").then(JSON.stringify)).includes(german), "messages name the day");
 
   await source("RECORDED");

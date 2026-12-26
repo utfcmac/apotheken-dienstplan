@@ -123,7 +123,7 @@ async function everyday(t: TestContext, call: (path: string, method: string, tok
   check((await browser.request("/api/me/notifications")).push === false, "a renewed address does not switch notifications on");
   check((await call("/api/app/push", "PUT", clara, { token: address, key, enable: true })).status === 200 && (await browser.request("/api/me/notifications")).push === true, "notifications can be switched on in the app");
   check(!JSON.stringify([await browser.request("/api/me/phones"), await browser.request("/api/me/notifications")]).includes(key), "push keys are never shown again");
-  check((await call("/api/me/notifications", "POST", clara, { test: true })).data.reached === 1 && pushes(address).some((p) => open(p.message.data.n, key).title === "Es klappt"), "test message reaches the phone");
+  check((await call("/api/me/notifications", "POST", clara, { test: true })).data.reached === 1 && pushes(address).some((p) => open(p.message.data.n, key).title === "Es klappt" && open(p.message.data.n, key).link === "/dashboard?probe=1"), "test message reaches the phone");
 
   // Einspringen
   const week = isoWeek(addDate(berlinDate(), 21)), monday = weekDate(week.year, week.weekNumber);

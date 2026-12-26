@@ -59,8 +59,11 @@ private val SCREENS = listOf("/dashboard", "/schedule/employee", "/employees/abs
 /** Diese Ziele zeigt die App selbst, alles andere oeffnet der Browser. */
 fun opensInApp(link: String) = !link.startsWith("/") || (SCREENS.any(link::startsWith) && BROWSER_ONLY.none(link::startsWith))
 
+/** Adresse der Probenachricht. Sie steht nicht unter den Neuigkeiten und soll zeigen, dass Benachrichtigungen ankommen. */
+const val PROBE = "/dashboard?probe=1"
+
 /** Zeigt die offene App das Neue schon selbst, waere die Benachrichtigung doppelt. Was in den Browser fuehrt, bleibt zum Antippen. */
-fun belongsInBar(link: String, appAnnounces: Boolean) = !(appAnnounces && opensInApp(link))
+fun belongsInBar(link: String, appAnnounces: Boolean) = link == PROBE || !(appAnnounces && opensInApp(link))
 
 /** Wer die App oeffnet, sieht diese Neuigkeiten dort. Sonst bliebe die Zahl am App-Symbol stehen. Nachrichten fuer den Browser bleiben. */
 fun clearSeenNews(context: Context) {

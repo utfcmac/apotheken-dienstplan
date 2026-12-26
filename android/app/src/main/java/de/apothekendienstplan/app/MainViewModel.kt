@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import de.apothekendienstplan.app.data.Absences
 import de.apothekendienstplan.app.data.AppJson
 import de.apothekendienstplan.app.data.Cached
+import de.apothekendienstplan.app.data.CachedAbsences
 import de.apothekendienstplan.app.data.Impact
 import de.apothekendienstplan.app.data.NewsItem
 import de.apothekendienstplan.app.data.Server
@@ -59,6 +60,7 @@ sealed interface UiState {
         /** Laufende Aktionen: Kennung der Schicht, der Anfrage oder des Antrags, [swap], [CLOCK] oder [PUSH]. */
         val busy: Set<String> = emptySet(),
         val absences: Absences? = null,
+        val absencesLoadedAt: Long = 0,
         val absencesProblem: String? = null,
         val form: AbsenceForm? = null,
         val hoursForm: HoursForm? = null,
@@ -105,11 +107,11 @@ class MainViewModel(
 
     init {
         viewModelScope.launch {
-            val (saved, cached) = withContext(io) { vault.load<Session>(Vault.SESSION) to vault.load<Cached>(Vault.PLAN) }
+            val (saved, cached, away) = withContext(io) { Triple(vault.load<Session>(Vault.SESSION), vault.load<Cached>(Vault.PLAN), vault.load<CachedAbsences>(Vault.ABSENCES)) }
             session = saved
             if (saved == null) mutable.value = UiState.SignedOut()
             else {
-                mutable.value = UiState.SignedIn(cached?.start, cached?.loadedAt ?: 0, tab = wanted)
+                mutable.value = UiState.SignedIn(cached?.start, cached?.loadedAt ?: 0, tab = wanted, absences = away?.absences, absencesLoadedAt = away?.loadedAt ?: 0)
                 refresh()
                 if (wanted == Tab.ABSENCES) loadAbsences()
             }
@@ -260,8 +262,10 @@ class MainViewModel(
     /** Den geaenderten Plan gleich sichern: Ohne Netz zeigt die App beim naechsten Oeffnen sonst den alten Stand. */
     private suspend fun keepPlan(active: Session) {
         val current = mutable.value as? UiState.SignedIn ?: return
-        val start = current.start ?: return
-        withContext(io) { vault.write(Vault.PLAN, AppJson.encodeToString(Cached(start, current.loadedAt))) }
+        withContext(io) {
+            current.start?.let { vault.write(Vault.PLAN, AppJson.encodeToString(Cached(it, current.loadedAt))) }
+            current.absences?.let { vault.write(Vault.ABSENCES, AppJson.encodeToString(CachedAbsences(it, current.absencesLoadedAt))) }
+        }
         if (session !== active) withContext(io) { vault.clear() }
     }
 
@@ -312,7 +316,11 @@ class MainViewModel(
         loadingAbsences = viewModelScope.launch {
             try {
                 val absences = server.absences(active)
-                if (session === active) signedIn { it.copy(absences = absences, absencesProblem = null) }
+                if (session !== active) return@launch
+                val now = clock()
+                signedIn { it.copy(absences = absences, absencesLoadedAt = now, absencesProblem = null) }
+                withContext(io) { vault.write(Vault.ABSENCES, AppJson.encodeToString(CachedAbsences(absences, now))) }
+                if (session !== active) withContext(io) { vault.clear() }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 if (session === active && !expired(error) && !quiet) signedIn { it.copy(absencesProblem = explain(error)) }

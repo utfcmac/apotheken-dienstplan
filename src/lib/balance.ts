@@ -27,13 +27,19 @@ export function dailyTarget(contracts: Contract[], absences: AbsenceSpan[], holi
   if (holidays.has(date) || absences.some((x) => x.approved && !x.usesBalance && x.from <= date && x.to >= date)) return 0;
   return plainTarget(contracts, date);
 }
-/** Urlaubstage eines Jahres: nur vereinbarte Arbeitstage, keine Feiertage, jeder Tag einmal. */
+/** Krank, Fortbildung und Aehnliches: Der Tag ist schon frei und kostet weder Urlaub noch Stunden. */
+const freesDay = (x: Pick<AbsenceSpan, "isVacation" | "usesBalance">) => !x.isVacation && !x.usesBalance;
+/**
+ * Urlaubstage eines Jahres: nur vereinbarte Arbeitstage, keine Feiertage, jeder
+ * Tag einmal. Wer an einem Tag schon genehmigt anders fehlt, etwa krank,
+ * verbraucht dafuer keinen Urlaub.
+ */
 export function vacationDays(contracts: Contract[], absences: AbsenceSpan[], holidays: Set<string>, year: number, approved: boolean): number {
-  const days = new Set<string>();
+  const days = new Set<string>(), free = absences.filter((x) => x.approved && freesDay(x));
   const first = year + "-01-01", last = year + "-12-31";
   for (const x of absences) {
     if (!x.isVacation || x.approved !== approved) continue;
-    for (let d = x.from < first ? first : x.from; d <= x.to && d <= last; d = addDate(d, 1)) if (!holidays.has(d) && plainTarget(contracts, d) > 0) days.add(d);
+    for (let d = x.from < first ? first : x.from; d <= x.to && d <= last; d = addDate(d, 1)) if (!holidays.has(d) && plainTarget(contracts, d) > 0 && !free.some((f) => f.from <= d && f.to >= d)) days.add(d);
   }
   return days.size;
 }
@@ -53,9 +59,17 @@ export async function holidaySet(orgId: string): Promise<Set<string>> {
   return new Set((await db.holiday.findMany({ where: { organizationId: orgId }, select: { date: true } })).map((h) => iso(h.date)));
 }
 
-export async function absencesOf(orgId: string, userIds: string[]): Promise<Map<string, AbsenceSpan[]>> {
+/** Was ein Eintrag mit dem Urlaub des neuen macht, wenn beide denselben Tag betreffen. */
+export function overlapNote(planned: Pick<AbsenceSpan, "isVacation" | "usesBalance">, existing: Pick<AbsenceSpan, "isVacation" | "usesBalance" | "approved">): string | null {
+  if (planned.isVacation && existing.isVacation) return "Zählt nur einmal als Urlaub.";
+  if (planned.isVacation && freesDay(existing)) return existing.approved ? "Zählt nicht als Urlaub." : "Wird das genehmigt, zählt es nicht als Urlaub.";
+  if (existing.isVacation && freesDay(planned)) return "Zählt dann nicht mehr als Urlaub.";
+  return null;
+}
+
+export async function absencesOf(orgId: string, userIds: string[], excludeId?: string): Promise<Map<string, AbsenceSpan[]>> {
   const rows = await db.absence.findMany({
-    where: { userId: { in: userIds }, status: { in: ["APPROVED", "PENDING"] }, category: { organizationId: orgId } },
+    where: { userId: { in: userIds }, status: { in: ["APPROVED", "PENDING"] }, category: { organizationId: orgId }, ...(excludeId ? { id: { not: excludeId } } : {}) },
     select: { userId: true, dateFrom: true, dateTo: true, status: true, category: { select: { usesBalance: true, isVacation: true } } },
   });
   const map = new Map<string, AbsenceSpan[]>(userIds.map((id) => [id, []]));

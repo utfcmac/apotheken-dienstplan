@@ -215,13 +215,32 @@ class ScreenTest {
         show(UiState.SignedIn(start, loaded, tab = Tab.CLOCK, hoursForm = HoursForm(problem = "Genau das ist schon eingetragen.")), actions = Actions(sendHours = { a, b, c -> sent += listOf(a, b, c) }))
         compose.onNodeWithText("Meldung senden").performScrollTo().performClick()
         assertEquals(0, sent.size)
+        compose.onNodeWithText("Bitte Stunden oder Minuten eintragen.").assertExists()
         compose.onNodeWithText("Kürzer gearbeitet").performScrollTo().performClick()
         compose.onNodeWithText("Stunden").performTextInput("1")
         compose.onNodeWithText("Minuten").performTextInput("30")
-        compose.onNodeWithText("Grund").performTextInput("Arzttermin")
+        compose.onNodeWithText("Grund").performTextInput("Ar")
+        compose.onNodeWithText("Bitte einen Grund mit mindestens 3 Zeichen eintragen.").assertExists()
+        compose.onNodeWithText("Grund").performTextInput("zttermin")
+        compose.onNodeWithText("Bitte einen Grund", substring = true).assertDoesNotExist()
         picture("stunden-melden")
         compose.onNodeWithText("Meldung senden").performScrollTo().performClick()
         assertEquals(listOf(listOf<Any>(now.toLocalDate(), -90, "Arzttermin")), sent)
+    }
+
+    @Test fun hoursBeforeTheAccountStartsAreNotSent() {
+        val sent = mutableListOf<Int>()
+        show(UiState.SignedIn(start.copy(hours = Hours(start = "2027-01-11")), loaded, tab = Tab.CLOCK, hoursForm = HoursForm()), actions = Actions(sendHours = { _, b, _ -> sent += b }))
+        compose.onNodeWithText("Stunden").performTextInput("25")
+        compose.onNodeWithText("Grund").performTextInput("Inventur")
+        compose.onNodeWithText("Das Stundenkonto beginnt erst am 11.01.2027.").assertExists()
+        compose.onNodeWithText("Meldung senden").performScrollTo().performClick()
+        assertEquals(0, sent.size)
+    }
+
+    @Test fun approvalForTodaySaysWhenItCounts() {
+        show(UiState.SignedIn(start.copy(hours = Hours(0, "2027-01-03", listOf(HourEntry("h9", "2027-01-04", 30, "Lieferung", "APPROVED")))), loaded, tab = Tab.CLOCK))
+        compose.onNodeWithText("Zählt ab morgen für das Stundenkonto.").assertExists()
     }
 
     @Test fun forgottenClockIsPointedOut() {
@@ -264,11 +283,12 @@ class ScreenTest {
 
     @Test fun absenceForm() {
         var sent = listOf<Any>()
-        val impact = Impact(listOf(Impact.Blocked("Inventur", "2027-03-02", "2027-03-02")), listOf(Impact.Cost(2027, 5, 20.5)))
+        val impact = Impact(listOf(Impact.Blocked("Inventur", "2027-03-02", "2027-03-02")), listOf(Impact.Cost(2027, 5, 20.5)), listOf(Impact.Overlap("Krank", "2027-03-01", "2027-03-01", note = "Zählt nicht als Urlaub.")))
         val state = UiState.SignedIn(start, loaded, tab = Tab.ABSENCES, absences = absences, form = AbsenceForm(impact))
         val from = java.time.LocalDate.parse("2027-03-01")
         compose.setContent { DienstplanTheme(false) { androidx.compose.material3.Surface { de.apothekendienstplan.app.ui.AbsenceFormTab(state, state.form!!, Actions(sendForm = { a, b, c, d -> sent = listOf(a, b, c, d) }), androidx.compose.foundation.layout.PaddingValues(), from to from.plusDays(4)) } } }
         compose.onNodeWithText("Danach bleiben 20,5 Tage für 2027.").assertIsDisplayed()
+        compose.onNodeWithText("Überschneidet sich mit „Krank“ (01.03.2027, genehmigt). Zählt nicht als Urlaub.").assertIsDisplayed()
         compose.onNodeWithText("Fortbildung").performClick()
         compose.onNodeWithText("Anmerkung (freiwillig)").performTextInput("Kongress")
         picture("antrag")

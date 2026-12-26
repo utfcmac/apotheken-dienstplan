@@ -7,6 +7,7 @@ import { ErrorMessage, json } from "@/components/workforce/client";
 type Impact = {
   decides: boolean;
   blocked: { name: string; from: string; to: string }[];
+  overlaps: { name: string; from: string; to: string; pending: boolean; note: string | null }[];
   vacation: { year: number; days: number; before: number; after: number }[] | null;
   shortages: { label: string; need: number; left: number; from: string; to: string; days: number }[];
   others: { name: string; from: string; to: string; pending: boolean }[];
@@ -30,6 +31,7 @@ export function AbsenceImpact({ userId, from, to, categoryId, excludeId }: { use
       {d.shortages.map((s, i) => s.left < s.need
         ? <li key={i} className={row}><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" /><span><strong>{s.label}:</strong> {s.left === 0 ? "niemand mehr da" : `nur noch ${s.left} da`}, gebraucht {s.need === 1 ? "wird 1" : `werden ${s.need}`} ({span(s.from, s.to)})</span></li>
         : <li key={i} className={row}><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" /><span><strong>{s.label}:</strong> genau {s.left} übrig, es darf niemand mehr ausfallen ({span(s.from, s.to)})</span></li>)}
+      {d.overlaps.map((o, i) => <li key={i} className={row}><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" /><span>Überschneidet sich mit „{o.name}“ ({span(o.from, o.to)}, {o.pending ? "beantragt" : "genehmigt"}).{o.note ? " " + o.note : ""}</span></li>)}
       {d.shifts.length > 0 && <li className={row}><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" /><span>Schon eingeteilt am {d.shifts.slice(0, 6).map((s) => day(s.date)).join(", ")}{d.shifts.length > 6 ? ` und ${d.shifts.length - 6} weitere` : ""} – dafür braucht es Ersatz.</span></li>}
       {d.blocked.map((b, i) => <li key={i} className={row}><CalendarOff className="mt-0.5 size-3.5 shrink-0 text-warn" /><span>Urlaubssperre „{b.name}“ ({span(b.from, b.to)})</span></li>)}
       {d.others.length > 0 && <li className={row}><Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span>Ebenfalls weg: {d.others.map((o) => `${o.name} (${span(o.from, o.to)}${o.pending ? ", beantragt" : ""})`).join(", ")}</span></li>}

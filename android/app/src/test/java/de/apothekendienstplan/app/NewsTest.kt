@@ -30,6 +30,9 @@ class NewsTest {
         assertFalse(belongsInBar("/time#stunden-1", appAnnounces = true))
         assertTrue(belongsInBar("/time#stunden-1", appAnnounces = false))
         assertTrue(belongsInBar("/dashboard#antrag-1", appAnnounces = true))
+        // Die Probe steht nicht unter den Neuigkeiten.
+        assertTrue(belongsInBar("/dashboard?probe=1", appAnnounces = true))
+        assertTrue(opensInApp("/dashboard?probe=1"))
     }
 
     @Test fun openingTheAppClearsOnlyWhatItShowsItself() {

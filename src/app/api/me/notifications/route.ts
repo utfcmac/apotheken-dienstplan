@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { isPushEndpoint, mailEnabled, pushTo, vapidKeys } from "@/lib/delivery";
 
 const MAX_DEVICES = 10;
+/** An dieser Adresse erkennt die App die Probe und zeigt sie auch, wenn sie gerade offen ist. */
+const PROBE = "/dashboard?probe=1";
 
 export async function GET() {
   return api(async () => {
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
       z.object({ test: z.literal(true) }),
       z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: key, auth: key }), label: z.string().max(100).default("") }),
     ]));
-    if ("test" in data) return { reached: await pushTo(user.id, { title: "Es klappt", text: "Benachrichtigungen vom Dienstplan kommen auf diesem Gerät an.", link: "/dashboard" }) };
+    if ("test" in data) return { reached: await pushTo(user.id, { title: "Es klappt", text: "Benachrichtigungen vom Dienstplan kommen auf diesem Gerät an.", link: PROBE }) };
     if (!isPushEndpoint(data.endpoint)) throw new ApiError("Dieser Browser wird für Benachrichtigungen nicht unterstützt.");
     const values = { userId: user.id, p256dh: data.keys.p256dh, auth: data.keys.auth, label: data.label };
     // Meldet sich auf demselben Geraet jemand anderes an, wechselt es die Person.

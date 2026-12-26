@@ -86,10 +86,12 @@ data class VacationYear(val year: Int, val total: Double, val taken: Int = 0, va
 @Serializable
 data class Absences(val categories: List<Category> = emptyList(), val absences: List<Absence> = emptyList(), val vacation: List<VacationYear> = emptyList())
 
-/** Was ein geplanter Antrag bedeutet: Urlaubssperren und Resturlaub. */
+/** Was ein geplanter Antrag bedeutet: Urlaubssperren, Resturlaub und eigene Eintraege in derselben Zeit. */
 @Serializable
-data class Impact(val blocked: List<Blocked> = emptyList(), val vacation: List<Cost>? = null) {
+data class Impact(val blocked: List<Blocked> = emptyList(), val vacation: List<Cost>? = null, val overlaps: List<Overlap> = emptyList()) {
     @Serializable data class Blocked(val name: String, val from: String, val to: String)
+    /** Nur die gemeinsamen Tage. [note]: was das fuer den Urlaub heisst. */
+    @Serializable data class Overlap(val name: String, val from: String, val to: String, val pending: Boolean = false, val note: String? = null)
     @Serializable data class Cost(val year: Int, val days: Int, val after: Double)
 }
 
@@ -99,9 +101,11 @@ data class HourEntry(val id: String, val date: String, val minutes: Int, val rea
     val day: LocalDate get() = LocalDate.parse(date)
 }
 
-/** Stundenkonto in Betrieben, bei denen der Dienstplan als geleistet gilt. */
+/** Stundenkonto in Betrieben, bei denen der Dienstplan als geleistet gilt. Vor [start] zaehlt nichts; ein aelterer Server nennt ihn nicht. */
 @Serializable
-data class Hours(val balanceMinutes: Int? = null, val until: String? = null, val entries: List<HourEntry> = emptyList())
+data class Hours(val balanceMinutes: Int? = null, val until: String? = null, val entries: List<HourEntry> = emptyList(), val start: String? = null) {
+    val firstDay: LocalDate? get() = start?.let(LocalDate::parse)
+}
 
 /** Ungelesene Nachricht. [at] ist ein Zeitpunkt in UTC, der sich als Text vergleichen laesst. */
 @Serializable
@@ -141,3 +145,7 @@ data class Session(val server: String, val token: String)
 /** Zuletzt geladener Plan mit Zeitpunkt. */
 @Serializable
 data class Cached(val start: Start, val loadedAt: Long)
+
+/** Zuletzt geladene Abwesenheiten mit Zeitpunkt. */
+@Serializable
+data class CachedAbsences(val absences: Absences, val loadedAt: Long)

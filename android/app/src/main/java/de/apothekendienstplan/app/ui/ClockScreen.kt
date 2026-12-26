@@ -47,7 +47,7 @@ fun ClockTab(state: UiState.SignedIn, actions: Actions, today: LocalDate, wallCl
                 }
             }
         }
-        if (hours != null) entryItems(hours, state.busy, actions)
+        if (hours != null) entryItems(hours, state.busy, actions, today)
     }
 }
 

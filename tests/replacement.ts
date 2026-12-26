@@ -64,6 +64,19 @@ export async function replacementTests(t: TestContext) {
   await impact(stranger, "apoA", day(1), day(5), 404);
   await impact(admin, "apoA", day(5), day(1), 400);
 
+  // Urlaub auf einem Kranktag und umgekehrt
+  const ill = (await admin.request("/api/absences", "POST", { userId: users.apoA.id, categoryId: sick.id, dateFrom: day(4), dateTo: day(4), status: "APPROVED" }, 201)).absence;
+  const overIll = await impact(a, "apoA", day(3), day(5), 200, "&categoryId=" + holiday.id);
+  check(overIll.vacation[0].days === 2 && overIll.overlaps.length === 1 && overIll.overlaps[0].from === day(4) && !overIll.overlaps[0].pending && overIll.overlaps[0].note === "Zählt nicht als Urlaub.", "vacation over a sick day names it and does not charge it");
+  const trip = (await admin.request("/api/absences", "POST", { userId: users.apoA.id, categoryId: holiday.id, dateFrom: day(3), dateTo: day(5), status: "APPROVED" }, 201)).absence;
+  const taken = async () => (await a.request("/api/employees/" + users.apoA.memberId + "/account?year=" + day(3).slice(0, 4))).vacation.taken;
+  const during = await taken(), again = await impact(admin, "apoA", day(3), day(5), 200, `&categoryId=${holiday.id}&excludeId=${trip.id}`);
+  check(again.vacation[0].days === 2 && again.overlaps.length === 1, "an entry does not overlap with itself");
+  check((await impact(admin, "apoA", day(5), day(5), 200, "&categoryId=" + sick.id)).overlaps[0].note === "Zählt dann nicht mehr als Urlaub.", "sick leave during vacation says that the day is given back");
+  await admin.request("/api/absences/" + ill.id, "DELETE");
+  check(during === 2 && await taken() === 3, "vacation account follows sick days");
+  await admin.request("/api/absences/" + trip.id, "DELETE");
+
   // Ferien-Import und Jahresuebersicht
   const ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Winterferien\r\nDTSTART;VALUE=DATE:" + monday.slice(0, 4) + "0201\r\nDTEND;VALUE=DATE:" + monday.slice(0, 4) + "0206\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
   check((await admin.request("/api/periods", "POST", { ics })).created === 1 && (await admin.request("/api/periods", "POST", { ics })).created === 0, "school holidays import once");
@@ -254,6 +267,8 @@ export async function replacementTests(t: TestContext) {
     check(offered.swap.id === swap.id && !offered.swap.taken && !offered.canSwap, "the own plan shows the open swap offer");
     await c.request("/api/mod-requests/" + swap.id, "DELETE");
     check((await ownOf(wide.id)).swap === null, "a swap offer can be withdrawn");
+    const gone = async (s: typeof admin) => (await s.request("/api/messages")).messages.filter((m: any) => m.subject === "Tauschangebot zurückgezogen");
+    check((await gone(b)).length === 1 && !(await gone(pka)).length && !(await gone(c)).length && !/Clara|Nelke/.test((await gone(b))[0].body), "those who were asked learn that the offer is gone");
     const late2 = (await c.request("/api/mod-requests", "POST", { shiftId: wide.id, kind: "SWAP" })).request;
     await admin.request("/api/mod-requests/" + late2.id, "PATCH", { state: "DECLINED" });
     check(/schon entschieden/.test((await c.request("/api/mod-requests/" + late2.id, "DELETE", undefined, 409)).error), "a decided offer says that it is decided");

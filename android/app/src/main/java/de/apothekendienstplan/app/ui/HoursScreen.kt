@@ -63,18 +63,20 @@ fun LazyListScope.balanceItem(hours: Hours, actions: Actions) {
 }
 
 /** Eigene Meldungen, unter der Stempeluhr, damit diese auch bei vielen Meldungen sichtbar bleibt. */
-fun LazyListScope.entryItems(hours: Hours, busy: Set<String>, actions: Actions) {
-    items(hours.entries, { "stunden-" + it.id }) { entry -> EntryCard(entry, entry.id in busy) { actions.withdrawHours(entry.id) } }
+fun LazyListScope.entryItems(hours: Hours, busy: Set<String>, actions: Actions, today: LocalDate) {
+    items(hours.entries, { "stunden-" + it.id }) { entry -> EntryCard(entry, entry.id in busy, today) { actions.withdrawHours(entry.id) } }
 }
 
 @Composable
-private fun EntryCard(entry: HourEntry, busy: Boolean, onWithdraw: () -> Unit) {
+private fun EntryCard(entry: HourEntry, busy: Boolean, today: LocalDate, onWithdraw: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     if (asking) Ask("Meldung zurückziehen?", signedDuration(entry.minutes) + " am " + spanLabel(entry.day, entry.day), "Zurückziehen", { asking = false }, onWithdraw)
     Panel {
         Text(signedDuration(entry.minutes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(spanLabel(entry.day, entry.day))
         Detail(entry.reason)
+        // Das Konto rechnet bis gestern, sonst wirkte eine Genehmigung fuer heute wirkungslos.
+        if (entry.status == "APPROVED" && entry.day == today) Detail("Zählt ab morgen für das Stundenkonto.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Decision(entry.status, Modifier.weight(1f))
             if (entry.status == "PENDING") TextButton({ asking = true }, enabled = !busy) { Text("Zurückziehen") }
@@ -84,7 +86,7 @@ private fun EntryCard(entry: HourEntry, busy: Boolean, onWithdraw: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: PaddingValues) {
+fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: PaddingValues, firstDay: LocalDate? = null) {
     var longer by rememberSaveable { mutableStateOf(true) }
     var date by rememberSaveable { mutableStateOf(today.toString()) }
     var hours by rememberSaveable { mutableStateOf("") }
@@ -94,14 +96,22 @@ fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: Pad
     val day = LocalDate.parse(date)
     val total = (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)
     val tooMany = (minutes.toIntOrNull() ?: 0) > 59
-    val valid = total in 1..24 * 60 && !tooMany
+    /** Warum sich noch nichts senden laesst. */
+    val missing = when {
+        firstDay != null && day < firstDay -> "Das Stundenkonto beginnt erst am ${spanLabel(firstDay, firstDay)}."
+        tooMany -> "Bitte höchstens 59 Minuten eintragen."
+        total == 0 -> "Bitte Stunden oder Minuten eintragen."
+        total > 24 * 60 -> "Pro Tag sind höchstens 24 Stunden möglich."
+        reason.trim().length < 3 -> "Bitte einen Grund mit mindestens 3 Zeichen eintragen."
+        else -> null
+    }
 
     if (picking) {
         val picker = rememberDatePickerState(
             day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = !utcTimeMillis.day().isAfter(today)
-                override fun isSelectableYear(year: Int) = year <= today.year
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis.day().let { it <= today && (firstDay == null || it >= firstDay) }
+                override fun isSelectableYear(year: Int) = year <= today.year && (firstDay == null || year >= firstDay.year)
             },
         )
         DatePickerDialog(
@@ -133,10 +143,11 @@ fun HoursFormTab(form: HoursForm, actions: Actions, today: LocalDate, inner: Pad
         }
         OutlinedTextField(reason, { reason = it.take(500) }, Wide, enabled = !form.sending, label = { Text("Grund") })
         Detail("Zählt für das Stundenkonto, sobald die Leitung zustimmt.")
+        missing?.let { Text(it, Wide, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
         form.problem?.let { Problem(it, false, onRefresh = null) }
         Row(Wide, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(actions.closeHours, Modifier.heightIn(min = 52.dp), enabled = !form.sending) { Text("Abbrechen") }
-            Button({ actions.sendHours(day, if (longer) total else -total, reason) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = valid && reason.trim().length >= 3 && !form.sending, shape = MaterialTheme.shapes.small) {
+            Button({ actions.sendHours(day, if (longer) total else -total, reason) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = missing == null && !form.sending, shape = MaterialTheme.shapes.small) {
                 Text(if (form.sending) "Wird gesendet …" else "Meldung senden")
             }
         }

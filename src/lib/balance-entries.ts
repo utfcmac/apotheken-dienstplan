@@ -8,7 +8,7 @@
 import type { BalanceEntry, Prisma } from "@prisma/client";
 import { db } from "./db";
 import { ApiError } from "./errors";
-import { accounts, contractInclude } from "./balance";
+import { accounts, balanceStartOf, contractInclude } from "./balance";
 import { berlinDate } from "./berlin";
 import type { Access } from "./access";
 
@@ -37,5 +37,5 @@ export async function ownHours(a: Access) {
     db.balanceEntry.findMany({ where: { organizationId: a.orgId, userId: a.userId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 30 }),
   ]);
   const account = (await accounts(a.orgId, [member], today.slice(0, 8) + "01", today)).get(a.userId);
-  return { balanceMinutes: account?.balance ?? null, until: account?.until ?? null, entries: entries.map(entryView) };
+  return { start: balanceStartOf(member), balanceMinutes: account?.balance ?? null, until: account?.until ?? null, entries: entries.map(entryView) };
 }

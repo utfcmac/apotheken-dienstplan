@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     if (memberId) {
       const target = await staffMember(a, memberId, "EDIT_PROFILE", true), decides = canDecide(a, target.userId);
       const entries = enabled ? await db.balanceEntry.findMany({ where: { organizationId: a.orgId, userId: target.userId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 100 }) : [];
-      return { enabled, direct: decides, entries: entries.map((e) => ({ ...entryView(e), canDecide: decides && e.status === "PENDING", canWithdraw: e.userId === a.userId && e.status === "PENDING" })) };
+      return { enabled, start: balanceStartOf(target), direct: decides, entries: entries.map((e) => ({ ...entryView(e), canDecide: decides && e.status === "PENDING", canWithdraw: e.userId === a.userId && e.status === "PENDING" })) };
     }
     const people = staffIds(a, "EDIT_PROFILE")?.filter((id) => id !== a.userId) ?? null;
     if (!enabled || (people && !people.length)) return { enabled: false, entries: [] };
