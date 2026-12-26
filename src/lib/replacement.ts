@@ -4,6 +4,7 @@ import { db } from "./db";
 import { ApiError } from "./errors";
 import { addDate, berlinDate, berlinTime, creditedMinutes, isoWeek, minuteOfDay, shiftMinutes, shiftRange, weekDays, weekdayOf } from "./berlin";
 import { branchIds, canStaff, type Access } from "./access";
+import type { CallContact } from "./contacts";
 import { accounts, contractAt, contractInclude, contractsOf } from "./balance";
 import { personIssues } from "./checks";
 import { shiftsAround, toCheckShift } from "./plan-checks";
@@ -75,7 +76,7 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
   const allowed = assignableUserIds(a), today = berlinDate();
   const members = await db.organizationMember.findMany({
     where: { organizationId: a.orgId, isActive: true, isActivated: true, ...(allowed ? { userId: { in: allowed } } : {}) },
-    include: { ...contractInclude, user: { select: publicUser } },
+    include: { ...contractInclude, user: { select: { ...publicUser, mobile: true, phone: true } } },
   });
   const known = await loadAssignmentData(db, a.orgId, shifts, members.map((m) => m.userId));
   const checkedMembers = new Map(shifts.map((s) => [s.id, members.filter((m) => !s.bookings.some((b) => b.userId === m.userId)).map((m) => ({ m, obstacles: assignmentObstacles(known, s, m.userId) }))]));
@@ -104,6 +105,8 @@ async function suitable(a: Access, shifts: ShiftWithRelations[]) {
         balanceMinutes: konten.get(m.userId)?.balance ?? null,
         offer: offers.find((o) => o.shiftId === shift.id && o.userId === m.userId)?.state ?? null,
         away: reasons(obstacles.map((o) => o.short)) || null,
+        // Nummern sieht nur, wer auch das Personalprofil sieht. Weitere Angaben (Notfallkontakte) gehoeren nie hierher.
+        contact: m.userId !== a.userId && canStaff(a, "VIEW_PROFILE", m.userId) ? { firstName: m.user.firstName, mobile: m.user.mobile, phone: m.user.phone } : null,
       };
     });
     const blocked = checkedMembers.get(shift.id)!.filter((x) => isBlocked(x.obstacles)).map(({ m, obstacles }) => {
@@ -149,10 +152,10 @@ export async function candidatesForAll(a: Access, shiftIds: string[]) {
   const shifts = await planShifts(db, a, shiftIds);
   const [fits, gone] = await Promise.all([suitable(a, shifts), ineffectiveBookings(db, a.orgId, shifts)]);
   type Fit = { shiftId: string; dayOff: boolean; warnings: string[]; offer: string | null; away: string | null };
-  const people = new Map<string, { userId: string; name: string; position: string | null; balanceMinutes: number | null; shifts: Fit[] }>();
+  const people = new Map<string, { userId: string; name: string; position: string | null; balanceMinutes: number | null; contact: CallContact | null; shifts: Fit[] }>();
   const open = shifts.filter((s) => placeIn(s, gone));
-  for (const s of open) for (const { userId, name, position, balanceMinutes, dayOff, warnings, offer, away } of fits.get(s.id)!.able) {
-    if (!people.has(userId)) people.set(userId, { userId, name, position, balanceMinutes, shifts: [] });
+  for (const s of open) for (const { userId, name, position, balanceMinutes, contact, dayOff, warnings, offer, away } of fits.get(s.id)!.able) {
+    if (!people.has(userId)) people.set(userId, { userId, name, position, balanceMinutes, contact, shifts: [] });
     people.get(userId)!.shifts.push({ shiftId: s.id, dayOff, warnings, offer, away });
   }
   const there = (p: { shifts: Fit[] }) => p.shifts.filter((s) => !s.away).length;

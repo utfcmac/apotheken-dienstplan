@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import { leave } from "./leave";
 import { PasswordDialog } from "./password-dialog";
 import { PhonesDialog } from "./phones-dialog";
 import { NotificationsDialog } from "./notifications-dialog";
-import { Bell, KeyRound, Smartphone, LogOut, Moon, Sun } from "lucide-react";
+import { Bell, Contact, KeyRound, Smartphone, LogOut, Moon, Sun } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -122,6 +123,14 @@ export function UserMenu({
           )}
           {theme === "dark" ? "Hellmodus" : "Dunkelmodus"}
         </DropdownMenuItem>
+        {member && (
+          <DropdownMenuItem asChild>
+            <Link href={"/employees/" + member.id}>
+              <Contact className="mr-2 size-4" />
+              Meine Kontaktdaten
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => setNotifications(true)}>
           <Bell className="mr-2 size-4" />
           Benachrichtigungen

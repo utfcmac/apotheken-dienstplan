@@ -5,12 +5,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { stepInText, type CallContact } from "@/lib/contacts";
+import { useCurrentMember } from "@/lib/hooks/use-current-member";
 import { signedHours } from "./account";
 import { dateLabel, ErrorMessage, json } from "./client";
+import { ContactLinks, NoNumberHint } from "./contact-links";
 
 type ShiftRow = { shiftId: string; date: string; shiftFrom: string; shiftTo: string; title: string | null; branch: string | null; isPublic: boolean; open: boolean };
 type Fit = { shiftId: string; dayOff: boolean; warnings: string[]; offer: "OPEN" | "ACCEPTED" | "DECLINED" | "CLOSED" | null; away: string | null };
-type Person = { userId: string; name: string; position: string | null; balanceMinutes: number | null; shifts: Fit[] };
+type Person = { userId: string; name: string; position: string | null; balanceMinutes: number | null; contact: CallContact | null; shifts: Fit[] };
 
 const toggled = (old: Set<string>, id: string) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; };
 const askable = (f: Fit) => f.offer !== "OPEN" && f.offer !== "DECLINED";
@@ -22,7 +25,7 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
   // Auswahl beim Oeffnen festhalten: vergebene Schichten verschwinden sonst mitten im Vorgang.
   const [ids] = useState(shiftIds);
   const query = useQuery({ queryKey: ["schedule", "replacements", "all", ids], queryFn: () => json<{ shifts: ShiftRow[]; people: Person[] }>("/api/replacements?schichten=" + ids.join(",")) });
-  const client = useQueryClient();
+  const client = useQueryClient(), me = useCurrentMember().data?.user;
   const [left, setLeft] = useState<Set<string>>(new Set()), [chosen, setChosen] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false), [withAway, setWithAway] = useState(false);
   const data = query.data;
   const usable = data?.shifts.filter((s) => s.open && s.isPublic) ?? [], picked = usable.filter((s) => !left.has(s.shiftId));
@@ -41,6 +44,9 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
     const missing = picked.filter((s) => !fits.some((f) => f.shiftId === s.shiftId));
     return missing.length < fits.length ? `, nicht ${missing.map((s) => dateLabel(s.date)).join("; ")}` : `: ${fits.map((f) => day(f.shiftId)).join("; ")}`;
   };
+
+  /** Fertiger Text mit den Schichten, die zur Person passen und die sie noch nicht abgesagt hat. */
+  const message = (p: { contact: CallContact | null; fits: Fit[] }) => stepInText(p.contact?.firstName ?? "", picked.filter((s) => p.fits.some((f) => f.shiftId === s.shiftId && f.offer !== "DECLINED")).map((s) => `${dateLabel(s.date)}, ${s.shiftFrom}–${s.shiftTo}${s.branch ? " · " + s.branch : ""}`), me ? me.firstName + " " + me.lastName : "");
 
   async function send() {
     setBusy(true);
@@ -116,11 +122,13 @@ export function ReplacementForAll({ shiftIds, name, onClose }: { shiftIds: strin
                               {care.length > 0 && <span className="block text-[12.5px] text-warn">{care.length === 1 ? `${day(care[0].shiftId)}: ${care[0].warnings.join(" · ")}` : `Bei ${care.length} Schichten gibt es Hinweise zu Ruhe- oder Arbeitszeit (${care.map((f) => day(f.shiftId)).join("; ")})`}</span>}
                             </span>
                           </label>
+                          {p.fits.some((f) => f.offer !== "DECLINED") && <div className="px-3 pb-2.5 empty:hidden"><ContactLinks name={p.name} contact={p.contact} text={message(p)} /></div>}
                         </li>
                       );
                     })}
                   </ul>
                 ) : <p className="text-sm text-muted-foreground">Niemand mit passender Qualifikation ist zu diesen Zeiten frei.</p>}
+                {people.length > 0 && <NoNumberHint people={people} ownId={me?.id} />}
                 {people.length > 0 && uncovered.length > 0 && <p className="text-[12.5px] text-warn">Für {uncovered.map((s) => dateLabel(s.date)).join("; ")} ist niemand Passendes frei.</p>}
               </fieldset>
             )}

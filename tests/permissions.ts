@@ -158,6 +158,39 @@ export async function permissionTests(t: TestContext) {
   check((await mA.request("/api/employees?search=staffb")).members.length === 0, "search does not match hidden e-mail addresses");
   check((await mA.request("/api/employees?search=Einser")).members.length === 1, "search finds assigned staff");
 
+  // --- Kontaktangaben: Nummern und Notfallkontakt ------------------------
+  const contactsOf = "/api/employees/" + users.staffA.memberId + "/contacts";
+  await sA.request("/api/employees/" + users.staffA.memberId, "PATCH", { mobile: " 0170 1234567 ", phone: "040 123456" });
+  await admin.request("/api/employees/" + users.staffB.memberId, "PATCH", { mobile: "0171 7654321" });
+  const emergency = await sA.request(contactsOf, "POST", { label: "Notfallkontakt", value: "0151 99988877", note: "Nora Notfall" }, 201);
+  const extra = await admin.request(contactsOf, "POST", { label: "Privat", value: "040 555555", note: "" }, 201);
+  const ownContacts = (await sA.request("/api/employees/" + users.staffA.memberId)).user;
+  check(ownContacts.mobile === "0170 1234567" && ownContacts.phone === "040 123456" && ownContacts.contacts.map((c: any) => c.label).join() === "Notfallkontakt,Privat" && ownContacts.contacts[1].note === null, "mobile number and further entries are kept in order");
+  await sA.request(contactsOf + "/" + extra.id, "PATCH", { label: "Privat", value: "040 666666" });
+  check((await mA.request("/api/employees/" + users.staffA.memberId)).user.contacts[1].value === "040 666666", "profile right shows contact entries");
+  await mA.request(contactsOf, "POST", { label: "Fremd", value: "1" }, 403);
+  await mA.request(contactsOf + "/" + extra.id, "DELETE", undefined, 403);
+  await mB.request(contactsOf, "POST", { label: "Fremd", value: "1" }, 404);
+  await sB.request(contactsOf + "/" + extra.id, "PATCH", { label: "Fremd", value: "1" }, 404);
+  await sB.request("/api/employees/" + users.staffB.memberId + "/contacts/" + extra.id, "DELETE", undefined, 404);
+  await sA.request(contactsOf, "POST", { label: " ", value: "1" }, 400);
+  const listed = JSON.stringify([await admin.request("/api/employees"), await mA.request("/api/employees")]);
+  check(!listed.includes("99988877") && !listed.includes("Nora"), "staff lists never contain emergency contacts");
+  const callDay = addDate(day, 21), callWeek = isoWeek(callDay), found: Record<string, any> = {};
+  for (const [key, session, branchId] of [["a", mA, b1.id], ["b", mB, b2.id]] as const) {
+    const { id: scheduleId } = (await session.request("/api/schedules?kw=" + callWeek.weekNumber + "&year=" + callWeek.year + "&standort=" + branchId)).schedule;
+    const shift = (await session.request("/api/shifts", "POST", { scheduleId, dayOfWeek: dow, shiftFrom: "08:00", shiftTo: "16:00", maxEmployees: 1 })).shifts[0];
+    found[key] = [await session.request("/api/shifts/" + shift.id + "/replacements"), await session.request("/api/replacements?schichten=" + shift.id)];
+    if (key === "b") found.admin = [await admin.request("/api/shifts/" + shift.id + "/replacements"), await admin.request("/api/replacements?schichten=" + shift.id)];
+    await session.request("/api/shifts/" + shift.id, "DELETE");
+  }
+  const contactIn = ([one, all]: any[], id: string) => [one.candidates, all.people].map((list) => list.find((p: any) => p.userId === id).contact);
+  check(contactIn(found.a, users.staffA.id).every((c) => c.mobile === "0170 1234567" && c.phone === "040 123456"), "replacement search shows numbers with the profile right");
+  check(contactIn(found.b, users.staffB.id).every((c) => c === null) && !JSON.stringify(found.b).includes("7654321"), "replacement search hides numbers without the profile right");
+  check(contactIn(found.admin, users.staffB.id).every((c) => c.mobile === "0171 7654321") && !/99988877|Nora|040 666666/.test(JSON.stringify(found)), "emergency contacts and other entries never appear in the replacement search");
+  await admin.request(contactsOf + "/" + extra.id, "DELETE");
+  check((await sA.request("/api/employees/" + users.staffA.memberId)).user.contacts.map((c: any) => c.id).join() === emergency.id, "entries can be removed one by one");
+
   // --- Abwesenheiten -----------------------------------------------------
   const absA = (await sA.request("/api/absences", "POST", { userId: users.staffA.id, categoryId: t.categoryId, dateFrom: addDate(day, 10), dateTo: addDate(day, 11) }, 201)).absence;
   const absB = (await sB.request("/api/absences", "POST", { userId: users.staffB.id, categoryId: t.categoryId, dateFrom: addDate(day, 10), dateTo: addDate(day, 11) }, 201)).absence;
