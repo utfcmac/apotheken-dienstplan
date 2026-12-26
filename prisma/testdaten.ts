@@ -85,7 +85,19 @@ async function beispielbetrieb(db: PrismaClient) {
   return orgs[0];
 }
 
-type Woche = { rel: number; montag: string; year: number; weekNumber: number; scheduleId: string; isPublic: boolean; vorhanden: boolean };
+type Woche = { rel: number; montag: string; year: number; weekNumber: number; scheduleId: string; isPublic: boolean; vorhanden: boolean; freigeben: boolean };
+/**
+ * Leere Plaene bis zur laufenden Woche werden beim Fuellen auch veroeffentlicht,
+ * sonst zaehlten ihre Schichten nicht, wenn das Konto nach dem Dienstplan rechnet.
+ * Plaene mit einer Notiz bleiben im Entwurf, sonst saehen alle die Notiz.
+ */
+const freigeben = (plan: { isPublic: boolean; _count: { briefings: number } } | undefined, rel: number) => !!plan && !plan.isPublic && !plan._count.briefings && rel <= 0;
+const freigabeText = (wochen: Woche[]) => {
+  const kw = wochen.filter((w) => w.freigeben).map((w) => w.weekNumber);
+  return kw.length ? [`${kw.length === 1 ? "Dieser leere Wochenplan wird" : "Diese leeren Wochenpläne werden"} dabei auch veröffentlicht, ohne Nachricht an jemanden: KW ${kw.join(", ")}`] : [];
+};
+/** Vor dem Eintragen der Schichten aufrufen: Nur was dann noch leer ist, wird veroeffentlicht. */
+const veroeffentlichen = (tx: Prisma.TransactionClient, wochen: Woche[]) => tx.schedule.updateMany({ where: { id: { in: wochen.filter((w) => w.freigeben).map((w) => w.scheduleId) }, shifts: { none: { deletedAt: null } }, briefings: { none: {} } }, data: { isPublic: true } });
 type Helfer = { id: (art: string) => string; rnd: () => number };
 const pauseFuer = (n: number) => (n > 540 ? 45 : n > 360 ? 30 : 0);
 
@@ -217,7 +229,7 @@ async function nachtrag(db: PrismaClient, organizationId: string, eingespielt: s
     db.absence.findMany({ where: { userId: { in: alle }, status: "APPROVED", category: { organizationId } }, include: { category: true } }),
     db.timeRecord.findMany({ where: { organizationId, userId: { in: alle } } }),
     db.availability.findMany({ where: { userId: { in: alle }, date: { lte: tag(heute) } } }),
-    db.schedule.findMany({ where: { organizationId, branchId: branch.id, deletedAt: null }, include: { _count: { select: { shifts: { where: { deletedAt: null } } } } } }),
+    db.schedule.findMany({ where: { organizationId, branchId: branch.id, deletedAt: null }, include: { _count: { select: { briefings: true, shifts: { where: { deletedAt: null } } } } } }),
     db.balanceEntry.findMany({ where: { organizationId, userId: { in: alle }, status: "APPROVED" } }),
   ]);
   const zu = new Set([...feiertage.map((h) => iso(h.date)), ...[jahr - 1, jahr, jahr + 1].flatMap((y) => computeHolidays("DE", null, y).map((h) => h.date))]);
@@ -234,7 +246,9 @@ async function nachtrag(db: PrismaClient, organizationId: string, eingespielt: s
   const wochen: Woche[] = [];
   for (let montag = beginn; montag <= heute; montag = addDate(montag, 7)) {
     const w = isoWeek(montag), plan = plaene.find((x) => x.year === w.year && x.weekNumber === w.weekNumber);
-    if (plan && !plan._count.shifts) wochen.push({ rel: Math.round((Date.parse(montag) - Date.parse(addDate(heute, 1 - weekdayOf(heute)))) / (7 * 86_400_000)), montag, ...w, scheduleId: plan.id, isPublic: plan.isPublic, vorhanden: true });
+    if (!plan || plan._count.shifts) continue;
+    const rel = Math.round((Date.parse(montag) - Date.parse(addDate(heute, 1 - weekdayOf(heute)))) / (7 * 86_400_000)), frisch = freigeben(plan, rel);
+    wochen.push({ rel, montag, ...w, scheduleId: plan.id, isPublic: plan.isPublic || frisch, vorhanden: true, freigeben: frisch });
   }
   const frei = (p: Person, d: string) => !abwesend(p.userId, d) && !belegt.has(p.userId + d) && !eingetragen.has(p.userId + d);
   const bereich = (schluessel: string) => bereiche.find((b) => b.title === BEREICHE[schluessel]?.title)?.id ?? null;
@@ -257,17 +271,19 @@ async function nachtrag(db: PrismaClient, organizationId: string, eingespielt: s
   const staende = konten.map((k) => k.stand).sort((a, b) => a - b), einteilungen = schichten.reduce((sum, x) => sum + x.wer.length, 0);
   const bericht = [
     wochen.length ? `${zahl(schichten.length, "Schicht", "Schichten")} mit ${einteilungen} Einteilungen und ${zeiten.length} Arbeitszeiten in leeren Wochenplänen: KW ${wochen.map((w) => w.weekNumber).join(", ")}` : "Keine leeren Wochenpläne",
+    ...freigabeText(wochen),
     ...(staende.length ? [`${zahl(staende.length, "Stundenkonto steht", "Stundenkonten stehen")} danach zwischen ${stundenText(staende[0])} und ${stundenText(staende[staende.length - 1])}`] : []),
     ...spaeter.map((k) => `Stundenkonto von ${k.name} beginnt erst am ${datum(k.start)}, vorher fehlen Einträge`),
   ];
   if (!schreiben) return { neu: true, bericht };
   await db.$transaction(async (tx) => {
     await tx.serverSetting.create({ data: { key: MERKER_NACHTRAG, value: "am " + datum(heute) } });
+    await veroeffentlichen(tx, wochen);
     await tx.shift.createMany({ data: schichten.map(schichtDaten) });
     await tx.booking.createMany({ data: schichten.flatMap((x) => x.wer.map((b) => ({ id: id("einteilung"), shiftId: x.id, userId: b.userId, bookedBy: inhaberin, confirmedAt: jetzt }))) });
     await tx.timeRecord.createMany({ data: zeiten });
     for (const k of spaeter) await tx.organizationMember.update({ where: { id: k.memberId }, data: { balanceStart: tag(k.start) } });
-    await tx.auditEntry.create({ data: { organizationId, actor: "Testdaten", action: `Erfundene Testdaten ergänzt (${zahl(wochen.length, "leere Woche", "leere Wochen")}, ${spaeter.length} Stundenkonten mit späterem Beginn)` } });
+    await tx.auditEntry.create({ data: { organizationId, actor: "Testdaten", action: `Erfundene Testdaten ergänzt (${zahl(wochen.length, "leere Woche", "leere Wochen")}, davon ${wochen.filter((w) => w.freigeben).length} veröffentlicht, ${spaeter.length} Stundenkonten mit späterem Beginn)` } });
   }, { timeout: 120_000, maxWait: 20_000 });
   return { neu: true, bericht };
 }
@@ -318,7 +334,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     db.absence.findMany({ where: { userId: { in: alle }, status: { not: "DECLINED" } } }),
     db.timeRecord.findMany({ where: { userId: { in: alle } }, select: { userId: true, date: true } }),
     db.availability.findMany({ where: { userId: { in: alle } }, select: { userId: true, date: true } }),
-    db.schedule.findMany({ where: { organizationId, branchId: branch.id }, include: { _count: { select: { shifts: { where: { deletedAt: null } } } } } }),
+    db.schedule.findMany({ where: { organizationId, branchId: branch.id }, include: { _count: { select: { briefings: true, shifts: { where: { deletedAt: null } } } } } }),
     db.balanceEntry.findMany({ where: { userId: { in: alle } }, select: { userId: true } }),
   ]);
   /** Tage, an denen eine Person schon eigene Eintraege hat - dort kommt nichts dazu. */
@@ -394,7 +410,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     const montag = addDate(montag0, rel * 7), w = isoWeek(montag), plan = plaene.find((x) => x.year === w.year && x.weekNumber === w.weekNumber);
     // Plaene, in denen schon Schichten stehen, bleiben unberuehrt. Leere werden gefuellt.
     if (plan && (plan.deletedAt || plan._count.shifts)) { uebersprungen++; continue; }
-    wochen.push({ rel, montag, ...w, scheduleId: plan?.id ?? id("plan"), isPublic: plan?.isPublic ?? rel <= WOCHEN_VEROEFFENTLICHT, vorhanden: !!plan });
+    wochen.push({ rel, montag, ...w, scheduleId: plan?.id ?? id("plan"), isPublic: freigeben(plan, rel) || (plan?.isPublic ?? rel <= WOCHEN_VEROEFFENTLICHT), vorhanden: !!plan, freigeben: freigeben(plan, rel) });
   }
   const frei = (p: Person, d: string) => !abwesend(p.userId, d) && !belegt.has(p.userId + d) && !unpassend(p.userId, d);
   const { spanne, wochenFuellen } = planer({ offen: branch.openingHours as OpeningHours, zu, einplanbar, inhaberin, frei, bereich, id, rnd });
@@ -555,6 +571,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
   bericht.push(
     `${zahl(neue.length, "Person", "Personen")}: ${neue.map((p) => p.vorname + " " + p.nachname + " (" + p.beruf + ")").join(", ") || "keine, alle Adressen gibt es schon"}`,
     `${zahl(wochen.length, "Wochenplan", "Wochenpläne")} mit ${schichten.length} Schichten, ${buchungen} Einteilungen und ${zahl(dienste, "Notdienst", "Notdiensten")}${uebersprungen ? `; ${zahl(uebersprungen, "Woche hatte", "Wochen hatten")} schon einen Plan und ${uebersprungen === 1 ? "bleibt" : "bleiben"}, wie ${uebersprungen === 1 ? "sie ist" : "sie sind"}, dazu ${zahl(zusatz, "Schicht", "Schichten")} zum Ausprobieren in den nächsten Tagen` : ""}`,
+    ...freigabeText(wochen),
     `${fehlzeiten.length} Abwesenheiten, davon ${fehlzeiten.filter((x) => x.status === "PENDING").length} noch zu entscheiden; ${ausfall.length} Schichten mit Ausfall`,
     `${antraege.length} Schichtanträge, ${anfragen.length} Anfragen zum Einspringen, ${zahl(offeneSchichten.length, "offener Platz", "offene Plätze")}, ${verfuegbarkeit.length} Angaben zur Verfügbarkeit`,
     `${zeiten.length} Arbeitszeiten, ${korrekturen.length} Zeitkorrekturen, ${stunden.length} Stundenabweichungen`,
@@ -583,6 +600,7 @@ export async function testdaten(db: PrismaClient, { schreiben, passwort, heute =
     ] });
     await tx.division.createMany({ data: neueBereiche });
     await tx.schedule.createMany({ data: wochen.filter((w) => !w.vorhanden).map((w) => ({ id: w.scheduleId, organizationId, branchId: branch.id, year: w.year, weekNumber: w.weekNumber, isPublic: w.isPublic })) });
+    await veroeffentlichen(tx, wochen);
     await tx.shift.createMany({ data: schichten.map(schichtDaten) });
     await tx.booking.createMany({ data: schichten.flatMap((s) => s.wer.map((b) => ({ id: id("einteilung"), shiftId: s.id, userId: b.userId, bookedBy: inhaberin, stepsIn: !!b.stepsIn, confirmedAt: (!s.isPublic && s.rel > 0) || b.offen || (s.rel > 0 && rnd() < 0.12 + s.rel * 0.12) ? null : vor(Math.max(0, -s.rel) * 7 + 2) }))) });
     await tx.absence.createMany({ data: fehlzeiten.map((x) => ({ id: x.id, userId: x.userId, categoryId: x.categoryId, dateFrom: tag(x.from), dateTo: tag(x.to), status: x.status, note: x.note, createdAt: x.createdAt, updatedAt: x.createdAt })) });
